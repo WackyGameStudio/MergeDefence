@@ -36,6 +36,7 @@ namespace MergeDefence.Gameplay
         private readonly HashSet<int> _chainVisited = new HashSet<int>();
         private readonly List<Vector3> _chainPoints = new List<Vector3>(8);
         private readonly List<BalloonEntityView> _skillTargets = new List<BalloonEntityView>(64);
+        private readonly List<BalloonEntityView> _skillSubTargets = new List<BalloonEntityView>(32);
 
         private GameSpriteCatalog _catalog;
         private SpriteRenderer _baseRenderer;
@@ -419,7 +420,7 @@ namespace MergeDefence.Gameplay
             float range = TowerStatsTable.GetRange(Unit.Type, powerUpLevel, isPrimeSlot);
             float baseDamage = TowerStatsTable.GetDamage(Unit.Type, powerUpLevel, Unit.Pip, isPrimeSlot);
 
-            // 1. Tick unlocked 3/4/5-Pip Skills
+            // 1. Tick unlocked 3/5/7-Pip Skills
             int unlockedSkills = TowerSkillDatabase.GetUnlockedSkillCount(Unit.Pip);
             for (int s = 0; s < unlockedSkills; s++)
             {
@@ -507,35 +508,41 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost,
             Color accent)
         {
-            if (slotIdx == 0) // Triple Volley
+            if (slotIdx == 0) // ★3 Triple Volley
             {
                 balloons.FindStrongestTargets(transform.position, range, 3, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 for (int i = 0; i < TowerSkillDatabase.DartTripleVolleyCount; i++)
                 {
                     BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
-                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartTripleVolleyDmgMult, transform.position, t, 1f, false, 1.1f, Color.white);
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartTripleVolleyDmgMult, transform.position, t, 1f, false, 1.15f, Color.white);
                 }
             }
-            else if (slotIdx == 1) // Piercing Crit
+            else if (slotIdx == 1) // ★5 Piercing Snipe (armor-ignoring beam + execute)
             {
-                balloons.FindStrongestTargets(transform.position, range * 1.15f, 1, _skillTargets);
+                balloons.FindStrongestTargets(transform.position, range * 1.25f, 1, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartPiercingCritDmgMult, transform.position, _skillTargets[0], 1f, true, 1.45f, new Color(1f, 0.90f, 0.35f, 1f));
+                BalloonEntityView target = _skillTargets[0];
+                Vector3 targetPos = target.transform.position;
+                bool execute = target.MaxHp > 0f && (target.CurrentHp / target.MaxHp) <= TowerSkillDatabase.DartExecuteThreshold;
+                float snipeDmg = baseDamage * TowerSkillDatabase.DartPiercingCritDmgMult * (execute ? TowerSkillDatabase.DartExecuteBonusMult : 1f);
+                balloons.DamageBalloon(target, snipeDmg, DamageSourceType.Piercing);
+                vfx?.SpawnSniperBeam(transform.position, targetPos, execute ? new Color(1f, 0.36f, 0.30f, 1f) : new Color(0.45f, 0.88f, 1f, 1f));
             }
-            else // Arrow Rain
+            else // ★7 Phantom Barrage (12 armor-piercing darts + self attack speed boost)
             {
-                balloons.FindStrongestTargets(transform.position, range * 1.35f, TowerSkillDatabase.DartArrowRainCount, _skillTargets);
+                balloons.FindStrongestTargets(transform.position, range * 1.40f, TowerSkillDatabase.DartArrowRainCount, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 for (int i = 0; i < TowerSkillDatabase.DartArrowRainCount; i++)
                 {
                     BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
-                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartArrowRainDmgMult, transform.position, t, 1f, false, 1.15f, new Color(0.60f, 0.85f, 1f, 1f));
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartArrowRainDmgMult, transform.position, t, 1f, true, 1.25f, new Color(0.55f, 0.88f, 1f, 1f));
                 }
+                ApplySpeedBuff(TowerSkillDatabase.DartUltimateSpeedBonus, TowerSkillDatabase.DartUltimateSpeedDuration);
             }
 
             PlayAttackRecoil();
-            vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
+            vfx?.SpawnPopBurst(transform.position, accent, 0.72f);
             audio?.PlaySummon();
             NotifyLocalizedSkill(skillHost, TowerType.Dart, slotIdx, def, accent);
             return true;
@@ -554,35 +561,66 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost,
             Color accent)
         {
-            if (slotIdx == 0) // Cluster Mine
+            if (slotIdx == 0) // ★3 Cluster Bombs (heavy bomb + 3 cluster sub-blasts)
             {
                 BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                 if (t == null) return false;
+                Vector3 center = t.transform.position;
                 projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.BombClusterMineDmgMult, transform.position, t, 1.30f, true, 1.25f, new Color(1f, 0.72f, 0.35f, 1f));
+                for (int c = 0; c < TowerSkillDatabase.BombClusterSubCount; c++)
+                {
+                    float ang = (c * 120f + 30f) * Mathf.Deg2Rad;
+                    Vector3 subPos = center + new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f) * 0.75f;
+                    balloons.FindBalloonsInRadius(subPos, TowerSkillDatabase.BombClusterSubRadius, _skillSubTargets);
+                    for (int k = 0; k < _skillSubTargets.Count; k++)
+                    {
+                        balloons.DamageBalloon(_skillSubTargets[k], baseDamage * TowerSkillDatabase.BombClusterSubDmgMult, DamageSourceType.Explosive);
+                    }
+                    vfx?.SpawnExplosionRing(subPos, TowerSkillDatabase.BombClusterSubRadius, new Color(1f, 0.65f, 0.25f, 0.78f));
+                }
             }
-            else if (slotIdx == 1) // Armor Breaker
+            else if (slotIdx == 1) // ★5 Armor Shatter (heavy blast + Vulnerability debuff)
             {
-                balloons.FindStrongestTargets(transform.position, range, 1, _skillTargets);
-                if (_skillTargets.Count == 0) return false;
-                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.BombArmorBreakerDmgMult, transform.position, _skillTargets[0], 1.15f, true, 1.40f, new Color(1f, 0.45f, 0.25f, 1f));
-            }
-            else // Mega Nuke
-            {
-                balloons.FindStrongestTargets(transform.position, range * 1.2f, 1, _skillTargets);
+                balloons.FindStrongestTargets(transform.position, range * 1.1f, 1, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 Vector3 center = _skillTargets[0].transform.position;
-                balloons.FindBalloonsInRadius(center, 3.2f, _skillTargets);
-                for (int i = 0; i < _skillTargets.Count; i++)
+                balloons.FindBalloonsInRadius(center, 1.45f, _skillSubTargets);
+                for (int i = 0; i < _skillSubTargets.Count; i++)
                 {
-                    balloons.DamageBalloon(_skillTargets[i], baseDamage * TowerSkillDatabase.BombMegaNukeDmgMult, DamageSourceType.Explosive);
+                    balloons.DamageBalloon(
+                        _skillSubTargets[i],
+                        baseDamage * TowerSkillDatabase.BombArmorBreakerDmgMult,
+                        DamageSourceType.Explosive,
+                        0f, 0f,
+                        TowerSkillDatabase.BombArmorShatterAmp,
+                        TowerSkillDatabase.BombArmorShatterDuration);
                 }
-                vfx?.SpawnExplosionRing(center, 3.2f, new Color(1f, 0.38f, 0.16f, 0.92f));
+                vfx?.SpawnExplosionRing(center, 1.6f, new Color(1f, 0.42f, 0.22f, 0.90f));
                 audio?.PlayBomb();
-                skillHost?.TriggerCameraShake(0.14f, 0.22f);
+            }
+            else // ★7 Omega Nuke (massive radius + Vulnerability debuff)
+            {
+                balloons.FindStrongestTargets(transform.position, range * 1.25f, 1, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                Vector3 center = _skillTargets[0].transform.position;
+                balloons.FindBalloonsInRadius(center, TowerSkillDatabase.BombMegaNukeRadius, _skillSubTargets);
+                for (int i = 0; i < _skillSubTargets.Count; i++)
+                {
+                    balloons.DamageBalloon(
+                        _skillSubTargets[i],
+                        baseDamage * TowerSkillDatabase.BombMegaNukeDmgMult,
+                        DamageSourceType.Explosive,
+                        0f, 0f,
+                        TowerSkillDatabase.BombMegaNukeAmp,
+                        TowerSkillDatabase.BombMegaNukeAmpDuration);
+                }
+                vfx?.SpawnExplosionRing(center, TowerSkillDatabase.BombMegaNukeRadius, new Color(1f, 0.34f, 0.14f, 0.94f));
+                audio?.PlayBomb();
+                skillHost?.TriggerCameraShake(0.16f, 0.24f);
             }
 
             PlayAttackRecoil();
-            vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
+            vfx?.SpawnPopBurst(transform.position, accent, 0.72f);
             NotifyLocalizedSkill(skillHost, TowerType.Bomb, slotIdx, def, accent);
             return true;
         }
@@ -599,43 +637,57 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost,
             Color accent)
         {
-            if (slotIdx == 0) // Frost Nova
+            if (slotIdx == 0) // ★3 Frost Nova
             {
                 balloons.FindBalloonsInRadius(transform.position, range, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
-                    float slow = 0.55f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceFrostNovaDmgMult, DamageSourceType.Frost, slow, 3.0f);
+                    float slow = TowerSkillDatabase.IceFrostNovaSlow * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceFrostNovaDmgMult, DamageSourceType.Frost, slow, TowerSkillDatabase.IceFrostNovaDuration);
                 }
                 vfx?.SpawnExplosionRing(transform.position, range, new Color(0.25f, 0.92f, 1f, 0.85f));
             }
-            else if (slotIdx == 1) // Deep Freeze
+            else if (slotIdx == 1) // ★5 Absolute Zero (deep freeze + Brittle amp)
             {
                 balloons.FindStrongestTargets(transform.position, range, 1, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 Vector3 center = _skillTargets[0].transform.position;
-                balloons.FindBalloonsInRadius(center, 1.6f, _skillTargets);
-                for (int i = 0; i < _skillTargets.Count; i++)
+                balloons.FindBalloonsInRadius(center, TowerSkillDatabase.IceDeepFreezeRadius, _skillSubTargets);
+                for (int i = 0; i < _skillSubTargets.Count; i++)
                 {
-                    BalloonEntityView b = _skillTargets[i];
-                    float slow = 0.90f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceDeepFreezeDmgMult, DamageSourceType.Frost, slow, 2.2f);
+                    BalloonEntityView b = _skillSubTargets[i];
+                    float slow = TowerSkillDatabase.IceDeepFreezeSlow * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(
+                        b,
+                        baseDamage * TowerSkillDatabase.IceDeepFreezeDmgMult,
+                        DamageSourceType.Frost,
+                        slow,
+                        TowerSkillDatabase.IceDeepFreezeDuration,
+                        TowerSkillDatabase.IceDeepFreezeAmp,
+                        TowerSkillDatabase.IceDeepFreezeAmpDuration);
                 }
-                vfx?.SpawnExplosionRing(center, 1.6f, new Color(0.45f, 0.96f, 1f, 0.92f));
+                vfx?.SpawnExplosionRing(center, TowerSkillDatabase.IceDeepFreezeRadius, new Color(0.45f, 0.96f, 1f, 0.94f));
             }
-            else // Blizzard Storm (all balloons on track)
+            else // ★7 Glacial Apocalypse (global chill + Brittle amp)
             {
                 balloons.GetAllActiveBalloons(_skillTargets);
                 if (_skillTargets.Count == 0) return false;
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
-                    float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceBlizzardStormDmgMult, DamageSourceType.Frost, slow, 3.5f);
+                    float slow = TowerSkillDatabase.IceBlizzardSlow * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(
+                        b,
+                        baseDamage * TowerSkillDatabase.IceBlizzardStormDmgMult,
+                        DamageSourceType.Frost,
+                        slow,
+                        TowerSkillDatabase.IceBlizzardDuration,
+                        TowerSkillDatabase.IceBlizzardAmp,
+                        TowerSkillDatabase.IceBlizzardAmpDuration);
                 }
-                vfx?.SpawnExplosionRing(transform.position, 4.5f, new Color(0.40f, 0.94f, 1f, 0.78f));
+                vfx?.SpawnExplosionRing(transform.position, 5.2f, new Color(0.40f, 0.94f, 1f, 0.82f));
             }
 
             PlayAttackRecoil();
@@ -656,36 +708,55 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost,
             Color accent)
         {
-            if (slotIdx == 0) // Forked Arc
+            if (slotIdx == 0) // ★3 Forked Arc
             {
                 BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                 if (t == null) return false;
-                FireLightningChain(t, baseDamage * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + 3, balloons, vfx);
+                FireLightningChain(t, baseDamage * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + TowerSkillDatabase.LightningForkedExtraChains, balloons, vfx);
                 audio?.PlayLightning();
             }
-            else if (slotIdx == 1) // Overcharge
+            else if (slotIdx == 1) // ★5 Overcharge Surge (self + nearby ally SPD + shock pulse)
             {
                 if (balloons.ActiveCount == 0) return false;
-                ApplySpeedBuff(0.65f, 4.0f);
-                vfx?.SpawnExplosionRing(transform.position, 1.2f, new Color(1f, 0.92f, 0.28f, 0.90f));
+                ApplySpeedBuff(TowerSkillDatabase.LightningOverchargeSelfSpd, TowerSkillDatabase.LightningOverchargeDuration);
+                skillHost?.BuffNearbyTowers(
+                    transform.position,
+                    TowerSkillDatabase.LightningOverchargeAllyRadius,
+                    TowerSkillDatabase.LightningOverchargeAllySpd,
+                    TowerSkillDatabase.LightningOverchargeDuration);
+                balloons.FindBalloonsInRadius(transform.position, range, _skillTargets);
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    balloons.DamageBalloon(_skillTargets[i], baseDamage * TowerSkillDatabase.LightningOverchargePulseDmgMult, DamageSourceType.Electric);
+                }
+                vfx?.SpawnExplosionRing(transform.position, TowerSkillDatabase.LightningOverchargeAllyRadius, new Color(1f, 0.92f, 0.28f, 0.90f));
                 audio?.PlayJokerCopy();
             }
-            else // Thunderstorm (5 targets anywhere on track)
+            else // ★7 Skyfall Tempest (7 global sky-bolts + splash shockwaves)
             {
-                balloons.FindStrongestTargets(transform.position, 50f, 5, _skillTargets);
+                balloons.FindStrongestTargets(transform.position, 50f, TowerSkillDatabase.LightningThunderstormCount, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                _chainPoints.Clear();
-                _chainPoints.Add(transform.position);
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
                     if (b == null) continue;
-                    _chainPoints.Add(b.transform.position);
+                    Vector3 strikePos = b.transform.position;
+                    vfx?.SpawnSkyBolt(strikePos);
                     balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.LightningThunderstormDmgMult, DamageSourceType.Electric);
+                    balloons.FindBalloonsInRadius(strikePos, TowerSkillDatabase.LightningThunderstormSplashRadius, _skillSubTargets);
+                    for (int s = 0; s < _skillSubTargets.Count; s++)
+                    {
+                        if (_skillSubTargets[s] != b)
+                        {
+                            balloons.DamageBalloon(
+                                _skillSubTargets[s],
+                                baseDamage * TowerSkillDatabase.LightningThunderstormDmgMult * TowerSkillDatabase.LightningThunderstormSplashMult,
+                                DamageSourceType.Electric);
+                        }
+                    }
                 }
-                vfx?.SpawnLightningChain(_chainPoints);
                 audio?.PlayLightning();
-                skillHost?.TriggerCameraShake(0.09f, 0.16f);
+                skillHost?.TriggerCameraShake(0.11f, 0.18f);
             }
 
             PlayAttackRecoil();
@@ -706,7 +777,7 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost,
             Color accent)
         {
-            if (slotIdx == 0) // Lucky Coin
+            if (slotIdx == 0) // ★3 Lucky Coin
             {
                 if (balloons.ActiveCount == 0) return false;
                 int bonus = TowerSkillDatabase.JokerLuckyCoinBaseSp + (lv - 1) * TowerSkillDatabase.JokerLuckyCoinSpPerLv;
@@ -717,47 +788,58 @@ namespace MergeDefence.Gameplay
                 vfx?.SpawnPopBurst(transform.position, new Color(0.99f, 0.86f, 0.25f, 1f), 0.75f);
                 audio?.PlayJokerCopy();
             }
-            else if (slotIdx == 1) // Wild Volley
+            else if (slotIdx == 1) // ★5 Wild Roulette
             {
                 int roll = Random.Range(0, 3);
                 if (roll == 0)
                 {
                     BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                     if (t == null) return false;
-                    projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.JokerWildBombDmgMult, transform.position, t, 1.25f, true, 1.25f, accent);
+                    projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.JokerWildBombDmgMult, transform.position, t, 1.35f, true, 1.35f, accent);
                 }
                 else if (roll == 1)
                 {
-                    balloons.FindBalloonsInRadius(transform.position, range, _skillTargets);
+                    balloons.FindBalloonsInRadius(transform.position, range * 1.15f, _skillTargets);
                     if (_skillTargets.Count == 0) return false;
                     for (int i = 0; i < _skillTargets.Count; i++)
                     {
                         BalloonEntityView b = _skillTargets[i];
-                        float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                        balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.JokerWildIceDmgMult, DamageSourceType.Frost, slow, 2.8f);
+                        float slow = 0.75f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                        balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.JokerWildIceDmgMult, DamageSourceType.Frost, slow, 3.2f);
                     }
-                    vfx?.SpawnExplosionRing(transform.position, range, new Color(0.55f, 0.88f, 1f, 0.85f));
+                    vfx?.SpawnExplosionRing(transform.position, range * 1.15f, new Color(0.55f, 0.88f, 1f, 0.88f));
                     audio?.PlayIce();
                 }
                 else
                 {
                     BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                     if (t == null) return false;
-                    FireLightningChain(t, baseDamage * TowerSkillDatabase.JokerWildLightningDmgMult, 5, balloons, vfx);
+                    FireLightningChain(t, baseDamage * TowerSkillDatabase.JokerWildLightningDmgMult, TowerSkillDatabase.JokerWildChainTargets, balloons, vfx);
                     audio?.PlayLightning();
                 }
                 NotifyLocalizedSkill(skillHost, TowerType.Joker, slotIdx, def, accent);
             }
-            else // Jackpot Aura
+            else // ★7 Grand Jackpot (wide aura + SP engine + arcane burst)
             {
                 if (balloons.ActiveCount == 0) return false;
-                skillHost?.BuffNearbyTowers(transform.position, 2.75f, 0.50f, 4.5f);
+                skillHost?.BuffNearbyTowers(
+                    transform.position,
+                    TowerSkillDatabase.JokerJackpotAuraRadius,
+                    TowerSkillDatabase.JokerJackpotAuraSpd,
+                    TowerSkillDatabase.JokerJackpotAuraDuration);
+                int spBonus = TowerSkillDatabase.JokerJackpotAuraSp + (lv - 1) * TowerSkillDatabase.JokerJackpotAuraSpPerLv;
                 skillHost?.GrantSkillBonusSp(
                     transform.position,
-                    TowerSkillDatabase.JokerJackpotAuraSp,
-                    GameLocalization.L($"잭팟 +{TowerSkillDatabase.JokerJackpotAuraSp} SP!", $"JACKPOT +{TowerSkillDatabase.JokerJackpotAuraSp} SP!"));
-                vfx?.SpawnExplosionRing(transform.position, 2.75f, new Color(0.85f, 0.55f, 0.99f, 0.85f));
+                    spBonus,
+                    GameLocalization.L($"잭팟 +{spBonus} SP!", $"JACKPOT +{spBonus} SP!"));
+                balloons.FindBalloonsInRadius(transform.position, range * 1.15f, _skillTargets);
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    balloons.DamageBalloon(_skillTargets[i], baseDamage * TowerSkillDatabase.JokerJackpotBurstDmgMult, DamageSourceType.Piercing);
+                }
+                vfx?.SpawnExplosionRing(transform.position, TowerSkillDatabase.JokerJackpotAuraRadius, new Color(0.88f, 0.56f, 0.99f, 0.90f));
                 audio?.PlayJokerCopy();
+                NotifyLocalizedSkill(skillHost, TowerType.Joker, slotIdx, def, accent);
             }
 
             PlayAttackRecoil();

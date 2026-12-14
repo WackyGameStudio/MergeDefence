@@ -902,8 +902,9 @@ namespace MergeDefence.Gameplay
                 Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(affected.Type);
                 string towerName = GameLocalization.GetTowerName(affected.Type);
                 string pipLabel = $"★{affected.Pip}";
-                string unlockedSkill = (affected.Pip >= 3 && affected.Pip <= 5)
-                    ? GameLocalization.GetSkillName(affected.Type, affected.Pip - 3)
+                int unlockedSlot = TowerSkillDatabase.GetSkillSlotUnlockedAtPip(affected.Pip);
+                string unlockedSkill = unlockedSlot >= 0
+                    ? GameLocalization.GetSkillName(affected.Type, unlockedSlot)
                     : null;
 
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.99f, 0.88f, 0.28f, 1f), 0.90f);
@@ -921,9 +922,11 @@ namespace MergeDefence.Gameplay
                     _cameraShake?.Shake(0.12f, 0.20f);
                     _audioManager?.PlayAchievement();
                     OnMilestoneBanner?.Invoke(new AchievementBannerData(
-                        GameLocalization.L("★ 전설 주사위 탄생!", "★ LEGENDARY DICE!"),
+                        GameLocalization.L("★ 전설 궁극기 해금!", "★ LEGENDARY ULTIMATE!"),
                         $"★7 {towerName}!",
-                        GameLocalization.L("최고 등급 전설 완성! 전장을 지배하세요!", "MAX STAR LEGEND! DOMINATE THE BOARD!"),
+                        unlockedSkill != null
+                            ? GameLocalization.L($"[{unlockedSkill}] 전설 궁극기 활성화!", $"[{unlockedSkill}] LEGENDARY ULTIMATE ACTIVE!")
+                            : GameLocalization.L("최고 등급 전설 완성! 전장을 지배하세요!", "MAX STAR LEGEND! DOMINATE THE BOARD!"),
                         new Color(1f, 0.82f, 0.22f, 1f),
                         2.35f));
                 }
@@ -943,21 +946,18 @@ namespace MergeDefence.Gameplay
                     _vfxSpawner?.SpawnConfettiBurst(fxPos, 22);
                     _audioManager?.PlayAchievement();
                     OnMilestoneBanner?.Invoke(new AchievementBannerData(
-                        GameLocalization.L("★ 궁극 스킬 해금!", "★ ULTIMATE SKILL!"),
+                        GameLocalization.L("★ 고급 스킬 해금!", "★ ADVANCED SKILL!"),
                         $"★5 {towerName}!",
-                        GameLocalization.L($"[{unlockedSkill}] 궁극기 활성화!", $"[{unlockedSkill}] ULTIMATE ACTIVE!"),
+                        GameLocalization.L($"[{unlockedSkill}] 스킬 활성화!", $"[{unlockedSkill}] SKILL ACTIVE!"),
                         towerAccent,
                         2.15f));
                 }
                 else if (affected.Pip == 4)
                 {
-                    _vfxSpawner?.SpawnConfettiBurst(fxPos, 16);
-                    OnMilestoneBanner?.Invoke(new AchievementBannerData(
-                        GameLocalization.L("★ 고급 스킬 해금!", "★ ADVANCED SKILL!"),
-                        $"★4 {towerName}!",
-                        GameLocalization.L($"[{unlockedSkill}] 스킬 활성화!", $"[{unlockedSkill}] SKILL ACTIVE!"),
-                        towerAccent,
-                        2.00f));
+                    _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
+                    OnToast?.Invoke(
+                        GameLocalization.L($"합성 성공! {towerName} ★4", $"MERGED! {towerName} ★4"),
+                        towerAccent);
                 }
                 else if (affected.Pip == 3)
                 {

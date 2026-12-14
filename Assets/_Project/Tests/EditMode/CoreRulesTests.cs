@@ -344,11 +344,16 @@ namespace MergeDefence.Tests.EditMode
         [Test]
         public void TowerSkills_UnlockAndCooldownScaling_MatchGdd()
         {
-            int[] expectedCounts = { 0, 0, 1, 2, 3, 3, 3 };
+            int[] expectedCounts = { 0, 0, 1, 1, 2, 2, 3 };
+            int[] expectedUnlockPips = { 3, 5, 7 };
             for (int pip = 1; pip <= 7; pip++)
             {
                 Assert.AreEqual(expectedCounts[pip - 1], TowerSkillDatabase.GetUnlockedSkillCount(pip));
             }
+            Assert.AreEqual(0, TowerSkillDatabase.GetSkillSlotUnlockedAtPip(3));
+            Assert.AreEqual(1, TowerSkillDatabase.GetSkillSlotUnlockedAtPip(5));
+            Assert.AreEqual(2, TowerSkillDatabase.GetSkillSlotUnlockedAtPip(7));
+            Assert.AreEqual(-1, TowerSkillDatabase.GetSkillSlotUnlockedAtPip(4));
 
             foreach (TowerType t in Enum.GetValues(typeof(TowerType)))
             {
@@ -358,7 +363,7 @@ namespace MergeDefence.Tests.EditMode
 
                 for (int s = 0; s < 3; s++)
                 {
-                    Assert.AreEqual(s + 3, skills[s].UnlockPip);
+                    Assert.AreEqual(expectedUnlockPips[s], skills[s].UnlockPip);
                     Assert.IsFalse(string.IsNullOrEmpty(skills[s].Name));
                     Assert.IsFalse(string.IsNullOrEmpty(skills[s].ShortDescription));
                     Assert.Greater(skills[s].CooldownSeconds, 0f);

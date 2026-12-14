@@ -283,6 +283,26 @@ namespace MergeDefence.Gameplay
             CreateLineBolt(ptsArr, new Color(1f, 0.97f, 0.68f, 1f), 0.08f, 0.01f, 0.15f, 27);
         }
 
+        public void SpawnSniperBeam(Vector3 from, Vector3 to, Color color)
+        {
+            var pts = new Vector3[] { from, to };
+            Color outer = new Color(color.r, color.g, color.b, 0.72f);
+            CreateLineBolt(pts, outer, 0.18f, 0.02f, 0.22f, 26);
+            CreateLineBolt(pts, new Color(1f, 0.96f, 0.78f, 1f), 0.07f, 0.01f, 0.17f, 27);
+            SpawnPopBurst(to, color, 0.78f);
+        }
+
+        public void SpawnSkyBolt(Vector3 targetPos)
+        {
+            Vector3 skyTop = targetPos + new Vector3(Random.Range(-0.22f, 0.22f), 4.5f, 0f);
+            Vector3 midUpper = Vector3.Lerp(skyTop, targetPos, 0.35f) + new Vector3(Random.Range(-0.28f, 0.28f), 0f, 0f);
+            Vector3 midLower = Vector3.Lerp(skyTop, targetPos, 0.70f) + new Vector3(Random.Range(-0.24f, 0.24f), 0f, 0f);
+            var pts = new Vector3[] { skyTop, midUpper, midLower, targetPos };
+            CreateLineBolt(pts, new Color(0.45f, 0.88f, 1f, 0.78f), 0.28f, 0.04f, 0.23f, 26);
+            CreateLineBolt(pts, new Color(1f, 0.98f, 0.75f, 1f), 0.11f, 0.02f, 0.18f, 27);
+            SpawnExplosionRing(targetPos, 1.15f, new Color(0.99f, 0.88f, 0.30f, 0.90f));
+        }
+
         private void CreateLineBolt(Vector3[] pts, Color col, float startW, float endW, float dur, int order)
         {
             var go = new GameObject("VfxLightning");

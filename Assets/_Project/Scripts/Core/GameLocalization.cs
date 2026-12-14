@@ -97,15 +97,15 @@ namespace MergeDefence.Core
             switch (type)
             {
                 case TowerType.Dart:
-                    return slotIdx == 0 ? "삼중 연사" : (slotIdx == 1 ? "관통 저격" : "화살비");
+                    return slotIdx == 0 ? "삼중 연사" : (slotIdx == 1 ? "관통 저격" : "팬텀 일제사격");
                 case TowerType.Bomb:
-                    return slotIdx == 0 ? "집속 지뢰" : (slotIdx == 1 ? "장갑 분쇄" : "메가 핵폭탄");
+                    return slotIdx == 0 ? "집속 폭격" : (slotIdx == 1 ? "장갑 파쇄" : "오메가 핵폭발");
                 case TowerType.Ice:
-                    return slotIdx == 0 ? "서리 파동" : (slotIdx == 1 ? "절대 동결" : "눈보라 폭풍");
+                    return slotIdx == 0 ? "서리 파동" : (slotIdx == 1 ? "절대 영도" : "빙하기 종말");
                 case TowerType.Lightning:
-                    return slotIdx == 0 ? "갈래 전격" : (slotIdx == 1 ? "과충전" : "뇌우 강림");
+                    return slotIdx == 0 ? "갈래 전격" : (slotIdx == 1 ? "과충전 쇄도" : "천벌 낙뢰");
                 case TowerType.Joker:
-                    return slotIdx == 0 ? "행운 코인" : (slotIdx == 1 ? "와일드 연사" : "잭팟 오라");
+                    return slotIdx == 0 ? "행운 코인" : (slotIdx == 1 ? "와일드 룰렛" : "그랜드 잭팟");
                 default:
                     return def.Name;
             }
@@ -123,24 +123,24 @@ namespace MergeDefence.Core
             {
                 case TowerType.Dart:
                     if (slotIdx == 0) return "빠른 다트 4발 연사 (피해 1.45배)";
-                    if (slotIdx == 1) return "최강 적에게 관통 치명타 6.0배";
-                    return "사거리 내 다트 8발 집중 투하 (1.85배)";
+                    if (slotIdx == 1) return "방어 무시 6.0배 저격 빔 (HP 35%↓ 처형 +40%)";
+                    return "방어 무시 다트 12발 (1.95배) + 공속 +30% (3.5초)";
                 case TowerType.Bomb:
-                    if (slotIdx == 0) return "2.2배 피해 광역 중폭탄 발사";
-                    if (slotIdx == 1) return "최강 적 장갑 파쇄 6.2배 폭격";
-                    return "반경 3.2 초대형 핵폭발 (피해 5.0배)";
+                    if (slotIdx == 0) return "2.0배 중폭탄 + 집속 자탄 3발 연쇄 폭발 (0.85배)";
+                    if (slotIdx == 1) return "최강 적 5.6배 폭격 & 장갑 파쇄 (피해증가 +25%, 5초)";
+                    return "반경 3.6 초대형 핵폭발 (5.6배) + 취약 +25% (5초)";
                 case TowerType.Ice:
-                    if (slotIdx == 0) return "냉기 파동 (1.8배) + 55% 감속 (3.0초)";
-                    if (slotIdx == 1) return "밀집 적 90% 동결 폭발 (피해 2.8배)";
-                    return "맵 전체 풍선 냉각 & 폭격 (피해 2.2배)";
+                    if (slotIdx == 0) return "냉기 파동 (1.7배) + 58% 감속 (3.2초)";
+                    if (slotIdx == 1) return "92% 동결 폭발 (2.9배) + 취성 (피해증가 +20%, 4초)";
+                    return "맵 전체 빙하 폭격 (2.6배), 65% 감속 & 취성 +15%";
                 case TowerType.Lightning:
-                    if (slotIdx == 0) return "추가 +3체 연쇄 전격 (피해 2.1배)";
-                    if (slotIdx == 1) return "4.0초간 공격 속도 +65% 가속";
-                    return "전장 최강 적 5명 낙뢰 타격 (4.6배)";
+                    if (slotIdx == 0) return "추가 +3체 연쇄 전격 (피해 2.0배)";
+                    if (slotIdx == 1) return "자신 +70% · 주변 +25% 가속 (4.5초) + 1.6배 충격파";
+                    return "전장 최강 6기 5.2배 천벌 낙뢰 + 스플래시 충격파";
                 case TowerType.Joker:
-                    if (slotIdx == 0) return "즉시 +15 SP (레벨당 +5 SP) 획득";
-                    if (slotIdx == 1) return "폭탄 · 얼음 · 번개 강타 랜덤 발동";
-                    return "주변 타워 공속 +50% 버프 & +30 SP";
+                    if (slotIdx == 0) return "즉시 +16 SP (레벨당 +5 SP) 획득";
+                    if (slotIdx == 1) return "고화력 폭탄(2.6배)·75% 동결·6연쇄 번개 랜덤 발동";
+                    return "주변 공속 +55% (5초), +55 SP(+8/Lv) & 2.6배 파동";
                 default:
                     return def.ShortDescription;
             }

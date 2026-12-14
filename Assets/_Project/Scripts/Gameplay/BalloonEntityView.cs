@@ -30,6 +30,8 @@ namespace MergeDefence.Gameplay
         public float PathDistance { get; set; }
         public float SlowFactor { get; private set; }
         public float SlowTimer { get; private set; }
+        public float DamageAmpBonus { get; private set; }
+        public float DamageAmpTimer { get; private set; }
         public int MoabSplitCount { get; private set; }
         public int MoabSpReward { get; private set; }
 
@@ -101,6 +103,21 @@ namespace MergeDefence.Gameplay
             RefreshColorTint();
         }
 
+        public void ApplyDamageAmp(float bonus, float duration)
+        {
+            if (bonus <= 0f || duration <= 0f) return;
+            if (bonus >= DamageAmpBonus)
+            {
+                DamageAmpBonus = bonus;
+                DamageAmpTimer = Mathf.Max(DamageAmpTimer, duration);
+            }
+            else
+            {
+                DamageAmpTimer = Mathf.Max(DamageAmpTimer, duration * 0.5f);
+            }
+            RefreshColorTint();
+        }
+
         public void PlayHitFeedback()
         {
             _hitFlashTimer = 0.075f;
@@ -117,6 +134,17 @@ namespace MergeDefence.Gameplay
                 {
                     SlowTimer = 0f;
                     SlowFactor = 0f;
+                    RefreshColorTint();
+                }
+            }
+
+            if (DamageAmpTimer > 0f)
+            {
+                DamageAmpTimer -= dt;
+                if (DamageAmpTimer <= 0f)
+                {
+                    DamageAmpTimer = 0f;
+                    DamageAmpBonus = 0f;
                     RefreshColorTint();
                 }
             }
@@ -272,6 +300,10 @@ namespace MergeDefence.Gameplay
             if (SlowTimer > 0f)
             {
                 baseCol = Color.Lerp(baseCol, new Color(0.55f, 0.92f, 1f, 1f), 0.45f);
+            }
+            if (DamageAmpTimer > 0f)
+            {
+                baseCol = Color.Lerp(baseCol, new Color(1f, 0.42f, 0.36f, 1f), 0.36f);
             }
             if (_hitFlashTimer > 0f)
             {

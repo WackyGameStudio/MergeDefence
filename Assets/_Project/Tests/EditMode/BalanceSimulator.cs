@@ -189,6 +189,8 @@ namespace MergeDefence.Tests.EditMode
             public float PathDistance;
             public float SlowFactor;
             public float SlowTimer;
+            public float DamageAmpBonus;
+            public float DamageAmpTimer;
             public float RegenAccum;
             public int SplitCount;
             public int SpReward;
@@ -495,11 +497,10 @@ namespace MergeDefence.Tests.EditMode
                         if (a.Pip >= 4) score += 38f;
                     }
 
-                    // Reaching 3/4/5 skills and climbing to 6/7 Legend unlocks huge power spikes
-                    if (a.Pip >= 2 && a.Pip <= 4) score += 28f;
-                    if (a.Pip == 4) score += 32f;
-                    else if (a.Pip == 5) score += 36f;
-                    else if (a.Pip == 6) score += 45f;
+                    // Reaching 3/5/7 skill breakpoints unlocks signature spikes
+                    if (a.Pip == 2 || a.Pip == 4) score += 32f;
+                    else if (a.Pip == 6) score += 48f;
+                    else if (a.Pip == 3 || a.Pip == 5) score += 20f;
                     score -= a.Pip * 2f;
 
                     if (score > bestScore)
@@ -948,6 +949,16 @@ namespace MergeDefence.Tests.EditMode
                     }
                 }
 
+                if (b.DamageAmpTimer > 0f)
+                {
+                    b.DamageAmpTimer -= FixedDt;
+                    if (b.DamageAmpTimer <= 0f)
+                    {
+                        b.DamageAmpTimer = 0f;
+                        b.DamageAmpBonus = 0f;
+                    }
+                }
+
                 float regenRate = BalloonLayerLogic.GetRegenRatePerSecond(b.Tier, b.SlowTimer > 0f);
                 if (regenRate > 0f && b.CurrentHp < b.MaxHp)
                 {
@@ -1122,24 +1133,32 @@ namespace MergeDefence.Tests.EditMode
             {
                 case TowerType.Dart:
                 {
-                    float r = skillSlot == 0 ? range : (skillSlot == 1 ? range * 1.15f : range * 1.35f);
-                    int want = skillSlot == 0 ? 3 : (skillSlot == 1 ? 1 : TowerSkillDatabase.DartArrowRainCount);
-                    FindStrongestTargets(ox, oy, r, want, _queryIndices);
-                    if (_queryIndices.Count == 0) return false;
                     if (skillSlot == 0)
                     {
+                        FindStrongestTargets(ox, oy, range, 3, _queryIndices);
+                        if (_queryIndices.Count == 0) return false;
                         for (int i = 0; i < TowerSkillDatabase.DartTripleVolleyCount; i++)
                             SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartTripleVolleyDmgMult, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
+                        return true;
                     }
-                    else if (skillSlot == 1)
+                    if (skillSlot == 1)
                     {
-                        SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartPiercingCritDmgMult, ox, oy, _queryIndices[0], 1f, true, true);
+                        FindStrongestTargets(ox, oy, range * 1.25f, 1, _queryIndices);
+                        if (_queryIndices.Count == 0) return false;
+                        int tIdx = _queryIndices[0];
+                        SimBalloon b = _balloons[tIdx];
+                        bool execute = b.MaxHp > 0f && (b.CurrentHp / b.MaxHp) <= TowerSkillDatabase.DartExecuteThreshold;
+                        float snipeDmg = baseDmg * TowerSkillDatabase.DartPiercingCritDmgMult * (execute ? TowerSkillDatabase.DartExecuteBonusMult : 1f);
+                        DamageBalloonAt(tIdx, snipeDmg, DamageSourceType.Piercing, owner, true, 0f, 0f);
+                        return true;
                     }
-                    else
-                    {
-                        for (int i = 0; i < TowerSkillDatabase.DartArrowRainCount; i++)
-                            SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartArrowRainDmgMult, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
-                    }
+
+                    FindStrongestTargets(ox, oy, range * 1.40f, TowerSkillDatabase.DartArrowRainCount, _queryIndices);
+                    if (_queryIndices.Count == 0) return false;
+                    for (int i = 0; i < TowerSkillDatabase.DartArrowRainCount; i++)
+                        SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartArrowRainDmgMult, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, true, true);
+                    st.SpeedBuffBonus = Math.Max(st.SpeedBuffBonus, TowerSkillDatabase.DartUltimateSpeedBonus);
+                    st.SpeedBuffTimer = Math.Max(st.SpeedBuffTimer, TowerSkillDatabase.DartUltimateSpeedDuration);
                     return true;
                 }
 
@@ -1149,22 +1168,50 @@ namespace MergeDefence.Tests.EditMode
                     {
                         int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (t < 0) return false;
+                        float cx = _balloons[t].X;
+                        float cy = _balloons[t].Y;
                         SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.BombClusterMineDmgMult, ox, oy, t, 1.30f, true, true);
+                        for (int c = 0; c < TowerSkillDatabase.BombClusterSubCount; c++)
+                        {
+                            double ang = (c * 120.0 + 30.0) * Math.PI / 180.0;
+                            float sx = cx + (float)Math.Cos(ang) * 0.75f;
+                            float sy = cy + (float)Math.Sin(ang) * 0.75f;
+                            FindBalloonsInRadius(sx, sy, TowerSkillDatabase.BombClusterSubRadius, _queryIndices);
+                            ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.BombClusterSubDmgMult, DamageSourceType.Explosive, owner, true, 0f, 0f);
+                        }
                         return true;
                     }
                     if (skillSlot == 1)
                     {
-                        FindStrongestTargets(ox, oy, range, 1, _queryIndices);
+                        FindStrongestTargets(ox, oy, range * 1.1f, 1, _queryIndices);
                         if (_queryIndices.Count == 0) return false;
-                        SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.BombArmorBreakerDmgMult, ox, oy, _queryIndices[0], 1.15f, true, true);
+                        SimBalloon main = _balloons[_queryIndices[0]];
+                        FindBalloonsInRadius(main.X, main.Y, 1.45f, _queryIndices);
+                        ApplyDamageToIndices(
+                            _queryIndices,
+                            baseDmg * TowerSkillDatabase.BombArmorBreakerDmgMult,
+                            DamageSourceType.Explosive,
+                            owner,
+                            true,
+                            0f, 0f,
+                            TowerSkillDatabase.BombArmorShatterAmp,
+                            TowerSkillDatabase.BombArmorShatterDuration);
                         return true;
                     }
 
-                    FindStrongestTargets(ox, oy, range * 1.2f, 1, _queryIndices);
+                    FindStrongestTargets(ox, oy, range * 1.25f, 1, _queryIndices);
                     if (_queryIndices.Count == 0) return false;
-                    SimBalloon main = _balloons[_queryIndices[0]];
-                    FindBalloonsInRadius(main.X, main.Y, 3.2f, _queryIndices);
-                    ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.BombMegaNukeDmgMult, DamageSourceType.Explosive, owner, true, 0f, 0f);
+                    SimBalloon nukeTarget = _balloons[_queryIndices[0]];
+                    FindBalloonsInRadius(nukeTarget.X, nukeTarget.Y, TowerSkillDatabase.BombMegaNukeRadius, _queryIndices);
+                    ApplyDamageToIndices(
+                        _queryIndices,
+                        baseDmg * TowerSkillDatabase.BombMegaNukeDmgMult,
+                        DamageSourceType.Explosive,
+                        owner,
+                        true,
+                        0f, 0f,
+                        TowerSkillDatabase.BombMegaNukeAmp,
+                        TowerSkillDatabase.BombMegaNukeAmpDuration);
                     return true;
                 }
 
@@ -1174,7 +1221,7 @@ namespace MergeDefence.Tests.EditMode
                     {
                         FindBalloonsInRadius(ox, oy, range, _queryIndices);
                         if (_queryIndices.Count == 0) return false;
-                        ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceFrostNovaDmgMult, 0.55f, 3.0f, owner);
+                        ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceFrostNovaDmgMult, TowerSkillDatabase.IceFrostNovaSlow, TowerSkillDatabase.IceFrostNovaDuration, owner);
                         return true;
                     }
                     if (skillSlot == 1)
@@ -1182,15 +1229,29 @@ namespace MergeDefence.Tests.EditMode
                         FindStrongestTargets(ox, oy, range, 1, _queryIndices);
                         if (_queryIndices.Count == 0) return false;
                         SimBalloon main = _balloons[_queryIndices[0]];
-                        FindBalloonsInRadius(main.X, main.Y, 1.6f, _queryIndices);
-                        ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceDeepFreezeDmgMult, 0.90f, 2.2f, owner);
+                        FindBalloonsInRadius(main.X, main.Y, TowerSkillDatabase.IceDeepFreezeRadius, _queryIndices);
+                        ApplyFrostSkill(
+                            _queryIndices,
+                            baseDmg * TowerSkillDatabase.IceDeepFreezeDmgMult,
+                            TowerSkillDatabase.IceDeepFreezeSlow,
+                            TowerSkillDatabase.IceDeepFreezeDuration,
+                            owner,
+                            TowerSkillDatabase.IceDeepFreezeAmp,
+                            TowerSkillDatabase.IceDeepFreezeAmpDuration);
                         return true;
                     }
 
                     if (_balloons.Count == 0) return false;
                     _queryIndices.Clear();
                     for (int i = 0; i < _balloons.Count; i++) _queryIndices.Add(i);
-                    ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceBlizzardStormDmgMult, 0.50f, 3.5f, owner);
+                    ApplyFrostSkill(
+                        _queryIndices,
+                        baseDmg * TowerSkillDatabase.IceBlizzardStormDmgMult,
+                        TowerSkillDatabase.IceBlizzardSlow,
+                        TowerSkillDatabase.IceBlizzardDuration,
+                        owner,
+                        TowerSkillDatabase.IceBlizzardAmp,
+                        TowerSkillDatabase.IceBlizzardAmpDuration);
                     return true;
                 }
 
@@ -1200,20 +1261,59 @@ namespace MergeDefence.Tests.EditMode
                     {
                         int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (t < 0) return false;
-                        FireLightningChain(ox, oy, t, baseDmg * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + 3, owner, true);
+                        FireLightningChain(ox, oy, t, baseDmg * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + TowerSkillDatabase.LightningForkedExtraChains, owner, true);
                         return true;
                     }
                     if (skillSlot == 1)
                     {
                         if (_balloons.Count == 0) return false;
-                        st.SpeedBuffBonus = Math.Max(st.SpeedBuffBonus, 0.65f);
-                        st.SpeedBuffTimer = Math.Max(st.SpeedBuffTimer, 4.0f);
+                        st.SpeedBuffBonus = Math.Max(st.SpeedBuffBonus, TowerSkillDatabase.LightningOverchargeSelfSpd);
+                        st.SpeedBuffTimer = Math.Max(st.SpeedBuffTimer, TowerSkillDatabase.LightningOverchargeDuration);
+                        float allyRSq = TowerSkillDatabase.LightningOverchargeAllyRadius * TowerSkillDatabase.LightningOverchargeAllyRadius;
+                        for (int other = 0; other < GridMapDefinition.SlotCount; other++)
+                        {
+                            if (other == slotIndex || _board.GetSlot(other) == null) continue;
+                            float dx = _slotX[other] - ox;
+                            float dy = _slotY[other] - oy;
+                            if (dx * dx + dy * dy <= allyRSq)
+                            {
+                                _towerStates[other].SpeedBuffBonus = Math.Max(_towerStates[other].SpeedBuffBonus, TowerSkillDatabase.LightningOverchargeAllySpd);
+                                _towerStates[other].SpeedBuffTimer = Math.Max(_towerStates[other].SpeedBuffTimer, TowerSkillDatabase.LightningOverchargeDuration);
+                            }
+                        }
+                        FindBalloonsInRadius(ox, oy, range, _queryIndices);
+                        ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.LightningOverchargePulseDmgMult, DamageSourceType.Electric, owner, true, 0f, 0f);
                         return true;
                     }
 
-                    FindStrongestTargets(ox, oy, 50f, 5, _queryIndices);
+                    FindStrongestTargets(ox, oy, 50f, TowerSkillDatabase.LightningThunderstormCount, _queryIndices);
                     if (_queryIndices.Count == 0) return false;
-                    ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.LightningThunderstormDmgMult, DamageSourceType.Electric, owner, true, 0f, 0f);
+                    _scratchIds.Clear();
+                    for (int i = 0; i < _queryIndices.Count; i++) _scratchIds.Add(_balloons[_queryIndices[i]].Id);
+                    for (int i = 0; i < _scratchIds.Count; i++)
+                    {
+                        int idx = FindBalloonIndexById(_scratchIds[i]);
+                        if (idx < 0) continue;
+                        float sx = _balloons[idx].X;
+                        float sy = _balloons[idx].Y;
+                        int mainId = _scratchIds[i];
+                        DamageBalloonAt(idx, baseDmg * TowerSkillDatabase.LightningThunderstormDmgMult, DamageSourceType.Electric, owner, true, 0f, 0f);
+                        FindBalloonsInRadius(sx, sy, TowerSkillDatabase.LightningThunderstormSplashRadius, _queryIndices);
+                        for (int k = _queryIndices.Count - 1; k >= 0; k--)
+                        {
+                            int sIdx = _queryIndices[k];
+                            if (sIdx < _balloons.Count && _balloons[sIdx].Id != mainId)
+                            {
+                                DamageBalloonAt(
+                                    sIdx,
+                                    baseDmg * TowerSkillDatabase.LightningThunderstormDmgMult * TowerSkillDatabase.LightningThunderstormSplashMult,
+                                    DamageSourceType.Electric,
+                                    owner,
+                                    true,
+                                    0f, 0f);
+                            }
+                        }
+                    }
                     return true;
                 }
 
@@ -1232,26 +1332,27 @@ namespace MergeDefence.Tests.EditMode
                         {
                             int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                             if (t < 0) return false;
-                            SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.JokerWildBombDmgMult, ox, oy, t, 1.25f, true, true);
+                            SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.JokerWildBombDmgMult, ox, oy, t, 1.35f, true, true);
                             return true;
                         }
                         if (roll == 1)
                         {
-                            FindBalloonsInRadius(ox, oy, range, _queryIndices);
+                            FindBalloonsInRadius(ox, oy, range * 1.15f, _queryIndices);
                             if (_queryIndices.Count == 0) return false;
-                            ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.JokerWildIceDmgMult, 0.50f, 2.8f, owner);
+                            ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.JokerWildIceDmgMult, 0.75f, 3.2f, owner);
                             return true;
                         }
 
                         int lt = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (lt < 0) return false;
-                        FireLightningChain(ox, oy, lt, baseDmg * TowerSkillDatabase.JokerWildLightningDmgMult, 5, owner, true);
+                        FireLightningChain(ox, oy, lt, baseDmg * TowerSkillDatabase.JokerWildLightningDmgMult, TowerSkillDatabase.JokerWildChainTargets, owner, true);
                         return true;
                     }
 
                     if (_balloons.Count == 0) return false;
-                    AddSp(TowerSkillDatabase.JokerJackpotAuraSp);
-                    float rSq = 2.75f * 2.75f;
+                    int spBonus = TowerSkillDatabase.JokerJackpotAuraSp + (lv - 1) * TowerSkillDatabase.JokerJackpotAuraSpPerLv;
+                    AddSp(spBonus);
+                    float rSq = TowerSkillDatabase.JokerJackpotAuraRadius * TowerSkillDatabase.JokerJackpotAuraRadius;
                     for (int other = 0; other < GridMapDefinition.SlotCount; other++)
                     {
                         if (_board.GetSlot(other) == null) continue;
@@ -1261,16 +1362,18 @@ namespace MergeDefence.Tests.EditMode
                         {
                             if (other == slotIndex)
                             {
-                                st.SpeedBuffBonus = Math.Max(st.SpeedBuffBonus, 0.50f);
-                                st.SpeedBuffTimer = Math.Max(st.SpeedBuffTimer, 4.5f);
+                                st.SpeedBuffBonus = Math.Max(st.SpeedBuffBonus, TowerSkillDatabase.JokerJackpotAuraSpd);
+                                st.SpeedBuffTimer = Math.Max(st.SpeedBuffTimer, TowerSkillDatabase.JokerJackpotAuraDuration);
                             }
                             else
                             {
-                                _towerStates[other].SpeedBuffBonus = Math.Max(_towerStates[other].SpeedBuffBonus, 0.50f);
-                                _towerStates[other].SpeedBuffTimer = Math.Max(_towerStates[other].SpeedBuffTimer, 4.5f);
+                                _towerStates[other].SpeedBuffBonus = Math.Max(_towerStates[other].SpeedBuffBonus, TowerSkillDatabase.JokerJackpotAuraSpd);
+                                _towerStates[other].SpeedBuffTimer = Math.Max(_towerStates[other].SpeedBuffTimer, TowerSkillDatabase.JokerJackpotAuraDuration);
                             }
                         }
                     }
+                    FindBalloonsInRadius(ox, oy, range * 1.15f, _queryIndices);
+                    ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.JokerJackpotBurstDmgMult, DamageSourceType.Piercing, owner, true, 0f, 0f);
                     return true;
                 }
             }
@@ -1431,7 +1534,7 @@ namespace MergeDefence.Tests.EditMode
             }
         }
 
-        private void ApplyFrostSkill(List<int> indices, float rawDmg, float baseSlow, float slowDur, int ownerIdx)
+        private void ApplyFrostSkill(List<int> indices, float rawDmg, float baseSlow, float slowDur, int ownerIdx, float damageAmpBonus = 0f, float damageAmpDur = 0f)
         {
             if (indices.Count == 0) return;
             _scratchIds.Clear();
@@ -1443,12 +1546,12 @@ namespace MergeDefence.Tests.EditMode
                 if (idx >= 0)
                 {
                     float slow = baseSlow * (1f - BalloonLayerLogic.GetSlowResistance(_balloons[idx].Tier));
-                    DamageBalloonAt(idx, rawDmg, DamageSourceType.Frost, ownerIdx, true, slow, slowDur);
+                    DamageBalloonAt(idx, rawDmg, DamageSourceType.Frost, ownerIdx, true, slow, slowDur, damageAmpBonus, damageAmpDur);
                 }
             }
         }
 
-        private void ApplyDamageToIndices(List<int> indices, float rawDmg, DamageSourceType src, int ownerIdx, bool isFromSkill, float slowFactor, float slowDur)
+        private void ApplyDamageToIndices(List<int> indices, float rawDmg, DamageSourceType src, int ownerIdx, bool isFromSkill, float slowFactor, float slowDur, float damageAmpBonus = 0f, float damageAmpDur = 0f)
         {
             if (indices.Count == 0) return;
             _scratchIds.Clear();
@@ -1459,26 +1562,27 @@ namespace MergeDefence.Tests.EditMode
                 int idx = FindBalloonIndexById(_scratchIds[i]);
                 if (idx >= 0)
                 {
-                    DamageBalloonAt(idx, rawDmg, src, ownerIdx, isFromSkill, slowFactor, slowDur);
+                    DamageBalloonAt(idx, rawDmg, src, ownerIdx, isFromSkill, slowFactor, slowDur, damageAmpBonus, damageAmpDur);
                 }
             }
         }
 
-        private void DamageBalloonAt(int idx, float rawDamage, DamageSourceType source, int ownerIdx, bool isFromSkill, float slowFactor, float slowDur)
+        private void DamageBalloonAt(int idx, float rawDamage, DamageSourceType source, int ownerIdx, bool isFromSkill, float slowFactor, float slowDur, float damageAmpBonus = 0f, float damageAmpDur = 0f)
         {
             SimBalloon b = _balloons[idx];
             BalloonTier prevTier = b.Tier;
+            float amplifiedRaw = rawDamage * (1f + Math.Max(0f, b.DamageAmpBonus));
 
             DamageOutcome outcome = BalloonLayerLogic.ApplyDamage(
                 b.Tier,
                 b.CurrentHp,
-                rawDamage,
+                amplifiedRaw,
                 source,
                 b.SplitCount,
                 b.SpReward);
 
             float actualMult = BalloonLayerLogic.GetDamageMultiplier(prevTier, source);
-            float effectiveDmg = rawDamage * actualMult;
+            float effectiveDmg = amplifiedRaw * actualMult;
             if (effectiveDmg > 0f && ownerIdx >= 0 && ownerIdx < 5)
             {
                 _result.DamageByTower[ownerIdx] += effectiveDmg;
@@ -1531,15 +1635,27 @@ namespace MergeDefence.Tests.EditMode
                         float cx = bx + backX * Math.Abs(stagger);
                         float cy = by + backY * Math.Abs(stagger) + stagger * 0.25f;
                         SpawnSimBalloon(childTier, childBossHp, childSplit, childReward, wpIdx, cx, cy, dist - Math.Abs(stagger));
-                        if (slowFactor > 0f)
+                        if (slowFactor > 0f || damageAmpBonus > 0f)
                         {
                             SimBalloon child = _balloons[_balloons.Count - 1];
-                            if (slowFactor >= child.SlowFactor)
+                            if (slowFactor > 0f && slowFactor >= child.SlowFactor)
                             {
                                 child.SlowFactor = slowFactor;
                                 child.SlowTimer = Math.Max(child.SlowTimer, slowDur);
-                                _balloons[_balloons.Count - 1] = child;
                             }
+                            if (damageAmpBonus > 0f && damageAmpDur > 0f)
+                            {
+                                if (damageAmpBonus >= child.DamageAmpBonus)
+                                {
+                                    child.DamageAmpBonus = damageAmpBonus;
+                                    child.DamageAmpTimer = Math.Max(child.DamageAmpTimer, damageAmpDur);
+                                }
+                                else
+                                {
+                                    child.DamageAmpTimer = Math.Max(child.DamageAmpTimer, damageAmpDur * 0.5f);
+                                }
+                            }
+                            _balloons[_balloons.Count - 1] = child;
                         }
                     }
                 }
@@ -1558,6 +1674,18 @@ namespace MergeDefence.Tests.EditMode
                 {
                     b.SlowFactor = slowFactor;
                     b.SlowTimer = Math.Max(b.SlowTimer, slowDur);
+                }
+                if (damageAmpBonus > 0f && damageAmpDur > 0f)
+                {
+                    if (damageAmpBonus >= b.DamageAmpBonus)
+                    {
+                        b.DamageAmpBonus = damageAmpBonus;
+                        b.DamageAmpTimer = Math.Max(b.DamageAmpTimer, damageAmpDur);
+                    }
+                    else
+                    {
+                        b.DamageAmpTimer = Math.Max(b.DamageAmpTimer, damageAmpDur * 0.5f);
+                    }
                 }
                 _balloons[idx] = b;
             }

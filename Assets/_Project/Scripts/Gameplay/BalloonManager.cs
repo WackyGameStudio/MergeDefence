@@ -279,7 +279,9 @@ namespace MergeDefence.Gameplay
             float rawDamage,
             DamageSourceType source,
             float slowFactor = 0f,
-            float slowDuration = 0f)
+            float slowDuration = 0f,
+            float damageAmpBonus = 0f,
+            float damageAmpDuration = 0f)
         {
             if (target == null) return;
             int idx = _active.IndexOf(target);
@@ -287,11 +289,12 @@ namespace MergeDefence.Gameplay
 
             BalloonTier prevTier = target.Tier;
             Vector3 hitPos = target.transform.position;
+            float amplifiedDamage = rawDamage * (1f + Mathf.Max(0f, target.DamageAmpBonus));
 
             DamageOutcome outcome = BalloonLayerLogic.ApplyDamage(
                 target.Tier,
                 target.CurrentHp,
-                rawDamage,
+                amplifiedDamage,
                 source,
                 target.MoabSplitCount,
                 target.MoabSpReward);
@@ -355,6 +358,10 @@ namespace MergeDefence.Gameplay
                         {
                             child.ApplySlow(slowFactor, slowDuration);
                         }
+                        if (damageAmpBonus > 0f && damageAmpDuration > 0f)
+                        {
+                            child.ApplyDamageAmp(damageAmpBonus, damageAmpDuration);
+                        }
                     }
                 }
             }
@@ -365,6 +372,10 @@ namespace MergeDefence.Gameplay
                 if (slowFactor > 0f)
                 {
                     target.ApplySlow(slowFactor, slowDuration);
+                }
+                if (damageAmpBonus > 0f && damageAmpDuration > 0f)
+                {
+                    target.ApplyDamageAmp(damageAmpBonus, damageAmpDuration);
                 }
             }
         }

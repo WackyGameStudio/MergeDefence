@@ -3292,14 +3292,14 @@ namespace MergeDefence.Gameplay.UI
 
             string[] descsKo =
             {
-                "빈 칸에 1성 타워를 무작위 소환합니다(1초간 꾹 누르면 0.1초마다 연속 소환!). 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
+                "빈 칸에 1성 타워를 무작위 소환합니다(1초간 꾹 누르면 0.1초마다 연속 소환!). 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/5/7 스킬 해금, 조커는 같은 별 복제!",
                 "황금 ★명당 위의 타워는 공격력 +15%, 공속 +15%, 사거리 +10%를 받습니다! 시작 시 1곳, 10웨이브마다 +1곳씩 추가되며 [명당 셔플]로 위치를 다시 뽑을 수 있습니다.",
                 "웨이브를 클리어할 때마다 준비 단계가 열리고 자리 이동 2회가 충전됩니다. [W# 시작]을 누르면 배치가 잠기고 전투가 시작됩니다. (W1은 타워 소환 전용)",
                 "하단 카드 클릭 시 해당 타워 전체를 LV.10 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
             };
             string[] descsEn =
             {
-                "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 1s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
+                "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 1s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge ★1–2 pairs below ★3! Skills unlock at ★3/5/7.",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
                 "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
                 "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
@@ -3314,19 +3314,19 @@ namespace MergeDefence.Gameplay.UI
 
             string[] diceDescsKo =
             {
-                "★3 삼중 연사 · ★4 관통 저격 · ★5 화살비 — 단일 지속 딜러",
-                "★3 집속 지뢰 · ★4 장갑 분쇄 · ★5 메가 핵폭탄 — 납/방패 특화",
-                "★3 서리 파동 · ★4 절대 동결 · ★5 눈보라 폭풍 — 광역 감속 제어",
-                "★3 갈래 전격 · ★4 과충전 · ★5 뇌우 강림 — 다수 연쇄 감전",
-                "합성 시 같은 별 타워 복제 · ★3 행운 코인 · ★5 잭팟 오라(SP+버프)"
+                "★3 삼중 연사 · ★5 관통 저격(처형) · ★7 팬텀 일제사격 — 단일 암살 딜러",
+                "★3 집속 폭격 · ★5 장갑 파쇄(취약) · ★7 오메가 핵폭발 — 광역 장갑 분쇄",
+                "★3 서리 파동 · ★5 절대 영도(취성) · ★7 빙하기 종말 — 전장 동결 제어",
+                "★3 갈래 전격 · ★5 과충전 쇄도 · ★7 천벌 낙뢰 — 다수 연쇄·가속",
+                "합성 복제 · ★3 행운 코인 · ★5 와일드 룰렛 · ★7 그랜드 잭팟(SP+오라)"
             };
             string[] diceDescsEn =
             {
-                "★3 Triple Volley · ★4 Piercing Crit · ★5 Arrow Rain — Rapid single-target DPS",
-                "★3 Cluster Mine · ★4 Armor Breaker · ★5 Mega Nuke — Splash & Lead/Shield counter",
-                "★3 Frost Nova · ★4 Deep Freeze · ★5 Blizzard Storm — Area chill & crowd control",
-                "★3 Forked Arc · ★4 Overcharge · ★5 Thunderstorm — Multi-target chain bolts",
-                "Copies matching-star tower on merge · ★3 Lucky Coin · ★5 Jackpot Aura (SP + SPD)"
+                "★3 Triple Volley · ★5 Piercing Snipe · ★7 Phantom Barrage — Single-target assassin",
+                "★3 Cluster Bombs · ★5 Armor Shatter · ★7 Omega Nuke — AoE & Armor Break",
+                "★3 Frost Nova · ★5 Absolute Zero · ★7 Glacial Apocalypse — Cryo CC & Brittle",
+                "★3 Forked Arc · ★5 Overcharge Surge · ★7 Skyfall Tempest — Chain bolts & SPD aura",
+                "Copy on merge · ★3 Lucky Coin · ★5 Wild Roulette · ★7 Grand Jackpot (SP + Aura)"
             };
 
             for (int i = 0; i < 5; i++)
