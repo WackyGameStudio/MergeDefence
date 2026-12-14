@@ -155,7 +155,8 @@ namespace MergeDefence.Gameplay
             int powerUpLevel,
             BalloonManager balloons,
             ProjectileManager projectiles,
-            SimpleVfxSpawner vfx)
+            SimpleVfxSpawner vfx,
+            AudioManager audio = null)
         {
             if (Unit == null || _isDragging || balloons == null) return;
 
@@ -173,6 +174,7 @@ namespace MergeDefence.Gameplay
             if (Unit.Type == TowerType.Lightning)
             {
                 FireLightningChain(target, damage, powerUpLevel, balloons, vfx);
+                audio?.PlayLightning();
             }
             else
             {

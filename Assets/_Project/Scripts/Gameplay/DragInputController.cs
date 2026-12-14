@@ -1,3 +1,4 @@
+using System;
 using MergeDefence.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -22,11 +23,30 @@ namespace MergeDefence.Gameplay
         private bool _movedDuringDrag;
         private int _inspectedSlot = -1;
 
+        public int InspectedSlot => _inspectedSlot;
+        public event Action<int> OnInspectedSlotChanged;
+
         public void Initialize(GameManager game, GridBoardView boardView, Camera cam)
         {
             _game = game;
             _boardView = boardView;
             _cam = cam;
+        }
+
+        public void InspectSlot(int slotIndex)
+        {
+            if (_game == null || _boardView == null) return;
+            TowerEntityView view = _game.GetTowerView(slotIndex);
+            if (view == null)
+            {
+                ClearInspection();
+                return;
+            }
+
+            _inspectedSlot = slotIndex;
+            float range = TowerStatsTable.GetRange(view.Unit.Type, _game.Economy.GetPowerUpLevel(view.Unit.Type));
+            _boardView.ShowRange(_boardView.GetSlotWorldPosition(slotIndex), range, GameSpriteCatalog.GetTowerAccentColor(view.Unit.Type));
+            OnInspectedSlotChanged?.Invoke(_inspectedSlot);
         }
 
         public void CancelDrag()
@@ -44,7 +64,11 @@ namespace MergeDefence.Gameplay
                 _boardView.ClearAllHighlights();
                 _boardView.HideRange();
             }
-            _inspectedSlot = -1;
+            if (_inspectedSlot != -1)
+            {
+                _inspectedSlot = -1;
+                OnInspectedSlotChanged?.Invoke(-1);
+            }
         }
 
         private void Update()
@@ -164,18 +188,17 @@ namespace MergeDefence.Gameplay
                 }
                 else
                 {
-                    _inspectedSlot = fromSlot;
-                    if (dragged != null)
-                    {
-                        float range = TowerStatsTable.GetRange(dragged.Unit.Type, _game.Economy.GetPowerUpLevel(dragged.Unit.Type));
-                        _boardView.ShowRange(_boardView.GetSlotWorldPosition(fromSlot), range, GameSpriteCatalog.GetTowerAccentColor(dragged.Unit.Type));
-                    }
+                    InspectSlot(fromSlot);
                 }
                 return;
             }
 
             _boardView.HideRange();
-            _inspectedSlot = -1;
+            if (_inspectedSlot != -1)
+            {
+                _inspectedSlot = -1;
+                OnInspectedSlotChanged?.Invoke(-1);
+            }
 
             if (TryGetSlotAtWorld(worldPos, out int toSlot) && toSlot != fromSlot)
             {
@@ -217,7 +240,11 @@ namespace MergeDefence.Gameplay
 
         private void ClearInspection()
         {
-            _inspectedSlot = -1;
+            if (_inspectedSlot != -1)
+            {
+                _inspectedSlot = -1;
+                OnInspectedSlotChanged?.Invoke(-1);
+            }
             _boardView.HideRange();
         }
 

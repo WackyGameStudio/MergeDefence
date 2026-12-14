@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MergeDefence.Core;
+using MergeDefence.Gameplay.UI;
 using UnityEngine;
 
 namespace MergeDefence.Gameplay
@@ -22,6 +23,9 @@ namespace MergeDefence.Gameplay
         private ProjectileManager _projectileManager;
         private SimpleVfxSpawner _vfxSpawner;
         private DragInputController _dragController;
+        private AudioManager _audioManager;
+        private CameraShake2D _cameraShake;
+        private FloatingTextManager _floatingTexts;
 
         private readonly TowerEntityView[] _towerViews = new TowerEntityView[BoardState.SlotCount];
         private readonly List<ActiveSpawnStream> _spawnStreams = new List<ActiveSpawnStream>(8);
@@ -42,6 +46,11 @@ namespace MergeDefence.Gameplay
             spriteCatalog = catalog;
         }
 
+        public void SetFloatingTextManager(FloatingTextManager floatingTexts)
+        {
+            _floatingTexts = floatingTexts;
+        }
+
         private void Awake()
         {
             _boardView = GetComponent<GridBoardView>();
@@ -49,6 +58,15 @@ namespace MergeDefence.Gameplay
             _projectileManager = GetComponent<ProjectileManager>();
             _vfxSpawner = GetComponent<SimpleVfxSpawner>();
             _dragController = GetComponent<DragInputController>();
+            _audioManager = GetComponent<AudioManager>();
+            if (Camera.main != null)
+            {
+                _cameraShake = Camera.main.GetComponent<CameraShake2D>();
+            }
+            if (_floatingTexts == null)
+            {
+                _floatingTexts = FindFirstObjectByType<FloatingTextManager>();
+            }
 
             Economy = new EconomyState();
             Board = new BoardState();
@@ -57,8 +75,8 @@ namespace MergeDefence.Gameplay
             {
                 _boardView.Initialize(spriteCatalog);
                 _vfxSpawner.Initialize(spriteCatalog);
-                _balloonManager.Initialize(spriteCatalog, _vfxSpawner, HandleSpEarned, HandleLifeLeaked);
-                _projectileManager.Initialize(spriteCatalog, _balloonManager, _vfxSpawner);
+                _balloonManager.Initialize(spriteCatalog, _vfxSpawner, HandleSpEarned, HandleLifeLeaked, HandlePoppedFeedback);
+                _projectileManager.Initialize(spriteCatalog, _balloonManager, _vfxSpawner, _audioManager, _cameraShake);
                 _dragController.Initialize(this, _boardView, Camera.main);
             }
         }
@@ -106,7 +124,7 @@ namespace MergeDefence.Gameplay
                 if (tv != null && tv.Unit != null)
                 {
                     int lv = Economy.GetPowerUpLevel(tv.Unit.Type);
-                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner);
+                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner, _audioManager);
                 }
             }
 
@@ -122,12 +140,23 @@ namespace MergeDefence.Gameplay
             return _towerViews[slotIndex];
         }
 
+        public bool SetTowerTargeting(int slotIndex, TargetingMode mode)
+        {
+            TowerUnit unit = Board != null ? Board.GetSlot(slotIndex) : null;
+            if (unit == null) return false;
+            unit.Targeting = mode;
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
         public void StartNewGame()
         {
             _dragController?.CancelDrag();
             _balloonManager?.ClearAll();
             _projectileManager?.ClearAll();
             _vfxSpawner?.ClearAll();
+            _floatingTexts?.ClearAll();
+            _audioManager?.SetBossMusicActive(false);
             ClearTowerViews();
             _spawnStreams.Clear();
 
@@ -163,10 +192,14 @@ namespace MergeDefence.Gameplay
             Phase = GamePhase.Combat;
             if (wave.IsBossWave)
             {
+                _audioManager?.PlayBossWarning();
+                _audioManager?.SetBossMusicActive(true);
+                _cameraShake?.Shake(0.14f, 0.28f);
                 OnToast?.Invoke($"BOSS INCOMING! WAVE {CurrentWave}", new Color(0.95f, 0.30f, 0.30f, 1f));
             }
             else
             {
+                _audioManager?.SetBossMusicActive(false);
                 OnToast?.Invoke($"WAVE {CurrentWave} STARTED!", new Color(0.35f, 0.85f, 1f, 1f));
             }
             OnStateChanged?.Invoke();
@@ -201,6 +234,7 @@ namespace MergeDefence.Gameplay
             CreateTowerView(slotIndex, unit);
             Vector3 pos = _boardView.GetSlotWorldPosition(slotIndex);
             _vfxSpawner?.SpawnPopBurst(pos, GameSpriteCatalog.GetTowerAccentColor(unit.Type), 0.65f);
+            _audioManager?.PlaySummon();
             OnStateChanged?.Invoke();
             return true;
         }
@@ -214,6 +248,7 @@ namespace MergeDefence.Gameplay
                 return false;
             }
 
+            _audioManager?.PlayMerge();
             OnToast?.Invoke($"{type.ToString().ToUpper()} UPGRADED TO LV.{Economy.GetPowerUpLevel(type)}!", GameSpriteCatalog.GetTowerAccentColor(type));
             OnStateChanged?.Invoke();
             return true;
@@ -229,6 +264,7 @@ namespace MergeDefence.Gameplay
             }
 
             SyncAllTowerViews(playPop: true);
+            _audioManager?.PlayShuffle();
             OnToast?.Invoke("BOARD SHUFFLED!", new Color(0.22f, 0.74f, 0.97f, 1f));
             OnStateChanged?.Invoke();
             return true;
@@ -258,16 +294,19 @@ namespace MergeDefence.Gameplay
             if (action == DragActionType.StandardMerge)
             {
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.99f, 0.88f, 0.28f, 1f), 0.85f);
+                _audioManager?.PlayMerge();
                 OnToast?.Invoke($"MERGED! {affected.Type.ToString().ToUpper()} {(affected.Pip == 7 ? "★" : affected.Pip + "-PIP")}", new Color(0.99f, 0.88f, 0.28f, 1f));
             }
             else if (action == DragActionType.JokerCopy)
             {
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.75f, 0.52f, 0.99f, 1f), 0.85f);
+                _audioManager?.PlayJokerCopy();
                 OnToast?.Invoke($"JOKER COPIED {affected.Type.ToString().ToUpper()}!", new Color(0.75f, 0.52f, 0.99f, 1f));
             }
             else
             {
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.22f, 0.74f, 0.97f, 1f), 0.55f);
+                _audioManager?.PlayRelocate();
             }
 
             OnStateChanged?.Invoke();
@@ -310,12 +349,14 @@ namespace MergeDefence.Gameplay
         private void HandleWaveCleared()
         {
             _projectileManager.ClearAll();
+            _audioManager?.SetBossMusicActive(false);
             WaveDefinition cleared = WaveDatabase.GetWave(CurrentWave);
             Economy.AddSp(cleared.ClearBonusSp);
 
             if (!IsEndless && CurrentWave >= WaveDatabase.TotalCampaignWaves)
             {
                 Phase = GamePhase.Victory;
+                _audioManager?.PlayVictory();
                 OnToast?.Invoke($"VICTORY! +{cleared.ClearBonusSp} SP", new Color(0.22f, 0.88f, 0.45f, 1f));
                 OnStateChanged?.Invoke();
                 return;
@@ -324,6 +365,7 @@ namespace MergeDefence.Gameplay
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
+            _audioManager?.PlayMerge();
             OnToast?.Invoke($"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY", new Color(0.22f, 0.88f, 0.45f, 1f));
             OnStateChanged?.Invoke();
         }
@@ -334,12 +376,31 @@ namespace MergeDefence.Gameplay
             OnStateChanged?.Invoke();
         }
 
+        private void HandlePoppedFeedback(Vector3 worldPos, int spEarned, bool wasBossKill)
+        {
+            _audioManager?.PlayPop();
+            if (wasBossKill)
+            {
+                _cameraShake?.Shake(0.18f, 0.30f);
+                _audioManager?.SetBossMusicActive(false);
+                _floatingTexts?.SpawnWorldText(worldPos, $"BOSS +{spEarned} SP!", new Color(0.99f, 0.86f, 0.25f, 1f), 30);
+            }
+            else if (spEarned >= 3)
+            {
+                Color col = spEarned >= 9 ? new Color(0.99f, 0.86f, 0.25f, 1f) : new Color(0.85f, 0.97f, 0.55f, 1f);
+                _floatingTexts?.SpawnWorldText(worldPos, $"+{spEarned}", col, spEarned >= 9 ? 25 : 21);
+            }
+        }
+
         private void HandleLifeLeaked(int lifeDamage)
         {
             Economy.ApplyLifeDamage(lifeDamage);
+            _cameraShake?.Shake(0.11f, 0.16f);
             if (Economy.Lives <= 0 && Phase != GamePhase.GameOver)
             {
                 _dragController?.CancelDrag();
+                _audioManager?.SetBossMusicActive(false);
+                _audioManager?.PlayGameOver();
                 Phase = GamePhase.GameOver;
                 OnToast?.Invoke("GAME OVER!", new Color(0.95f, 0.27f, 0.27f, 1f));
             }

@@ -13,6 +13,7 @@ namespace MergeDefence.Gameplay
         private SimpleVfxSpawner _vfx;
         private Action<int> _onSpEarned;
         private Action<int> _onLifeLeaked;
+        private Action<Vector3, int, bool> _onPoppedFeedback;
 
         public int ActiveCount => _active.Count;
         public IReadOnlyList<BalloonEntityView> ActiveBalloons => _active;
@@ -21,12 +22,14 @@ namespace MergeDefence.Gameplay
             GameSpriteCatalog catalog,
             SimpleVfxSpawner vfx,
             Action<int> onSpEarned,
-            Action<int> onLifeLeaked)
+            Action<int> onLifeLeaked,
+            Action<Vector3, int, bool> onPoppedFeedback = null)
         {
             _catalog = catalog;
             _vfx = vfx;
             _onSpEarned = onSpEarned;
             _onLifeLeaked = onLifeLeaked;
+            _onPoppedFeedback = onPoppedFeedback;
 
             IReadOnlyList<GridCoord> corners = GridMapDefinition.WaypointCorners;
             _waypoints = new Vector3[corners.Count];
@@ -50,6 +53,18 @@ namespace MergeDefence.Gameplay
                 }
             }
             _active.Clear();
+        }
+
+        public BalloonEntityView GetActiveBoss()
+        {
+            for (int i = 0; i < _active.Count; i++)
+            {
+                if (_active[i] != null && _active[i].Tier == BalloonTier.Moab)
+                {
+                    return _active[i];
+                }
+            }
+            return null;
         }
 
         public BalloonEntityView SpawnBalloon(
@@ -220,6 +235,7 @@ namespace MergeDefence.Gameplay
             if (outcome.SpEarned > 0)
             {
                 _onSpEarned?.Invoke(outcome.SpEarned);
+                _onPoppedFeedback?.Invoke(hitPos, outcome.SpEarned, outcome.IsDestroyed && prevTier == BalloonTier.Moab);
             }
 
             if (outcome.LayersPopped > 0 && _vfx != null)

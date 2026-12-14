@@ -1,0 +1,115 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MergeDefence.Gameplay.UI
+{
+    public sealed class FloatingTextManager : MonoBehaviour
+    {
+        private sealed class ActiveEntry
+        {
+            public RectTransform Rect;
+            public Text Label;
+            public Color BaseColor;
+            public float Elapsed;
+            public float Duration;
+        }
+
+        private readonly List<ActiveEntry> _entries = new List<ActiveEntry>(32);
+        private Font _font;
+        private Camera _cam;
+        private RectTransform _canvasRect;
+
+        public void Initialize(Font font, Camera cam, RectTransform parentRect)
+        {
+            _font = font;
+            _cam = cam;
+            _canvasRect = parentRect;
+        }
+
+        public void SpawnWorldText(Vector3 worldPos, string text, Color color, int fontSize = 24)
+        {
+            if (_cam == null) _cam = Camera.main;
+            if (_cam == null || _canvasRect == null) return;
+            if (_entries.Count >= 28) return; // Cap simultaneous floating labels for visual clarity
+
+            Vector3 screenPos = _cam.WorldToScreenPoint(worldPos);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, screenPos, null, out Vector2 localPos))
+            {
+                return;
+            }
+
+            var go = new GameObject("FloatText", typeof(RectTransform), typeof(Text), typeof(Outline));
+            go.transform.SetParent(transform, false);
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = localPos + new Vector2(Random.Range(-14f, 14f), 14f);
+            rt.sizeDelta = new Vector2(180f, 44f);
+
+            var lbl = go.GetComponent<Text>();
+            lbl.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            lbl.text = text;
+            lbl.fontSize = fontSize;
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.alignment = TextAnchor.MiddleCenter;
+            lbl.color = color;
+            lbl.raycastTarget = false;
+
+            var outline = go.GetComponent<Outline>();
+            outline.effectColor = new Color(0.04f, 0.06f, 0.10f, 0.95f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            _entries.Add(new ActiveEntry
+            {
+                Rect = rt,
+                Label = lbl,
+                BaseColor = color,
+                Elapsed = 0f,
+                Duration = 0.72f
+            });
+        }
+
+        public void ClearAll()
+        {
+            for (int i = _entries.Count - 1; i >= 0; i--)
+            {
+                if (_entries[i].Rect != null)
+                {
+                    Destroy(_entries[i].Rect.gameObject);
+                }
+            }
+            _entries.Clear();
+        }
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            for (int i = _entries.Count - 1; i >= 0; i--)
+            {
+                ActiveEntry e = _entries[i];
+                if (e.Rect == null)
+                {
+                    _entries.RemoveAt(i);
+                    continue;
+                }
+
+                e.Elapsed += dt;
+                float t = Mathf.Clamp01(e.Elapsed / e.Duration);
+                e.Rect.anchoredPosition += new Vector2(0f, 68f * dt);
+
+                Color c = e.BaseColor;
+                c.a = t < 0.35f ? 1f : Mathf.Lerp(1f, 0f, (t - 0.35f) / 0.65f);
+                e.Label.color = c;
+
+                if (t >= 1f)
+                {
+                    Destroy(e.Rect.gameObject);
+                    _entries.RemoveAt(i);
+                }
+            }
+        }
+    }
+}

@@ -9,8 +9,14 @@ namespace MergeDefence.Gameplay.UI
     {
         [SerializeField] private GameManager gameManager;
 
+        private AudioManager _audioManager;
+        private BalloonManager _balloonManager;
+        private DragInputController _dragController;
+        private FloatingTextManager _floatingTexts;
+
         private Font _font;
         private Sprite _roundedSprite;
+        private Sprite _flatSprite;
         private bool _built;
 
         // Top Bar
@@ -20,8 +26,21 @@ namespace MergeDefence.Gameplay.UI
         private Text _livesText;
         private Text _spText;
         private Text _relocateText;
+        private Image _muteBtnBg;
+        private Text _muteBtnText;
         private Image _speedBtnBg;
         private Text _speedBtnText;
+
+        // Boss HP Bar
+        private GameObject _bossBarObj;
+        private Image _bossFillImg;
+        private Text _bossLabelText;
+
+        // Tower Targeting Inspector Bar
+        private GameObject _inspectorObj;
+        private Image _inspectorIcon;
+        private Text _inspectorInfoText;
+        private readonly Image[] _targetModeBgs = new Image[3];
 
         // Bottom Bar
         private readonly Button[] _powerBtns = new Button[5];
@@ -43,8 +62,8 @@ namespace MergeDefence.Gameplay.UI
 
         // Toast
         private GameObject _toastObj;
-        private Image _toastBg;
         private Text _toastText;
+        private RectTransform _toastRect;
         private float _toastTimer;
 
         // Overlays
@@ -66,14 +85,15 @@ namespace MergeDefence.Gameplay.UI
 
         private void OnEnable()
         {
-            if (gameManager == null)
-            {
-                gameManager = FindFirstObjectByType<GameManager>();
-            }
+            ResolveDependencies();
             if (gameManager != null)
             {
                 gameManager.OnStateChanged += Refresh;
                 gameManager.OnToast += ShowToast;
+            }
+            if (_dragController != null)
+            {
+                _dragController.OnInspectedSlotChanged += HandleInspectedChanged;
             }
             Refresh();
         }
@@ -85,18 +105,24 @@ namespace MergeDefence.Gameplay.UI
                 gameManager.OnStateChanged -= Refresh;
                 gameManager.OnToast -= ShowToast;
             }
+            if (_dragController != null)
+            {
+                _dragController.OnInspectedSlotChanged -= HandleInspectedChanged;
+            }
         }
 
         private void Update()
         {
             if (_toastTimer > 0f && _toastObj != null)
             {
-                _toastTimer -= Time.deltaTime;
+                _toastTimer -= Time.unscaledDeltaTime;
                 if (_toastTimer <= 0f)
                 {
                     _toastObj.SetActive(false);
                 }
             }
+
+            UpdateBossBar();
         }
 
         public void ShowToast(string msg, Color accentColor)
@@ -105,6 +131,8 @@ namespace MergeDefence.Gameplay.UI
             if (_toastObj == null) return;
             _toastText.text = msg;
             _toastText.color = accentColor;
+            bool bossVisible = _bossBarObj != null && _bossBarObj.activeSelf;
+            _toastRect.anchoredPosition = new Vector2(0f, bossVisible ? -144f : -96f);
             _toastObj.SetActive(true);
             _toastTimer = 2.4f;
         }
@@ -112,6 +140,7 @@ namespace MergeDefence.Gameplay.UI
         public void Refresh()
         {
             EnsureBuilt();
+            ResolveDependencies();
             if (gameManager == null || gameManager.Economy == null) return;
 
             EconomyState eco = gameManager.Economy;
@@ -168,6 +197,10 @@ namespace MergeDefence.Gameplay.UI
                 _relocateText.color = new Color(0.65f, 0.72f, 0.80f, 1f);
             }
 
+            bool muted = _audioManager != null && _audioManager.IsMuted;
+            _muteBtnText.text = muted ? "MUTED" : "SFX ON";
+            _muteBtnBg.color = muted ? new Color(0.55f, 0.24f, 0.28f, 1f) : new Color(0.18f, 0.42f, 0.34f, 1f);
+
             _speedBtnText.text = $"{gameManager.GameSpeed}X";
             _speedBtnBg.color = gameManager.GameSpeed == 2
                 ? new Color(0.95f, 0.60f, 0.12f, 1f)
@@ -222,6 +255,81 @@ namespace MergeDefence.Gameplay.UI
             _summonBtnBg.color = canSummon
                 ? new Color(0.96f, 0.56f, 0.08f, 1f)
                 : new Color(0.45f, 0.32f, 0.18f, 0.75f);
+
+            RefreshInspector();
+            UpdateBossBar();
+        }
+
+        private void HandleInspectedChanged(int _)
+        {
+            RefreshInspector();
+        }
+
+        private void RefreshInspector()
+        {
+            if (_inspectorObj == null || gameManager == null || _dragController == null) return;
+            int slot = _dragController.InspectedSlot;
+            bool inMatch = gameManager.Phase == GamePhase.Prep || gameManager.Phase == GamePhase.Combat;
+            TowerUnit unit = inMatch && slot >= 0 ? gameManager.Board.GetSlot(slot) : null;
+
+            if (unit == null)
+            {
+                _inspectorObj.SetActive(false);
+                return;
+            }
+
+            _inspectorObj.SetActive(true);
+            GameSpriteCatalog catalog = gameManager.SpriteCatalog;
+            if (catalog != null)
+            {
+                _inspectorIcon.sprite = catalog.GetTowerSprite(unit.Type);
+            }
+
+            int lv = gameManager.Economy.GetPowerUpLevel(unit.Type);
+            float dmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip);
+            float rng = TowerStatsTable.GetRange(unit.Type, lv);
+            string pipStr = unit.Pip >= 7 ? "★" : $"{unit.Pip}-PIP";
+            _inspectorInfoText.text = $"{unit.Type.ToString().ToUpper()} {pipStr} · DMG {dmg:0.0} · RNG {rng:0.0}";
+            _inspectorInfoText.color = GameSpriteCatalog.GetTowerAccentColor(unit.Type);
+
+            for (int i = 0; i < 3; i++)
+            {
+                bool active = (int)unit.Targeting == i;
+                _targetModeBgs[i].color = active
+                    ? new Color(0.96f, 0.62f, 0.08f, 1f)
+                    : new Color(0.22f, 0.28f, 0.38f, 1f);
+            }
+        }
+
+        private void UpdateBossBar()
+        {
+            if (_bossBarObj == null) return;
+            BalloonEntityView boss = _balloonManager != null && gameManager != null && gameManager.Phase == GamePhase.Combat
+                ? _balloonManager.GetActiveBoss()
+                : null;
+
+            if (boss == null)
+            {
+                if (_bossBarObj.activeSelf) _bossBarObj.SetActive(false);
+                return;
+            }
+
+            if (!_bossBarObj.activeSelf) _bossBarObj.SetActive(true);
+            float ratio = Mathf.Clamp01(boss.CurrentHp / Mathf.Max(1f, boss.MaxHp));
+            _bossFillImg.fillAmount = ratio;
+            _bossLabelText.text = $"MOAB BOSS  {Mathf.CeilToInt(boss.CurrentHp)} / {Mathf.CeilToInt(boss.MaxHp)}";
+        }
+
+        private void ResolveDependencies()
+        {
+            if (gameManager == null) gameManager = FindFirstObjectByType<GameManager>();
+            if (_audioManager == null) _audioManager = FindFirstObjectByType<AudioManager>();
+            if (_balloonManager == null) _balloonManager = FindFirstObjectByType<BalloonManager>();
+            if (_dragController == null) _dragController = FindFirstObjectByType<DragInputController>();
+            if (gameManager != null && _floatingTexts != null)
+            {
+                gameManager.SetFloatingTextManager(_floatingTexts);
+            }
         }
 
         private void EnsureBuilt()
@@ -231,17 +339,31 @@ namespace MergeDefence.Gameplay.UI
 
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _roundedSprite = CreateRoundedSprite();
+            _flatSprite = CreateFlatSprite();
 
-            if (gameManager == null)
-            {
-                gameManager = FindFirstObjectByType<GameManager>();
-            }
-
+            ResolveDependencies();
+            BuildFloatingTextLayer();
             BuildTopBar();
+            BuildBossHpBar();
+            BuildTowerInspectorBar();
             BuildBottomBar();
             BuildToastBanner();
             BuildTitleOverlay();
             BuildResultOverlay();
+        }
+
+        private void BuildFloatingTextLayer()
+        {
+            var go = new GameObject("FloatingTextsLayer", typeof(RectTransform), typeof(FloatingTextManager));
+            go.transform.SetParent(transform, false);
+            var rt = go.GetComponent<RectTransform>();
+            StretchFull(rt);
+            _floatingTexts = go.GetComponent<FloatingTextManager>();
+            _floatingTexts.Initialize(_font, Camera.main, GetComponent<RectTransform>());
+            if (gameManager != null)
+            {
+                gameManager.SetFloatingTextManager(_floatingTexts);
+            }
         }
 
         private void BuildTopBar()
@@ -255,35 +377,116 @@ namespace MergeDefence.Gameplay.UI
 
             var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(20, 20, 8, 8);
-            layout.spacing = 16f;
+            layout.spacing = 14f;
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.childControlWidth = false;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
 
-            _waveText = CreateLabel("WaveText", bar, "WAVE 1 / 20", 30, TextAnchor.MiddleLeft, Color.white, 240f);
+            _waveText = CreateLabel("WaveText", bar, "WAVE 1 / 20", 29, TextAnchor.MiddleLeft, Color.white, 225f);
 
             RectTransform badgeRt = CreatePanel("PhaseBadge", bar, new Color(0.12f, 0.56f, 0.88f, 1f));
-            SetLayoutSize(badgeRt.gameObject, 210f, 52f);
+            SetLayoutSize(badgeRt.gameObject, 200f, 52f);
             _phaseBadgeBg = badgeRt.GetComponent<Image>();
-            _phaseBadgeText = CreateLabel("PhaseText", badgeRt, "PREP PHASE", 23, TextAnchor.MiddleCenter, Color.white, 210f);
+            _phaseBadgeText = CreateLabel("PhaseText", badgeRt, "PREP PHASE", 22, TextAnchor.MiddleCenter, Color.white, 200f);
             StretchFull(_phaseBadgeText.rectTransform);
 
-            _livesText = CreateLabel("LivesText", bar, "HP 20", 30, TextAnchor.MiddleCenter, new Color(0.99f, 0.45f, 0.45f, 1f), 145f);
-            _spText = CreateLabel("SpText", bar, "SP 100", 30, TextAnchor.MiddleCenter, new Color(0.99f, 0.86f, 0.25f, 1f), 175f);
-            _relocateText = CreateLabel("RelocateText", bar, "MOVE: FREE (1)", 24, TextAnchor.MiddleLeft, new Color(0.45f, 0.94f, 0.65f, 1f), 275f);
+            _livesText = CreateLabel("LivesText", bar, "HP 20", 29, TextAnchor.MiddleCenter, new Color(0.99f, 0.45f, 0.45f, 1f), 130f);
+            _spText = CreateLabel("SpText", bar, "SP 100", 29, TextAnchor.MiddleCenter, new Color(0.99f, 0.86f, 0.25f, 1f), 160f);
+            _relocateText = CreateLabel("RelocateText", bar, "MOVE: FREE (1)", 23, TextAnchor.MiddleLeft, new Color(0.45f, 0.94f, 0.65f, 1f), 255f);
 
-            // Flexible spacer
             var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
             spacer.transform.SetParent(bar, false);
             spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
-            Button speedBtn = CreateButton("SpeedBtn", bar, "1X", 26, new Color(0.24f, 0.30f, 0.40f, 1f), 120f, 56f, () => gameManager?.ToggleSpeed());
+            Button muteBtn = CreateButton("MuteBtn", bar, "SFX ON", 21, new Color(0.18f, 0.42f, 0.34f, 1f), 126f, 56f, () =>
+            {
+                _audioManager?.ToggleMute();
+                Refresh();
+            });
+            _muteBtnBg = muteBtn.GetComponent<Image>();
+            _muteBtnText = muteBtn.GetComponentInChildren<Text>();
+
+            Button speedBtn = CreateButton("SpeedBtn", bar, "1X", 26, new Color(0.24f, 0.30f, 0.40f, 1f), 110f, 56f, () => gameManager?.ToggleSpeed());
             _speedBtnBg = speedBtn.GetComponent<Image>();
             _speedBtnText = speedBtn.GetComponentInChildren<Text>();
 
-            CreateButton("RestartBtn", bar, "RESTART", 22, new Color(0.32f, 0.37f, 0.46f, 1f), 150f, 56f, () => gameManager?.StartNewGame());
+            CreateButton("RestartBtn", bar, "RESTART", 21, new Color(0.32f, 0.37f, 0.46f, 1f), 140f, 56f, () => gameManager?.StartNewGame());
+        }
+
+        private void BuildBossHpBar()
+        {
+            RectTransform bar = CreatePanel("BossHpBar", transform, new Color(0.10f, 0.13f, 0.20f, 0.94f));
+            bar.anchorMin = new Vector2(0.5f, 1f);
+            bar.anchorMax = new Vector2(0.5f, 1f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.anchoredPosition = new Vector2(0f, -94f);
+            bar.sizeDelta = new Vector2(600f, 40f);
+            _bossBarObj = bar.gameObject;
+
+            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fillGo.transform.SetParent(bar, false);
+            var fillRt = fillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = new Vector2(6f, 6f);
+            fillRt.offsetMax = new Vector2(-6f, -6f);
+            _bossFillImg = fillGo.GetComponent<Image>();
+            _bossFillImg.sprite = _flatSprite;
+            _bossFillImg.type = Image.Type.Filled;
+            _bossFillImg.fillMethod = Image.FillMethod.Horizontal;
+            _bossFillImg.color = new Color(0.88f, 0.22f, 0.28f, 1f);
+            _bossFillImg.raycastTarget = false;
+
+            _bossLabelText = CreateLabel("BossLabel", bar, "MOAB BOSS  90 / 90", 22, TextAnchor.MiddleCenter, Color.white, 580f);
+            StretchFull(_bossLabelText.rectTransform);
+            _bossBarObj.SetActive(false);
+        }
+
+        private void BuildTowerInspectorBar()
+        {
+            RectTransform bar = CreatePanel("TowerInspector", transform, new Color(0.08f, 0.11f, 0.18f, 0.94f));
+            bar.anchorMin = new Vector2(0.5f, 0f);
+            bar.anchorMax = new Vector2(0.5f, 0f);
+            bar.pivot = new Vector2(0.5f, 0f);
+            bar.anchoredPosition = new Vector2(0f, 152f);
+            bar.sizeDelta = new Vector2(730f, 66f);
+            _inspectorObj = bar.gameObject;
+
+            var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(14, 14, 8, 8);
+            layout.spacing = 10f;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = false;
+            layout.childControlHeight = false;
+
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.transform.SetParent(bar, false);
+            SetLayoutSize(iconGo, 46f, 46f);
+            _inspectorIcon = iconGo.GetComponent<Image>();
+            _inspectorIcon.preserveAspect = true;
+            _inspectorIcon.raycastTarget = false;
+
+            _inspectorInfoText = CreateLabel("Info", bar, "DART 1-PIP · DMG 1.0 · RNG 3.2", 21, TextAnchor.MiddleLeft, Color.white, 330f);
+            SetLayoutSize(_inspectorInfoText.gameObject, 330f, 48f);
+
+            var modes = new[] { TargetingMode.First, TargetingMode.Strong, TargetingMode.Close };
+            string[] modeNames = { "FIRST", "STRONG", "CLOSE" };
+            for (int i = 0; i < 3; i++)
+            {
+                TargetingMode mode = modes[i];
+                Button b = CreateButton($"Target_{modeNames[i]}", bar, modeNames[i], 19, new Color(0.22f, 0.28f, 0.38f, 1f), 98f, 48f, () =>
+                {
+                    if (_dragController != null && gameManager != null)
+                    {
+                        gameManager.SetTowerTargeting(_dragController.InspectedSlot, mode);
+                    }
+                });
+                _targetModeBgs[i] = b.GetComponent<Image>();
+            }
+
+            _inspectorObj.SetActive(false);
         }
 
         private void BuildBottomBar()
@@ -319,7 +522,6 @@ namespace MergeDefence.Gameplay.UI
                 _powerBtnBgs[i] = cardRt.GetComponent<Image>();
                 btn.onClick.AddListener(() => gameManager?.TryPowerUp(type));
 
-                // Left tower icon
                 var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
                 iconGo.transform.SetParent(cardRt, false);
                 var iconRt = iconGo.GetComponent<RectTransform>();
@@ -332,7 +534,6 @@ namespace MergeDefence.Gameplay.UI
                 iconImg.preserveAspect = true;
                 if (catalog != null) iconImg.sprite = catalog.GetTowerSprite(type);
 
-                // Name + Level + Cost on right
                 Text title = CreateLabel("Name", cardRt, names[i], 21, TextAnchor.MiddleLeft, accent, 100f);
                 title.rectTransform.anchorMin = new Vector2(0f, 1f);
                 title.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -369,7 +570,6 @@ namespace MergeDefence.Gameplay.UI
             _nextWaveBtnBg = _nextWaveBtn.GetComponent<Image>();
             _nextWaveText = _nextWaveBtn.GetComponentInChildren<Text>();
 
-            // Big Summon Button
             RectTransform sumRt = CreatePanel("SummonBtn", bar, new Color(0.96f, 0.56f, 0.08f, 1f));
             SetLayoutSize(sumRt.gameObject, 260f, 118f);
             _summonBtn = sumRt.gameObject.AddComponent<Button>();
@@ -396,9 +596,9 @@ namespace MergeDefence.Gameplay.UI
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
             rt.anchoredPosition = new Vector2(0f, -96f);
-            rt.sizeDelta = new Vector2(720f, 54f);
-            _toastBg = rt.GetComponent<Image>();
-            _toastText = CreateLabel("ToastText", rt, "", 25, TextAnchor.MiddleCenter, Color.white, 700f);
+            rt.sizeDelta = new Vector2(720f, 50f);
+            _toastRect = rt;
+            _toastText = CreateLabel("ToastText", rt, "", 24, TextAnchor.MiddleCenter, Color.white, 700f);
             StretchFull(_toastText.rectTransform);
             _toastObj = rt.gameObject;
             _toastObj.SetActive(false);
@@ -406,16 +606,16 @@ namespace MergeDefence.Gameplay.UI
 
         private void BuildTitleOverlay()
         {
-            RectTransform bg = CreatePanel("TitleOverlay", transform, new Color(0.05f, 0.08f, 0.13f, 0.78f));
+            RectTransform bg = CreatePanel("TitleOverlay", transform, new Color(0.05f, 0.08f, 0.13f, 0.76f));
             StretchFull(bg);
             _titleOverlay = bg.gameObject;
 
             RectTransform card = CreatePanel("TitleCard", bg, new Color(0.11f, 0.16f, 0.25f, 0.98f));
             card.anchorMin = new Vector2(0.5f, 0.5f);
             card.anchorMax = new Vector2(0.5f, 0.5f);
-            card.sizeDelta = new Vector2(860f, 440f);
+            card.sizeDelta = new Vector2(920f, 430f);
 
-            Text title = CreateLabel("TitleText", card, "DICE POP DEFENSE", 58, TextAnchor.MiddleCenter, new Color(0.99f, 0.86f, 0.25f, 1f), 800f);
+            Text title = CreateLabel("TitleText", card, "DICE POP DEFENSE", 58, TextAnchor.MiddleCenter, new Color(0.99f, 0.86f, 0.25f, 1f), 860f);
             title.rectTransform.anchorMin = new Vector2(0f, 0.62f);
             title.rectTransform.anchorMax = new Vector2(1f, 0.92f);
             title.rectTransform.offsetMin = Vector2.zero;
@@ -424,13 +624,13 @@ namespace MergeDefence.Gameplay.UI
             Text sub = CreateLabel(
                 "Subtitle",
                 card,
-                "SUMMON RANDOM DICE · DRAG TO MERGE & JOKER COPY\nCLEAR EACH WAVE TO RELOCATE OR SHUFFLE INTO PRIME CORNERS!",
-                24,
+                "SUMMON RANDOM DICE · DRAG TO MERGE & JOKER COPY\nCLEAR WAVES TO RELOCATE OR SHUFFLE INTO CORNERS",
+                23,
                 TextAnchor.MiddleCenter,
                 new Color(0.86f, 0.91f, 0.98f, 1f),
-                780f);
-            sub.rectTransform.anchorMin = new Vector2(0.05f, 0.32f);
-            sub.rectTransform.anchorMax = new Vector2(0.95f, 0.60f);
+                860f);
+            sub.rectTransform.anchorMin = new Vector2(0.04f, 0.34f);
+            sub.rectTransform.anchorMax = new Vector2(0.96f, 0.60f);
             sub.rectTransform.offsetMin = Vector2.zero;
             sub.rectTransform.offsetMax = Vector2.zero;
 
@@ -439,7 +639,7 @@ namespace MergeDefence.Gameplay.UI
             playRt.anchorMin = new Vector2(0.5f, 0f);
             playRt.anchorMax = new Vector2(0.5f, 0f);
             playRt.pivot = new Vector2(0.5f, 0f);
-            playRt.anchoredPosition = new Vector2(0f, 36f);
+            playRt.anchoredPosition = new Vector2(0f, 34f);
         }
 
         private void BuildResultOverlay()
@@ -547,6 +747,16 @@ namespace MergeDefence.Gameplay.UI
             rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
+        }
+
+        private static Sprite CreateFlatSprite()
+        {
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+            var cols = new Color32[16];
+            for (int i = 0; i < cols.Length; i++) cols[i] = new Color32(255, 255, 255, 255);
+            tex.SetPixels32(cols);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static Sprite CreateRoundedSprite()

@@ -22,12 +22,21 @@ namespace MergeDefence.Gameplay
         private GameSpriteCatalog _catalog;
         private BalloonManager _balloons;
         private SimpleVfxSpawner _vfx;
+        private AudioManager _audio;
+        private CameraShake2D _shake;
 
-        public void Initialize(GameSpriteCatalog catalog, BalloonManager balloons, SimpleVfxSpawner vfx)
+        public void Initialize(
+            GameSpriteCatalog catalog,
+            BalloonManager balloons,
+            SimpleVfxSpawner vfx,
+            AudioManager audio = null,
+            CameraShake2D shake = null)
         {
             _catalog = catalog;
             _balloons = balloons;
             _vfx = vfx;
+            _audio = audio;
+            _shake = shake;
         }
 
         public void ClearAll()
@@ -131,6 +140,8 @@ namespace MergeDefence.Gameplay
                 {
                     _vfx.SpawnExplosionRing(p.LastTargetPos, radius, new Color(1f, 0.45f, 0.22f, 0.85f));
                 }
+                _audio?.PlayBomb();
+                _shake?.Shake(0.06f, 0.10f);
             }
             else if (p.SourceType == TowerType.Ice)
             {
@@ -147,6 +158,7 @@ namespace MergeDefence.Gameplay
                 {
                     _vfx.SpawnExplosionRing(p.LastTargetPos, radius, new Color(0.25f, 0.88f, 1f, 0.85f));
                 }
+                _audio?.PlayIce();
             }
             else
             {

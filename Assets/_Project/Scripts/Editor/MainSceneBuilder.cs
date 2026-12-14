@@ -15,8 +15,11 @@ namespace MergeDefence.Editor
     public static class MainSceneBuilder
     {
         private const string ArtDir = "Assets/_Project/Art/Generated";
+        private const string BgmDir = "Assets/_Project/Audio/BGM";
+        private const string SfxDir = "Assets/_Project/Audio/SFX";
         private const string DataDir = "Assets/_Project/Data";
         private const string CatalogPath = "Assets/_Project/Data/GameSpriteCatalog.asset";
+        private const string AudioCatalogPath = "Assets/_Project/Data/GameAudioCatalog.asset";
         private const string ScenesDir = "Assets/_Project/Scenes";
         private const string ScenePath = "Assets/_Project/Scenes/MainGame.unity";
 
@@ -27,7 +30,9 @@ namespace MergeDefence.Editor
             EnsureFolder(ScenesDir);
 
             SpriteImportConfigurator.ReimportGeneratedSprites();
+            AudioImportConfigurator.ReimportProjectAudio();
             GameSpriteCatalog catalog = BuildOrUpdateCatalog();
+            GameAudioCatalog audioCatalog = BuildOrUpdateAudioCatalog();
             ConfigureLandscapeSettings();
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -43,6 +48,7 @@ namespace MergeDefence.Editor
             cam.backgroundColor = new Color(0.302f, 0.620f, 0.227f, 1f); // #4D9E3A
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>();
+            camGo.AddComponent<CameraShake2D>();
 
             // 2. Global Light 2D (required for URP 2D Sprite-Lit-Default)
             var lightGo = new GameObject("Global Light 2D");
@@ -63,6 +69,9 @@ namespace MergeDefence.Editor
             rootGo.AddComponent<BalloonManager>();
             rootGo.AddComponent<ProjectileManager>();
             rootGo.AddComponent<DragInputController>();
+            var audioMgr = rootGo.AddComponent<AudioManager>();
+            audioMgr.SetAudioCatalog(audioCatalog);
+            EditorUtility.SetDirty(audioMgr);
             var gm = rootGo.AddComponent<GameManager>();
             gm.SetSpriteCatalog(catalog);
             EditorUtility.SetDirty(gm);
@@ -142,6 +151,46 @@ namespace MergeDefence.Editor
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             return catalog;
+        }
+
+        private static GameAudioCatalog BuildOrUpdateAudioCatalog()
+        {
+            var audio = AssetDatabase.LoadAssetAtPath<GameAudioCatalog>(AudioCatalogPath);
+            if (audio == null)
+            {
+                audio = ScriptableObject.CreateInstance<GameAudioCatalog>();
+                AssetDatabase.CreateAsset(audio, AudioCatalogPath);
+            }
+
+            audio.BgmMain = LoadAudioClip($"{BgmDir}/bgm_main.ogg");
+            audio.BgmBoss = LoadAudioClip($"{BgmDir}/bgm_boss.ogg");
+
+            audio.SfxPop = LoadAudioClip($"{SfxDir}/sfx_pop.wav");
+            audio.SfxSummon = LoadAudioClip($"{SfxDir}/sfx_summon.wav");
+            audio.SfxMerge = LoadAudioClip($"{SfxDir}/sfx_merge.wav");
+            audio.SfxJoker = LoadAudioClip($"{SfxDir}/sfx_joker.wav");
+            audio.SfxRelocate = LoadAudioClip($"{SfxDir}/sfx_relocate.wav");
+            audio.SfxShuffle = LoadAudioClip($"{SfxDir}/sfx_shuffle.wav");
+            audio.SfxBomb = LoadAudioClip($"{SfxDir}/sfx_bomb.wav");
+            audio.SfxIce = LoadAudioClip($"{SfxDir}/sfx_ice.wav");
+            audio.SfxLightning = LoadAudioClip($"{SfxDir}/sfx_lightning.wav");
+            audio.SfxBossWarn = LoadAudioClip($"{SfxDir}/sfx_boss_warn.wav");
+            audio.SfxVictory = LoadAudioClip($"{SfxDir}/sfx_victory.wav");
+            audio.SfxGameOver = LoadAudioClip($"{SfxDir}/sfx_gameover.wav");
+
+            EditorUtility.SetDirty(audio);
+            AssetDatabase.SaveAssets();
+            return audio;
+        }
+
+        private static AudioClip LoadAudioClip(string path)
+        {
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip == null)
+            {
+                Debug.LogWarning("[MainSceneBuilder] AudioClip not found at " + path);
+            }
+            return clip;
         }
 
         private static Sprite LoadSprite(string fileName)

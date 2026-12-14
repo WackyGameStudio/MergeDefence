@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7dce1d506e7ed5479a2eb1e6c420191, type: 3}
+  m_Name: GameAudioCatalog
+  m_EditorClassIdentifier: MergeDefence.Gameplay::MergeDefence.Gameplay.GameAudioCatalog
+  BgmMain: {fileID: 8300000, guid: 4ce8bd68a8e60c04f95e791697658a93, type: 3}
+  BgmBoss: {fileID: 8300000, guid: 6b7bc41d7651dfd48a19165c41720190, type: 3}
+  SfxPop: {fileID: 8300000, guid: c2b82a9b276f63a45ba23690580023b6, type: 3}
+  SfxSummon: {fileID: 8300000, guid: 47222446c24d6f648a54fdf682ca3bc6, type: 3}
+  SfxMerge: {fileID: 8300000, guid: 820001a8d0a1ebd43b2018daeadea00d, type: 3}
+  SfxJoker: {fileID: 8300000, guid: 669d7687f7d50f74a9888f792eccffbf, type: 3}
+  SfxRelocate: {fileID: 8300000, guid: 2d7c6a13132c18742b824078ad8d7a1d, type: 3}
+  SfxShuffle: {fileID: 8300000, guid: 557bce8e0599eae478a5357097676cfd, type: 3}
+  SfxBomb: {fileID: 8300000, guid: 1d710ec951604b347945b9996ad8db02, type: 3}
+  SfxIce: {fileID: 8300000, guid: 346b9782896291e459bb8d653c06ee53, type: 3}
+  SfxLightning: {fileID: 8300000, guid: 6d933fb21288f81498e7eabc3d6a1cb8, type: 3}
+  SfxBossWarn: {fileID: 8300000, guid: 3dcb4ed5fc658ff488efb52f09d73c2c, type: 3}
+  SfxVictory: {fileID: 8300000, guid: d5db844fb1d93004bb3f5112d8c4ca43, type: 3}
+  SfxGameOver: {fileID: 8300000, guid: 320132c05dc9b2f41b78dd9a031e86ef, type: 3}
