@@ -106,6 +106,8 @@ namespace MergeDefence.Gameplay.UI
         private GameObject _inspectorObj;
         private UnityEngine.UI.Image _inspectorIcon;
         private TextMeshProUGUI _inspectorInfoText;
+        private TextMeshProUGUI _inspectorTargetLabelText;
+        private TextMeshProUGUI _inspectorTargetDescText;
         private readonly UnityEngine.UI.Image[] _targetModeFaces = new UnityEngine.UI.Image[3];
         private readonly TextMeshProUGUI[] _targetModeTexts = new TextMeshProUGUI[3];
         private readonly UnityEngine.UI.Image[] _skillChipBgs = new UnityEngine.UI.Image[3];
@@ -474,7 +476,7 @@ namespace MergeDefence.Gameplay.UI
             if (_tooltipCardRt != null)
             {
                 bool inspectorOpen = _inspectorObj != null && _inspectorObj.activeSelf;
-                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 276f : 156f);
+                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 300f : 156f);
             }
             _tooltipObj.SetActive(true);
             _tooltipActionDescText.gameObject.SetActive(false);
@@ -535,7 +537,7 @@ namespace MergeDefence.Gameplay.UI
             if (_tooltipCardRt != null)
             {
                 bool inspectorOpen = _inspectorObj != null && _inspectorObj.activeSelf;
-                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 276f : 156f);
+                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 300f : 156f);
             }
             _tooltipObj.SetActive(true);
             _tooltipIcon.gameObject.SetActive(false);
@@ -619,6 +621,33 @@ namespace MergeDefence.Gameplay.UI
                             "빈 슬롯에 무작위 1성 타워 1개를 소환합니다. 같은 타워를 드래그해 합성하면 ★3/4/5 스킬과 ★7까지 진화합니다!",
                             "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to ★3/4/5 Skills & ★7!"));
                     break;
+                case 3:
+                    ShowActionTooltip(
+                        GameLocalization.L("공격 대상 · 선두", "TARGET · FIRST"),
+                        GameLocalization.L("타깃팅", "TARGETING"),
+                        AccentCaramelBtn,
+                        GameLocalization.L(
+                            "출구에 가장 가까운 앞선 적을 먼저 공격합니다. 돌파 방지에 가장 안정적인 기본 설정입니다.",
+                            "Targets the enemy closest to the exit first. The most reliable default for preventing leaks."));
+                    break;
+                case 4:
+                    ShowActionTooltip(
+                        GameLocalization.L("공격 대상 · 최강", "TARGET · STRONG"),
+                        GameLocalization.L("타깃팅", "TARGETING"),
+                        AccentCaramelBtn,
+                        GameLocalization.L(
+                            "사거리 내 체력이 가장 높은 보스·강한 적을 우선 집중 공격합니다. MOAB·보스 웨이브에 추천!",
+                            "Prioritizes the highest-HP enemy in range. Ideal for MOAB & Boss waves!"));
+                    break;
+                case 5:
+                    ShowActionTooltip(
+                        GameLocalization.L("공격 대상 · 근접", "TARGET · CLOSE"),
+                        GameLocalization.L("타깃팅", "TARGETING"),
+                        AccentCaramelBtn,
+                        GameLocalization.L(
+                            "이 타워에서 물리적 거리가 가장 가까운 적을 먼저 공격합니다. 명당 코너나 얼음·폭탄 타워에 유리!",
+                            "Targets the enemy physically closest to this tower. Great for corners & Ice/Bomb!"));
+                    break;
             }
         }
 
@@ -674,6 +703,11 @@ namespace MergeDefence.Gameplay.UI
                 _summonTitleText.fontSize = ko ? 28f : 31f;
             }
 
+            if (_inspectorTargetLabelText != null)
+            {
+                _inspectorTargetLabelText.text = ko ? "공격 대상" : "TARGET";
+            }
+
             for (int i = 0; i < 3; i++)
             {
                 if (_targetModeTexts[i] != null)
@@ -681,6 +715,7 @@ namespace MergeDefence.Gameplay.UI
                     _targetModeTexts[i].text = GameLocalization.GetTargetingName((TargetingMode)i);
                 }
             }
+            RefreshInspector();
 
             if (_brandKickerText != null) _brandKickerText.text = ko ? "캐주얼 머지 디펜스" : "CASUAL MERGE TD";
             if (_titleSubText != null)
@@ -1043,7 +1078,31 @@ namespace MergeDefence.Gameplay.UI
                 SetArcadeButtonColor(_targetModeFaces[i], active ? AccentCaramelBtn : new Color(0.188f, 0.298f, 0.271f, 1f));
             }
 
+            if (_inspectorTargetDescText != null)
+            {
+                _inspectorTargetDescText.text = GetInspectorTargetingGuide(unit.Targeting);
+            }
+
             UpdateInspectorSkillCooldowns();
+        }
+
+        private static string GetInspectorTargetingGuide(TargetingMode mode)
+        {
+            switch (mode)
+            {
+                case TargetingMode.Strong:
+                    return GameLocalization.L(
+                        "<color=#F6D052>공격 대상 [최강]</color>  ·  사거리 안에서 체력이 가장 높은 보스·강한 적을 우선 공격합니다 (보스전 추천)",
+                        "<color=#F6D052>TARGET [STRONG]</color>  ·  Prioritizes the highest-HP enemy or Boss in range (best vs Bosses)");
+                case TargetingMode.Close:
+                    return GameLocalization.L(
+                        "<color=#F6D052>공격 대상 [근접]</color>  ·  이 타워에서 거리가 가장 가까운 적을 먼저 공격합니다 (명당 코너·광역 추천)",
+                        "<color=#F6D052>TARGET [CLOSE]</color>  ·  Targets the enemy closest to this tower first (great for corners & AoE)");
+                default:
+                    return GameLocalization.L(
+                        "<color=#F6D052>공격 대상 [선두]</color>  ·  출구에 가장 가까운 앞선 적을 먼저 공격합니다 (돌파 방지 기본 추천)",
+                        "<color=#F6D052>TARGET [FIRST]</color>  ·  Targets the enemy closest to the exit first (reliable default vs leaks)");
+            }
         }
 
         private void UpdateInspectorSkillCooldowns()
@@ -1427,60 +1486,106 @@ namespace MergeDefence.Gameplay.UI
             bar.anchorMax = new Vector2(0.5f, 0f);
             bar.pivot = new Vector2(0.5f, 0f);
             bar.anchoredPosition = new Vector2(0f, 154f);
-            bar.sizeDelta = new Vector2(920f, 112f);
+            bar.sizeDelta = new Vector2(1020f, 136f);
             _inspectorObj = bar.gameObject;
 
-            var topRow = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            topRow.transform.SetParent(bar, false);
-            var topRt = topRow.GetComponent<RectTransform>();
-            topRt.anchorMin = new Vector2(0f, 0.5f);
-            topRt.anchorMax = new Vector2(1f, 1f);
-            topRt.offsetMin = new Vector2(16f, 2f);
-            topRt.offsetMax = new Vector2(-16f, -8f);
-
-            var topLayout = topRow.GetComponent<HorizontalLayoutGroup>();
-            topLayout.spacing = 10f;
-            topLayout.childAlignment = TextAnchor.MiddleLeft;
-            topLayout.childControlWidth = false;
-            topLayout.childControlHeight = false;
-            topLayout.childForceExpandWidth = false;
-            topLayout.childForceExpandHeight = false;
+            // Top Left Zone (0%..56%): Icon + Stretched Info Text (prevents any horizontal push)
+            var leftGo = new GameObject("InfoZone", typeof(RectTransform));
+            leftGo.transform.SetParent(bar, false);
+            var leftRt = leftGo.GetComponent<RectTransform>();
+            leftRt.anchorMin = new Vector2(0f, 1f);
+            leftRt.anchorMax = new Vector2(0.56f, 1f);
+            leftRt.offsetMin = new Vector2(16f, -54f);
+            leftRt.offsetMax = new Vector2(-8f, -10f);
 
             var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            iconGo.transform.SetParent(topRt, false);
-            SetLayoutSize(iconGo, 44f, 44f);
+            iconGo.transform.SetParent(leftRt, false);
+            var iconRt = iconGo.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0f, 0.5f);
+            iconRt.anchorMax = new Vector2(0f, 0.5f);
+            iconRt.pivot = new Vector2(0f, 0.5f);
+            iconRt.anchoredPosition = Vector2.zero;
+            iconRt.sizeDelta = new Vector2(40f, 40f);
             _inspectorIcon = iconGo.GetComponent<UnityEngine.UI.Image>();
             _inspectorIcon.preserveAspect = true;
             _inspectorIcon.raycastTarget = false;
 
-            _inspectorInfoText = CreateTmpLabel("Info", topRt, "DART", 19f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
-            SetLayoutSize(_inspectorInfoText.gameObject, 510f, 44f);
+            _inspectorInfoText = CreateTmpLabel("Info", leftRt, "DART", 18f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _inspectorInfoText.overflowMode = TextOverflowModes.Ellipsis;
+            _inspectorInfoText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _inspectorInfoText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _inspectorInfoText.rectTransform.offsetMin = new Vector2(50f, 0f);
+            _inspectorInfoText.rectTransform.offsetMax = Vector2.zero;
 
-            var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
-            spacer.transform.SetParent(topRt, false);
-            spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            // Top Right Zone (56%..100%): "공격 대상" Label + 3 Targeting Buttons
+            var rightGo = new GameObject("TargetZone", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            rightGo.transform.SetParent(bar, false);
+            var rightRt = rightGo.GetComponent<RectTransform>();
+            rightRt.anchorMin = new Vector2(0.56f, 1f);
+            rightRt.anchorMax = new Vector2(1f, 1f);
+            rightRt.offsetMin = new Vector2(0f, -54f);
+            rightRt.offsetMax = new Vector2(-16f, -10f);
+
+            var rightLayout = rightGo.GetComponent<HorizontalLayoutGroup>();
+            rightLayout.spacing = 8f;
+            rightLayout.childAlignment = TextAnchor.MiddleRight;
+            rightLayout.childControlWidth = false;
+            rightLayout.childControlHeight = false;
+            rightLayout.childForceExpandWidth = false;
+            rightLayout.childForceExpandHeight = false;
+
+            _inspectorTargetLabelText = CreateTmpLabel("TargetLabel", rightRt, "공격 대상", 13f, TextAlignmentOptions.MidlineRight, new Color(0.847f, 0.788f, 0.569f, 1f), _uiBoldFont, null);
+            SetLayoutSize(_inspectorTargetLabelText.gameObject, 66f, 36f);
 
             var modes = new[] { TargetingMode.First, TargetingMode.Strong, TargetingMode.Close };
             for (int i = 0; i < 3; i++)
             {
+                int modeIdx = i;
                 TargetingMode mode = modes[i];
-                CreateArcadeButton($"Target_{mode}", topRt, mode.ToString().ToUpper(), 15f, new Color(0.188f, 0.298f, 0.271f, 1f), 96f, 40f, () =>
+                CreateArcadeButton($"Target_{mode}", rightRt, mode.ToString().ToUpper(), 14.5f, new Color(0.188f, 0.298f, 0.271f, 1f), 102f, 38f, () =>
                 {
                     if (_dragController != null && gameManager != null)
                     {
                         gameManager.SetTowerTargeting(_dragController.InspectedSlot, mode);
                     }
-                }, false, out _targetModeFaces[i], out _targetModeTexts[i]);
+                }, false, out _targetModeFaces[i], out _targetModeTexts[i],
+                hovered =>
+                {
+                    if (hovered)
+                    {
+                        if (!_isTooltipPinned) ShowActionTooltipByIndex(3 + modeIdx);
+                    }
+                    else if (!_isTooltipPinned)
+                    {
+                        HideTooltip();
+                    }
+                },
+                () => PinActionTooltip(3 + modeIdx));
             }
 
-            // Bottom row: 3 Equal-Width Skill Chips
+            // Middle Row: Friendly Inline Targeting Guide Strip (always visible on mobile & PC)
+            RectTransform descStrip = CreatePanel("TargetDescStrip", bar, _cleanCapsule, WellFill);
+            descStrip.anchorMin = new Vector2(0f, 1f);
+            descStrip.anchorMax = new Vector2(1f, 1f);
+            descStrip.offsetMin = new Vector2(16f, -84f);
+            descStrip.offsetMax = new Vector2(-16f, -58f);
+            descStrip.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            _inspectorTargetDescText = CreateTmpLabel("TargetDesc", descStrip, string.Empty, 13.5f, TextAlignmentOptions.MidlineLeft, new Color(0.847f, 0.914f, 0.894f, 1f), _uiSemiFont, null);
+            _inspectorTargetDescText.richText = true;
+            _inspectorTargetDescText.overflowMode = TextOverflowModes.Ellipsis;
+            StretchFull(_inspectorTargetDescText.rectTransform);
+            _inspectorTargetDescText.rectTransform.offsetMin = new Vector2(14f, 0f);
+            _inspectorTargetDescText.rectTransform.offsetMax = new Vector2(-14f, 0f);
+
+            // Bottom Row: 3 Equal-Width Skill Chips
             var skillRow = new GameObject("SkillRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             skillRow.transform.SetParent(bar, false);
             var skillRt = skillRow.GetComponent<RectTransform>();
             skillRt.anchorMin = new Vector2(0f, 0f);
-            skillRt.anchorMax = new Vector2(1f, 0.5f);
+            skillRt.anchorMax = new Vector2(1f, 0f);
             skillRt.offsetMin = new Vector2(16f, 10f);
-            skillRt.offsetMax = new Vector2(-16f, -4f);
+            skillRt.offsetMax = new Vector2(-16f, 46f);
 
             var skillLayout = skillRow.GetComponent<HorizontalLayoutGroup>();
             skillLayout.spacing = 10f;
