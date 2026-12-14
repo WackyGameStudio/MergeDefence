@@ -3,6 +3,20 @@ using System.Collections.Generic;
 
 namespace MergeDefence.Core
 {
+    public readonly struct AutoMergeRecord
+    {
+        public readonly int FromSlot;
+        public readonly int ToSlot;
+        public readonly TowerUnit ResultTower;
+
+        public AutoMergeRecord(int fromSlot, int toSlot, TowerUnit resultTower)
+        {
+            FromSlot = fromSlot;
+            ToSlot = toSlot;
+            ResultTower = resultTower;
+        }
+    }
+
     /// <summary>
     /// Manages the 66 grid tower slots, dynamic Prime slots, random 1-pip summon, merge, Joker copy, relocation, and Prime-slot shuffle.
     /// </summary>
@@ -331,6 +345,103 @@ namespace MergeDefence.Core
             }
 
             return true;
+        }
+
+        public int CountAutoMergePairs(int maxSourcePip = 2)
+        {
+            if (maxSourcePip < 1) return 0;
+
+            int capped = Math.Min(maxSourcePip, MaxPip - 1);
+            int totalPairs = 0;
+            int[] counts = new int[TowerTypeCount];
+
+            for (int pip = 1; pip <= capped; pip++)
+            {
+                Array.Clear(counts, 0, TowerTypeCount);
+                for (int i = 0; i < SlotCount; i++)
+                {
+                    TowerUnit u = _slots[i];
+                    if (u != null && u.Pip == pip)
+                    {
+                        int t = (int)u.Type;
+                        if (t >= 0 && t < TowerTypeCount)
+                        {
+                            counts[t]++;
+                        }
+                    }
+                }
+
+                for (int t = 0; t < TowerTypeCount; t++)
+                {
+                    totalPairs += counts[t] / 2;
+                }
+            }
+
+            return totalPairs;
+        }
+
+        public int AutoMergeBelowPip(int maxResultPip, GamePhase phase, List<AutoMergeRecord> results = null)
+        {
+            results?.Clear();
+            if (phase != GamePhase.Prep && phase != GamePhase.Combat) return 0;
+
+            int maxSourcePip = Math.Min(maxResultPip - 1, MaxPip - 1);
+            if (maxSourcePip < 1) return 0;
+
+            int totalMerges = 0;
+            for (int pip = 1; pip <= maxSourcePip; pip++)
+            {
+                bool mergedThisTier;
+                do
+                {
+                    mergedThisTier = false;
+                    for (int t = 0; t < TowerTypeCount; t++)
+                    {
+                        var type = (TowerType)t;
+                        int firstSlot = -1;
+                        int secondSlot = -1;
+
+                        for (int i = 0; i < SlotCount; i++)
+                        {
+                            TowerUnit u = _slots[i];
+                            if (u == null || u.Type != type || u.Pip != pip) continue;
+
+                            if (firstSlot < 0)
+                            {
+                                firstSlot = i;
+                            }
+                            else
+                            {
+                                secondSlot = i;
+                                break;
+                            }
+                        }
+
+                        if (firstSlot >= 0 && secondSlot >= 0)
+                        {
+                            int destSlot = IsPrimeSlot(firstSlot) && !IsPrimeSlot(secondSlot)
+                                ? firstSlot
+                                : secondSlot;
+                            int srcSlot = destSlot == firstSlot ? secondSlot : firstSlot;
+
+                            TowerUnit destTower = _slots[destSlot];
+                            var resultType = (TowerType)_rng.Next(TowerTypeCount);
+                            var merged = new TowerUnit(_nextTowerId++, resultType, pip + 1)
+                            {
+                                Targeting = destTower.Targeting
+                            };
+                            _slots[destSlot] = merged;
+                            _slots[srcSlot] = null;
+
+                            results?.Add(new AutoMergeRecord(srcSlot, destSlot, merged));
+                            totalMerges++;
+                            mergedThisTier = true;
+                        }
+                    }
+                } while (mergedThisTier);
+            }
+
+            return totalMerges;
         }
     }
 }

@@ -47,6 +47,7 @@ namespace MergeDefence.Gameplay
 
         private readonly TowerEntityView[] _towerViews = new TowerEntityView[BoardState.SlotCount];
         private readonly List<ActiveSpawnStream> _spawnStreams = new List<ActiveSpawnStream>(8);
+        private readonly List<AutoMergeRecord> _autoMergeRecords = new List<AutoMergeRecord>(16);
         private float _hitStopRemaining;
         private int _livesLostThisWave;
         private bool _celebratedFirstStar3;
@@ -496,6 +497,87 @@ namespace MergeDefence.Gameplay
             }
             OnStateChanged?.Invoke();
             return true;
+        }
+
+        public int TryAutoMergeBelowPip3()
+        {
+            if (Board == null) return 0;
+            if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return 0;
+
+            int mergeCount = Board.AutoMergeBelowPip(3, Phase, _autoMergeRecords);
+            if (mergeCount == 0)
+            {
+                OnToast?.Invoke(
+                    GameLocalization.L("3성 아래 합성 가능한 쌍이 없습니다!", "NO PAIRS BELOW ★3 TO MERGE!"),
+                    new Color(0.95f, 0.76f, 0.24f, 1f));
+                return 0;
+            }
+
+            SyncAllTowerViews(playPop: false);
+
+            int star3Count = 0;
+            AutoMergeRecord? firstStar3 = null;
+            for (int i = 0; i < _autoMergeRecords.Count; i++)
+            {
+                AutoMergeRecord rec = _autoMergeRecords[i];
+                if (rec.ResultTower.Pip > PeakMaxPip) PeakMaxPip = rec.ResultTower.Pip;
+
+                TowerEntityView fxView = GetTowerView(rec.ToSlot);
+                fxView?.PlayPopIn();
+
+                Vector3 fxPos = _boardView != null ? _boardView.GetSlotWorldPosition(rec.ToSlot) : Vector3.zero;
+                Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(rec.ResultTower.Type);
+                _vfxSpawner?.SpawnPopBurst(
+                    fxPos,
+                    rec.ResultTower.Pip >= 3 ? new Color(0.99f, 0.88f, 0.28f, 1f) : towerAccent,
+                    rec.ResultTower.Pip >= 3 ? 0.90f : 0.72f);
+
+                if (rec.ResultTower.Pip == 3)
+                {
+                    star3Count++;
+                    if (!firstStar3.HasValue) firstStar3 = rec;
+                    _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
+                    string unlockedSkill = GameLocalization.GetSkillName(rec.ResultTower.Type, 0);
+                    _floatingTexts?.SpawnWorldText(
+                        fxPos + new Vector3(0f, 0.36f, 0f),
+                        $"★3 {unlockedSkill}!",
+                        new Color(0.99f, 0.88f, 0.28f, 1f),
+                        24);
+                }
+                else if (i < 6)
+                {
+                    _floatingTexts?.SpawnWorldText(
+                        fxPos + new Vector3(0f, 0.32f, 0f),
+                        $"★{rec.ResultTower.Pip}!",
+                        new Color(0.99f, 0.88f, 0.28f, 1f),
+                        21);
+                }
+            }
+
+            _audioManager?.PlayMerge();
+
+            if (firstStar3.HasValue && !_celebratedFirstStar3)
+            {
+                _celebratedFirstStar3 = true;
+                TowerUnit star3Tower = firstStar3.Value.ResultTower;
+                string towerName = GameLocalization.GetTowerName(star3Tower.Type);
+                string unlockedSkill = GameLocalization.GetSkillName(star3Tower.Type, 0);
+                OnMilestoneBanner?.Invoke(new AchievementBannerData(
+                    GameLocalization.L("★ 첫 스킬 해금!", "★ FIRST SKILL UNLOCKED!"),
+                    $"★3 {towerName}!",
+                    GameLocalization.L($"[{unlockedSkill}] 스킬이 자동 발동됩니다!", $"[{unlockedSkill}] SKILL NOW ACTIVE!"),
+                    GameSpriteCatalog.GetTowerAccentColor(star3Tower.Type),
+                    2.00f));
+            }
+
+            OnToast?.Invoke(
+                star3Count > 0
+                    ? GameLocalization.L($"3성 아래 {mergeCount}쌍 자동 합성! (★3 {star3Count}기 탄생)", $"AUTO-MERGED {mergeCount} PAIRS! ({star3Count} ★3 FORMED)")
+                    : GameLocalization.L($"3성 아래 {mergeCount}쌍 자동 합성 완료!", $"AUTO-MERGED {mergeCount} PAIRS BELOW ★3!"),
+                new Color(0.99f, 0.88f, 0.28f, 1f));
+
+            OnStateChanged?.Invoke();
+            return mergeCount;
         }
 
         public bool TryShuffle()

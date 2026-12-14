@@ -500,5 +500,51 @@ namespace MergeDefence.Tests.EditMode
                 GameLocalization.SetLanguage(original);
             }
         }
+
+        [Test]
+        public void AutoMergeBelowPip3_CascadesPip1And2_PreservesPrimeAndBlocksPip3AndJokerCopy()
+        {
+            var board = new BoardState(new Random(7));
+            board.ClearPrimeSlotsForTest();
+            board.SetPrimeSlotForTest(0, true);
+
+            // Pip 1 pair on slot 0 (Prime) and slot 1 (non-Prime): result must land on Prime slot 0
+            board.SetSlotForTest(0, TowerType.Dart, 1, TargetingMode.Strong);
+            board.SetSlotForTest(1, TowerType.Dart, 1, TargetingMode.First);
+
+            // Extra pip 2 pair of same type + pip 3 pair that must NOT be merged + Joker pip 1 next to Bomb pip 1
+            board.SetSlotForTest(2, TowerType.Ice, 2, TargetingMode.First);
+            board.SetSlotForTest(3, TowerType.Ice, 2, TargetingMode.First);
+            board.SetSlotForTest(4, TowerType.Bomb, 3, TargetingMode.First);
+            board.SetSlotForTest(5, TowerType.Bomb, 3, TargetingMode.First);
+            board.SetSlotForTest(6, TowerType.Joker, 1, TargetingMode.First);
+            board.SetSlotForTest(7, TowerType.Bomb, 1, TargetingMode.First);
+
+            Assert.AreEqual(2, board.CountAutoMergePairs(2));
+
+            var records = new List<AutoMergeRecord>();
+            int mergedCount = board.AutoMergeBelowPip(3, GamePhase.Prep, records);
+
+            Assert.GreaterOrEqual(mergedCount, 2);
+            Assert.AreEqual(mergedCount, records.Count);
+            Assert.IsNotNull(board.Slots[0]);
+            Assert.AreEqual(TargetingMode.Strong, board.Slots[0].Targeting);
+            // Slot 0 became pip 2; if it happened to roll Ice it could cascade, otherwise slot 0 stays >= 2
+            Assert.GreaterOrEqual(board.Slots[0].Pip, 2);
+            // Pip 3 pair must remain completely untouched
+            Assert.IsNotNull(board.Slots[4]);
+            Assert.AreEqual(3, board.Slots[4].Pip);
+            Assert.AreEqual(TowerType.Bomb, board.Slots[4].Type);
+            Assert.IsNotNull(board.Slots[5]);
+            Assert.AreEqual(3, board.Slots[5].Pip);
+            Assert.AreEqual(TowerType.Bomb, board.Slots[5].Type);
+            // Cross-type Joker + Bomb at pip 1 must NOT copy/merge
+            Assert.IsNotNull(board.Slots[6]);
+            Assert.AreEqual(TowerType.Joker, board.Slots[6].Type);
+            Assert.IsNotNull(board.Slots[7]);
+            Assert.AreEqual(TowerType.Bomb, board.Slots[7].Type);
+            // No pip 1-2 pairs remain after auto-merge
+            Assert.AreEqual(0, board.CountAutoMergePairs(2));
+        }
     }
 }

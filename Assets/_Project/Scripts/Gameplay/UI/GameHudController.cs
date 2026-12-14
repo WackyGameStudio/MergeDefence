@@ -143,6 +143,11 @@ namespace MergeDefence.Gameplay.UI
         private TextMeshProUGUI _summonTitleText;
         private TextMeshProUGUI _summonCostText;
 
+        private UnityEngine.UI.Button _autoMergeBtn;
+        private UnityEngine.UI.Image _autoMergeBtnFace;
+        private TextMeshProUGUI _autoMergeTitleText;
+        private TextMeshProUGUI _autoMergeSubText;
+
         // Tooltip Card
         private GameObject _tooltipObj;
         private RectTransform _tooltipCardRt;
@@ -777,7 +782,7 @@ namespace MergeDefence.Gameplay.UI
             if (_shuffleTitleText != null)
             {
                 _shuffleTitleText.text = ko ? "명당 셔플" : "PRIME ROLL";
-                float titleW = ko ? 80f : 106f;
+                float titleW = ko ? 80f : 96f;
                 _shuffleTitleText.rectTransform.sizeDelta = new Vector2(titleW, 26f);
                 var le = _shuffleTitleText.GetComponent<LayoutElement>();
                 if (le != null)
@@ -789,7 +794,12 @@ namespace MergeDefence.Gameplay.UI
             if (_summonTitleText != null)
             {
                 _summonTitleText.text = ko ? "타워 소환" : "SUMMON";
-                _summonTitleText.fontSize = ko ? 28f : 31f;
+                _summonTitleText.fontSize = ko ? 24f : 26f;
+            }
+            if (_autoMergeTitleText != null)
+            {
+                _autoMergeTitleText.text = ko ? "자동 합성" : "AUTO MERGE";
+                _autoMergeTitleText.fontSize = ko ? 24f : 22f;
             }
 
             if (_inspectorTargetLabelText != null)
@@ -1123,6 +1133,17 @@ namespace MergeDefence.Gameplay.UI
             SetArcadeButtonColor(_summonBtnFace, canSummon
                 ? AccentCaramelBtn
                 : new Color(0.365f, 0.282f, 0.145f, 1f));
+
+            int autoPairs = gameManager.Board.CountAutoMergePairs(2);
+            bool canAutoMerge = inMatch && autoPairs > 0;
+            _autoMergeBtn.interactable = canAutoMerge;
+            _autoMergeSubText.text = canAutoMerge
+                ? (ko ? $"★1–2 · {autoPairs}쌍" : $"★1–2 · {autoPairs} READY")
+                : (ko ? "★1–2 · 없음" : "★1–2 · NONE");
+            _autoMergeSubText.color = canAutoMerge ? new Color(0.953f, 0.910f, 1f, 1f) : SlateMuted;
+            SetArcadeButtonColor(_autoMergeBtnFace, canAutoMerge
+                ? AccentAmethyst
+                : CardFillLocked);
 
             RefreshInspector();
             UpdateBossBar();
@@ -1848,8 +1869,8 @@ namespace MergeDefence.Gameplay.UI
             SetLayoutSize(divider.gameObject, 2f, 84f);
             divider.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-            // 1. Shuffle Arcade Button (192x116)
-            _shuffleBtn = CreateArcadeButton("ShuffleBtn", bar, string.Empty, 16f, AccentTeal, 192f, 116f,
+            // 1. Shuffle Arcade Button (164x116)
+            _shuffleBtn = CreateArcadeButton("ShuffleBtn", bar, string.Empty, 15f, AccentTeal, 164f, 116f,
                 () => gameManager?.TryShuffle(), false, out _shuffleBtnFace, out _);
 
             var shTop = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -1857,10 +1878,10 @@ namespace MergeDefence.Gameplay.UI
             var shTopRt = shTop.GetComponent<RectTransform>();
             shTopRt.anchorMin = new Vector2(0f, 0.58f);
             shTopRt.anchorMax = new Vector2(1f, 0.92f);
-            shTopRt.offsetMin = new Vector2(8f, 0f);
-            shTopRt.offsetMax = new Vector2(-8f, 0f);
+            shTopRt.offsetMin = new Vector2(6f, 0f);
+            shTopRt.offsetMax = new Vector2(-6f, 0f);
             var shTopHlg = shTop.GetComponent<HorizontalLayoutGroup>();
-            shTopHlg.spacing = 6f;
+            shTopHlg.spacing = 5f;
             shTopHlg.childAlignment = TextAnchor.MiddleCenter;
             shTopHlg.childControlWidth = false;
             shTopHlg.childControlHeight = false;
@@ -1871,66 +1892,69 @@ namespace MergeDefence.Gameplay.UI
             {
                 var shIcon = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                 shIcon.transform.SetParent(shTopRt, false);
-                SetLayoutSize(shIcon, 22f, 22f);
+                SetLayoutSize(shIcon, 20f, 20f);
                 var shImg = shIcon.GetComponent<UnityEngine.UI.Image>();
                 shImg.sprite = _catalog.UiIconShuffle;
                 shImg.preserveAspect = true;
                 shImg.raycastTarget = false;
             }
 
-            _shuffleTitleText = CreateTmpLabel("Title", shTopRt, "SHUFFLE", 16f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+            _shuffleTitleText = CreateTmpLabel("Title", shTopRt, "SHUFFLE", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             SetLayoutSize(_shuffleTitleText.gameObject, 96f, 26f);
 
             RectTransform shCostPill = CreatePanel("CostPill", _shuffleBtnFace.transform, _cleanCapsule, new Color(0f, 0f, 0f, 0.25f));
-            shCostPill.anchorMin = new Vector2(0.16f, 0.30f);
-            shCostPill.anchorMax = new Vector2(0.84f, 0.56f);
+            shCostPill.anchorMin = new Vector2(0.12f, 0.30f);
+            shCostPill.anchorMax = new Vector2(0.88f, 0.56f);
             shCostPill.offsetMin = Vector2.zero;
             shCostPill.offsetMax = Vector2.zero;
             shCostPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-            _shuffleCostText = CreateTmpLabel("Cost", shCostPill, "15 SP", 16f, TextAlignmentOptions.Midline, new Color(0.996f, 0.941f, 0.541f, 1f), _uiBoldFont, null);
+            _shuffleCostText = CreateTmpLabel("Cost", shCostPill, "15 SP", 15f, TextAlignmentOptions.Midline, new Color(0.996f, 0.941f, 0.541f, 1f), _uiBoldFont, null);
             StretchFull(_shuffleCostText.rectTransform);
 
-            _shuffleSubText = CreateTmpLabel("Sub", _shuffleBtnFace.transform, "REROLL BOARD", 13f, TextAlignmentOptions.Midline, new Color(0.878f, 0.961f, 0.988f, 1f), _uiSemiFont, null);
+            _shuffleSubText = CreateTmpLabel("Sub", _shuffleBtnFace.transform, "REROLL BOARD", 12f, TextAlignmentOptions.Midline, new Color(0.878f, 0.961f, 0.988f, 1f), _uiSemiFont, null);
             _shuffleSubText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
             _shuffleSubText.rectTransform.anchorMax = new Vector2(1f, 0.28f);
-            _shuffleSubText.rectTransform.offsetMin = Vector2.zero;
-            _shuffleSubText.rectTransform.offsetMax = Vector2.zero;
+            _shuffleSubText.rectTransform.offsetMin = new Vector2(6f, 0f);
+            _shuffleSubText.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
-            // 2. Next Wave Arcade Button (252x116)
-            _nextWaveBtn = CreateArcadeButton("NextWaveBtn", bar, string.Empty, 28f, AccentEmerald, 252f, 116f,
+            // 2. Next Wave Arcade Button (186x116)
+            _nextWaveBtn = CreateArcadeButton("NextWaveBtn", bar, string.Empty, 24f, AccentEmerald, 186f, 116f,
                 () => gameManager?.StartNextWave(), true, out _nextWaveBtnFace, out _);
 
-            _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 28f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
+            _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 24f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
+            _nextWaveTitleText.enableAutoSizing = true;
+            _nextWaveTitleText.fontSizeMin = 16f;
+            _nextWaveTitleText.fontSizeMax = 24f;
             _nextWaveTitleText.rectTransform.anchorMin = new Vector2(0f, 0.36f);
             _nextWaveTitleText.rectTransform.anchorMax = new Vector2(1f, 0.90f);
             _nextWaveTitleText.rectTransform.offsetMin = new Vector2(8f, 0f);
             _nextWaveTitleText.rectTransform.offsetMax = new Vector2(-8f, 0f);
 
-            _nextWaveSubText = CreateTmpLabel("WaveSub", _nextWaveBtnFace.transform, "LAUNCH WAVE", 13f, TextAlignmentOptions.Midline, new Color(0.863f, 0.988f, 0.906f, 1f), _uiSemiFont, null);
+            _nextWaveSubText = CreateTmpLabel("WaveSub", _nextWaveBtnFace.transform, "LAUNCH WAVE", 12f, TextAlignmentOptions.Midline, new Color(0.863f, 0.988f, 0.906f, 1f), _uiSemiFont, null);
             _nextWaveSubText.rectTransform.anchorMin = new Vector2(0f, 0.08f);
             _nextWaveSubText.rectTransform.anchorMax = new Vector2(1f, 0.34f);
-            _nextWaveSubText.rectTransform.offsetMin = new Vector2(8f, 0f);
-            _nextWaveSubText.rectTransform.offsetMax = new Vector2(-8f, 0f);
+            _nextWaveSubText.rectTransform.offsetMin = new Vector2(6f, 0f);
+            _nextWaveSubText.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
-            // 3. Hero Summon Arcade Button (294x116)
-            _summonBtn = CreateArcadeButton("SummonBtn", bar, string.Empty, 31f, AccentCaramelBtn, 294f, 116f,
+            // 3. Hero Summon Arcade Button (204x116)
+            _summonBtn = CreateArcadeButton("SummonBtn", bar, string.Empty, 26f, AccentCaramelBtn, 204f, 116f,
                 () => gameManager?.TrySummon(), true, out _summonBtnFace, out _);
 
-            _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 31f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
+            _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 26f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             _summonTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
-            _summonTitleText.rectTransform.anchorMax = new Vector2(1f, 0.94f);
-            _summonTitleText.rectTransform.offsetMin = Vector2.zero;
-            _summonTitleText.rectTransform.offsetMax = Vector2.zero;
+            _summonTitleText.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            _summonTitleText.rectTransform.offsetMin = new Vector2(8f, 0f);
+            _summonTitleText.rectTransform.offsetMax = new Vector2(-8f, 0f);
 
             RectTransform sumPill = CreatePanel("CostCapsule", _summonBtnFace.transform, _cleanCapsule, new Color(0.24f, 0.14f, 0.02f, 0.46f));
-            sumPill.anchorMin = new Vector2(0.18f, 0.10f);
-            sumPill.anchorMax = new Vector2(0.82f, 0.42f);
+            sumPill.anchorMin = new Vector2(0.12f, 0.10f);
+            sumPill.anchorMax = new Vector2(0.88f, 0.42f);
             sumPill.offsetMin = Vector2.zero;
             sumPill.offsetMax = Vector2.zero;
             sumPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
             var sumCostHlg = sumPill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            sumCostHlg.spacing = 6f;
+            sumCostHlg.spacing = 5f;
             sumCostHlg.childAlignment = TextAnchor.MiddleCenter;
             sumCostHlg.childControlWidth = false;
             sumCostHlg.childControlHeight = false;
@@ -1941,15 +1965,35 @@ namespace MergeDefence.Gameplay.UI
             {
                 var coinGo = new GameObject("Coin", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                 coinGo.transform.SetParent(sumPill, false);
-                SetLayoutSize(coinGo, 22f, 22f);
+                SetLayoutSize(coinGo, 20f, 20f);
                 var coinImg = coinGo.GetComponent<UnityEngine.UI.Image>();
                 coinImg.sprite = _catalog.UiIconCoin;
                 coinImg.preserveAspect = true;
                 coinImg.raycastTarget = false;
             }
 
-            _summonCostText = CreateTmpLabel("SumCost", sumPill, "10 SP", 21f, TextAlignmentOptions.MidlineLeft, new Color(0.996f, 0.941f, 0.541f, 1f), _displayFont, null);
-            SetLayoutSize(_summonCostText.gameObject, 78f, 30f);
+            _summonCostText = CreateTmpLabel("SumCost", sumPill, "10 SP", 19f, TextAlignmentOptions.MidlineLeft, new Color(0.996f, 0.941f, 0.541f, 1f), _displayFont, null);
+            SetLayoutSize(_summonCostText.gameObject, 76f, 30f);
+
+            // 4. Auto-Merge Below ★3 Arcade Button (174x116)
+            _autoMergeBtn = CreateArcadeButton("AutoMergeBtn", bar, string.Empty, 22f, AccentAmethyst, 174f, 116f,
+                () => gameManager?.TryAutoMergeBelowPip3(), false, out _autoMergeBtnFace, out _);
+
+            _autoMergeTitleText = CreateTmpLabel("AutoMergeTitle", _autoMergeBtnFace.transform, "AUTO MERGE", 22f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
+            _autoMergeTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+            _autoMergeTitleText.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            _autoMergeTitleText.rectTransform.offsetMin = new Vector2(8f, 0f);
+            _autoMergeTitleText.rectTransform.offsetMax = new Vector2(-8f, 0f);
+
+            RectTransform amSubPill = CreatePanel("PairCapsule", _autoMergeBtnFace.transform, _cleanCapsule, new Color(0.18f, 0.08f, 0.32f, 0.48f));
+            amSubPill.anchorMin = new Vector2(0.10f, 0.10f);
+            amSubPill.anchorMax = new Vector2(0.90f, 0.42f);
+            amSubPill.offsetMin = Vector2.zero;
+            amSubPill.offsetMax = Vector2.zero;
+            amSubPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            _autoMergeSubText = CreateTmpLabel("AutoMergeSub", amSubPill, "★1–2 · NONE", 13f, TextAlignmentOptions.Midline, SlateMuted, _uiBoldFont, null);
+            StretchFull(_autoMergeSubText.rectTransform);
         }
 
         private void BuildTooltipPopup()
@@ -3210,14 +3254,14 @@ namespace MergeDefence.Gameplay.UI
 
             string[] descsKo =
             {
-                "빈 칸에 1성 타워를 무작위 소환합니다. 같은 종류·별 개수를 드래그해 합성하면 ★3/4/5 스킬이 해금되고 ★7 전설까지 진화합니다. (조커는 같은 별 타워로 복제!)",
+                "빈 칸에 1성 타워를 무작위 소환합니다. 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
                 "황금 ★명당 위의 타워는 공격력 +15%, 공속 +15%, 사거리 +10%를 받습니다! 시작 시 1곳, 10웨이브마다 +1곳씩 추가되며 [명당 셔플]로 위치를 다시 뽑을 수 있습니다.",
                 "웨이브를 클리어할 때마다 준비 단계가 열리고 자리 이동 2회가 충전됩니다. [W# 시작]을 누르면 배치가 잠기고 전투가 시작됩니다. (W1은 타워 소환 전용)",
                 "하단 카드 클릭 시 해당 타워 전체를 LV.5 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
             };
             string[] descsEn =
             {
-                "Summon a random 1-Pip tower onto an open slot. Drag matching type & star towers to merge up to ★7, unlocking active skills at ★3/4/5. (Drag Joker onto any matching star to copy!)",
+                "Summon a random 1-Pip tower onto an open slot. Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
                 "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
                 "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.5 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
