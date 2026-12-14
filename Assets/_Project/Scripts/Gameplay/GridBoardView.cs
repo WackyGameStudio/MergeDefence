@@ -8,14 +8,14 @@ namespace MergeDefence.Gameplay
     {
         private static readonly GridCoord[] DecorBushCells = new GridCoord[]
         {
-            new GridCoord(0, 5),
-            new GridCoord(0, 3),
-            new GridCoord(0, 1),
+            new GridCoord(0, 6),
+            new GridCoord(0, 4),
+            new GridCoord(0, 2),
             new GridCoord(0, 0),
-            new GridCoord(11, 5),
-            new GridCoord(11, 4),
-            new GridCoord(11, 2),
-            new GridCoord(11, 0)
+            new GridCoord(15, 6),
+            new GridCoord(15, 5),
+            new GridCoord(15, 3),
+            new GridCoord(15, 0)
         };
 
         private static Sprite _solidSprite;
@@ -62,6 +62,8 @@ namespace MergeDefence.Gameplay
             if (Camera.main != null)
             {
                 Camera.main.backgroundColor = new Color(0.086f, 0.145f, 0.137f, 1f); // #162523
+                float minOrthoForWidth = (GridMapDefinition.Width * GridMapDefinition.TileSize + 0.70f) / (2f * Mathf.Max(0.5f, Camera.main.aspect));
+                Camera.main.orthographicSize = Mathf.Max(5.4f, minOrthoForWidth);
             }
 
             _boardContainer = new GameObject("BoardTiles").transform;
@@ -152,18 +154,18 @@ namespace MergeDefence.Gameplay
             // Entrance / Exit markers
             GridCoord entry = GridMapDefinition.PathCells[0];
             (float ex, float ey) = GridMapDefinition.CellToWorld(entry);
-            CreateTileSprite("EntryMarker", _catalog.ProjDart, new Vector3(ex - 0.36f, ey, 0f), 0.46f, 3, new Color(0.94f, 0.78f, 0.37f, 0.92f));
+            CreateTileSprite("EntryMarker", _catalog.ProjDart, new Vector3(ex - tileScale * 0.28f, ey, 0f), 0.42f, 3, new Color(0.94f, 0.78f, 0.37f, 0.92f));
 
             GridCoord exit = GridMapDefinition.PathCells[GridMapDefinition.PathCells.Count - 1];
             (float ox, float oy) = GridMapDefinition.CellToWorld(exit);
-            CreateTileSprite("ExitMarker", _catalog.PipStar, new Vector3(ox + 0.36f, oy, 0f), 0.34f, 3, new Color(0.86f, 0.28f, 0.28f, 0.92f));
+            CreateTileSprite("ExitMarker", _catalog.PipStar, new Vector3(ox + tileScale * 0.28f, oy, 0f), 0.32f, 3, new Color(0.86f, 0.28f, 0.28f, 0.92f));
 
             // Animated Prep Path Flow Chevrons
             if (_catalog.ProjDart != null)
             {
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 12; i++)
                 {
-                    SpriteRenderer chev = CreateTileSprite($"PathChevron_{i}", _catalog.ProjDart, Vector3.zero, 0.28f, 3, new Color(0.94f, 0.78f, 0.37f, 0.55f));
+                    SpriteRenderer chev = CreateTileSprite($"PathChevron_{i}", _catalog.ProjDart, Vector3.zero, 0.26f, 3, new Color(0.94f, 0.78f, 0.37f, 0.55f));
                     _pathChevrons.Add(chev);
                 }
             }
@@ -186,7 +188,7 @@ namespace MergeDefence.Gameplay
                 {
                     var go = new GameObject($"AmbientMote_{i}");
                     go.transform.SetParent(_boardContainer, false);
-                    go.transform.position = new Vector3(Random.Range(-7.4f, 7.4f), Random.Range(-3.6f, 3.6f), 0f);
+                    go.transform.position = new Vector3(Random.Range(-8.8f, 8.8f), Random.Range(-3.5f, 4.2f), 0f);
                     float s = Random.Range(0.055f, 0.11f);
                     go.transform.localScale = new Vector3(s, s, 1f);
                     var sr = go.AddComponent<SpriteRenderer>();
@@ -268,9 +270,9 @@ namespace MergeDefence.Gameplay
                 Vector3 p = m.Tf.position;
                 p.x += m.Vel.x * dt;
                 p.y += (m.Vel.y + Mathf.Sin(t * 1.4f + m.Phase) * 0.07f) * dt;
-                if (p.x > 7.6f) p.x = -7.6f;
-                if (p.y > 3.7f) p.y = -3.7f;
-                if (p.y < -3.7f) p.y = 3.7f;
+                if (p.x > 9.0f) p.x = -9.0f;
+                if (p.y > 4.3f) p.y = -3.6f;
+                if (p.y < -3.6f) p.y = 4.3f;
                 m.Tf.position = p;
 
                 float pulseA = m.BaseAlpha * (0.65f + 0.35f * Mathf.Sin(t * 2.1f + m.Phase));
@@ -302,8 +304,8 @@ namespace MergeDefence.Gameplay
             float boardW = GridMapDefinition.Width * GridMapDefinition.TileSize;
             float boardH = GridMapDefinition.Height * GridMapDefinition.TileSize;
 
-            CreateFrameBox("BoardShadow", px, center + new Vector3(0.08f, -0.10f, 0f), boardW + 0.52f, boardH + 0.52f, -4, new Color(0.024f, 0.051f, 0.047f, 0.60f));
-            CreateFrameBox("BoardOuterBevel", px, center, boardW + 0.34f, boardH + 0.34f, -3, new Color(0.137f, 0.204f, 0.188f, 1f)); // #233430
+            CreateFrameBox("BoardShadow", px, center + new Vector3(0.06f, -0.06f, 0f), boardW + 0.44f, boardH + 0.44f, -4, new Color(0.024f, 0.051f, 0.047f, 0.60f));
+            CreateFrameBox("BoardOuterBevel", px, center, boardW + 0.32f, boardH + 0.32f, -3, new Color(0.137f, 0.204f, 0.188f, 1f)); // #233430
             CreateFrameBox("BoardInnerTrim", px, center, boardW + 0.12f, boardH + 0.12f, -2, new Color(0.788f, 0.643f, 0.337f, 0.92f)); // #C9A456
             CreateFrameBox("BoardInnerGroove", px, center, boardW + 0.04f, boardH + 0.04f, -1, new Color(0.098f, 0.157f, 0.145f, 1f)); // #192825
         }
@@ -477,10 +479,12 @@ namespace MergeDefence.Gameplay
 
         private Sprite GetOrCreateSeamlessPathSprite(int x, int y)
         {
+            GridCoord entry = GridMapDefinition.PathCells[0];
+            GridCoord exit = GridMapDefinition.PathCells[GridMapDefinition.PathCells.Count - 1];
             bool n = IsPathNeighbor(x, y + 1);
-            bool e = IsPathNeighbor(x + 1, y) || (x == GridMapDefinition.Width - 1 && y == 1);
+            bool e = IsPathNeighbor(x + 1, y) || (x == exit.X && y == exit.Y && exit.X == GridMapDefinition.Width - 1);
             bool s = IsPathNeighbor(x, y - 1);
-            bool w = IsPathNeighbor(x - 1, y) || (x == 0 && y == 4);
+            bool w = IsPathNeighbor(x - 1, y) || (x == entry.X && y == entry.Y && entry.X == 0);
 
             // Diagonal inner-corner checks so 90-degree turns curve cleanly without corner artifacts
             bool neMissing = n && e && !IsPathNeighbor(x + 1, y + 1);

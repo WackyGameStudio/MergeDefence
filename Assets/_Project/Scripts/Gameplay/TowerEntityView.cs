@@ -51,6 +51,8 @@ namespace MergeDefence.Gameplay
         private float _speedBuffBonus;
         private float _speedBuffTimer;
 
+        private static float BaseUnitScale => GridMapDefinition.TileSize / 1.25f;
+
         public TowerUnit Unit { get; private set; }
         public int SlotIndex { get; private set; }
 
@@ -60,6 +62,7 @@ namespace MergeDefence.Gameplay
             Unit = unit;
             SlotIndex = slotIndex;
             transform.position = worldPos;
+            transform.localScale = new Vector3(BaseUnitScale, BaseUnitScale, 1f);
 
             var baseGo = new GameObject("BaseSprite");
             baseGo.transform.SetParent(transform, false);
@@ -247,7 +250,8 @@ namespace MergeDefence.Gameplay
             {
                 if (_skillDots[s] != null) _skillDots[s].sortingOrder = dragging ? 34 : 14;
             }
-            transform.localScale = dragging ? new Vector3(1.16f, 1.16f, 1f) : Vector3.one;
+            float unitScale = BaseUnitScale;
+            transform.localScale = dragging ? new Vector3(unitScale * 1.16f, unitScale * 1.16f, 1f) : new Vector3(unitScale, unitScale, 1f);
         }
 
         public void PlayPopIn()
@@ -269,25 +273,26 @@ namespace MergeDefence.Gameplay
         {
             if (_isDragging) return;
 
+            float unitScale = BaseUnitScale;
             if (_animTimer > 0f)
             {
                 _animTimer = Mathf.Max(0f, _animTimer - dt);
                 float progress = 1f - (_animTimer / Mathf.Max(0.001f, _animDuration));
                 if (_animIsPopIn)
                 {
-                    float s = Mathf.LerpUnclamped(0.45f, 1.0f, Ease.OutBack(progress));
+                    float s = Mathf.LerpUnclamped(0.45f, 1.0f, Ease.OutBack(progress)) * unitScale;
                     transform.localScale = new Vector3(s, s, 1f);
                 }
                 else
                 {
                     float punch = Mathf.Sin(progress * Mathf.PI);
-                    transform.localScale = new Vector3(1f + 0.14f * punch, 1f - 0.11f * punch, 1f);
+                    transform.localScale = new Vector3((1f + 0.14f * punch) * unitScale, (1f - 0.11f * punch) * unitScale, 1f);
                 }
             }
             else
             {
                 float breath = Mathf.Sin(Time.unscaledTime * 2.6f + SlotIndex * 0.72f);
-                transform.localScale = new Vector3(1f + breath * 0.018f, 1f - breath * 0.018f, 1f);
+                transform.localScale = new Vector3((1f + breath * 0.018f) * unitScale, (1f - breath * 0.018f) * unitScale, 1f);
 
                 if (Unit != null && Unit.Pip >= 7 && _pipRenderers.Count > 0 && _pipRenderers[0] != null)
                 {

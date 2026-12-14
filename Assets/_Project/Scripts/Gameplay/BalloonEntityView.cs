@@ -20,6 +20,8 @@ namespace MergeDefence.Gameplay
         private float _hitPunchTimer;
         private float _ghostHpRatio = 1f;
 
+        private static float TileScaleRatio => GridMapDefinition.TileSize / 1.25f;
+
         public int InstanceKey { get; private set; }
         public BalloonTier Tier { get; private set; }
         public float CurrentHp { get; private set; }
@@ -243,13 +245,15 @@ namespace MergeDefence.Gameplay
                     break;
             }
 
+            float tileScaleRatio = TileScaleRatio;
+            scale *= tileScaleRatio;
             _baseVisualScale = scale;
             _spriteRenderer.transform.localScale = new Vector3(scale, scale, 1f);
             if (_shadowRenderer != null)
             {
                 bool isBoss = BalloonLayerLogic.IsBoss(Tier);
-                _shadowRenderer.transform.localPosition = new Vector3(0.03f, isBoss ? -0.54f : -0.26f, 0f);
-                _shadowRenderer.transform.localScale = isBoss ? new Vector3(1.36f, 0.48f, 1f) : new Vector3(0.46f, 0.20f, 1f);
+                _shadowRenderer.transform.localPosition = new Vector3(0.03f, isBoss ? -0.54f : -0.26f, 0f) * tileScaleRatio;
+                _shadowRenderer.transform.localScale = (isBoss ? new Vector3(1.36f, 0.48f, 1f) : new Vector3(0.46f, 0.20f, 1f)) * tileScaleRatio;
                 _shadowRenderer.color = new Color(0.03f, 0.06f, 0.04f, isBoss ? 0.46f : 0.36f);
             }
             if (!BalloonLayerLogic.IsBoss(Tier))
@@ -284,12 +288,13 @@ namespace MergeDefence.Gameplay
             _hpBarRoot.gameObject.SetActive(show);
             if (!show) return;
 
+            float tileScaleRatio = TileScaleRatio;
             float ratio = Mathf.Clamp01(CurrentHp / Mathf.Max(1f, MaxHp));
-            float width = Tier == BalloonTier.Zomg ? 1.75f : (Tier == BalloonTier.Bfb ? 1.55f : (Tier == BalloonTier.Moab ? 1.35f : 0.74f));
-            float yOff = Tier == BalloonTier.Zomg ? 1.05f : (Tier == BalloonTier.Bfb ? 0.94f : (Tier == BalloonTier.Moab ? 0.82f : 0.54f));
+            float width = (Tier == BalloonTier.Zomg ? 1.75f : (Tier == BalloonTier.Bfb ? 1.55f : (Tier == BalloonTier.Moab ? 1.35f : 0.74f))) * tileScaleRatio;
+            float yOff = (Tier == BalloonTier.Zomg ? 1.05f : (Tier == BalloonTier.Bfb ? 0.94f : (Tier == BalloonTier.Moab ? 0.82f : 0.54f))) * tileScaleRatio;
             _hpBarRoot.localPosition = new Vector3(0f, yOff, 0f);
-            _hpBg.transform.localScale = new Vector3(width, 0.11f, 1f);
-            _hpFill.transform.localScale = new Vector3(width * ratio, 0.08f, 1f);
+            _hpBg.transform.localScale = new Vector3(width, 0.11f * tileScaleRatio, 1f);
+            _hpFill.transform.localScale = new Vector3(width * ratio, 0.08f * tileScaleRatio, 1f);
             _hpFill.transform.localPosition = new Vector3(-width * 0.5f * (1f - ratio), 0f, 0f);
 
             switch (Tier)

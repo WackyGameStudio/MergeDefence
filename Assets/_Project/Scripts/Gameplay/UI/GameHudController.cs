@@ -4,6 +4,8 @@ using MergeDefence.Core;
 using MergeDefence.Gameplay.Leaderboard;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace MergeDefence.Gameplay.UI
@@ -149,6 +151,10 @@ namespace MergeDefence.Gameplay.UI
         private readonly TextMeshProUGUI[] _tooltipSkillDescTexts = new TextMeshProUGUI[3];
         private TextMeshProUGUI _tooltipActionDescText;
         private TowerType? _pinnedTooltipTower;
+        private bool _isTooltipPinned;
+        private int _pinnedActionIndex = -1;
+        private int _tooltipDismissedFrame = -1;
+        private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(16);
 
         // Toast
         private GameObject _toastObj;
@@ -284,6 +290,15 @@ namespace MergeDefence.Gameplay.UI
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+
+            if (IsTooltipPinned && Pointer.current != null && Pointer.current.press.wasPressedThisFrame)
+            {
+                Vector2 pressPos = Pointer.current.position.ReadValue();
+                if (!IsScreenPointOverUi(pressPos))
+                {
+                    TryDismissPinnedTooltipOnMapTap();
+                }
+            }
 
             if (_toastTimer > 0f && _toastObj != null)
             {
@@ -516,9 +531,81 @@ namespace MergeDefence.Gameplay.UI
             _tooltipActionDescText.text = description;
         }
 
+        public bool IsTooltipPinned => _isTooltipPinned && _tooltipObj != null && _tooltipObj.activeSelf;
+        public bool WasTooltipDismissedThisFrame => _tooltipDismissedFrame == Time.frameCount;
+
+        public void PinTowerTooltip(TowerType type)
+        {
+            _isTooltipPinned = true;
+            _pinnedTooltipTower = type;
+            _pinnedActionIndex = -1;
+            ShowTowerTooltip(type);
+        }
+
+        public void PinActionTooltip(int actionIndex)
+        {
+            _isTooltipPinned = true;
+            _pinnedTooltipTower = null;
+            _pinnedActionIndex = actionIndex;
+            ShowActionTooltipByIndex(actionIndex);
+        }
+
+        public bool TryDismissPinnedTooltipOnMapTap()
+        {
+            if (!IsTooltipPinned) return false;
+            HideTooltip();
+            _tooltipDismissedFrame = Time.frameCount;
+            return true;
+        }
+
+        private bool IsScreenPointOverUi(Vector2 screenPos)
+        {
+            if (EventSystem.current == null) return false;
+            var eventData = new PointerEventData(EventSystem.current) { position = screenPos };
+            _uiRaycastResults.Clear();
+            EventSystem.current.RaycastAll(eventData, _uiRaycastResults);
+            return _uiRaycastResults.Count > 0;
+        }
+
+        private void ShowActionTooltipByIndex(int actionIndex)
+        {
+            switch (actionIndex)
+            {
+                case 0:
+                    ShowActionTooltip(
+                        GameLocalization.L("보드 셔플", "BOARD SHUFFLE"),
+                        GameLocalization.L("준비 전용", "PREP ONLY"),
+                        AccentTeal,
+                        GameLocalization.L(
+                            $"보드의 모든 타워를 {GridMapDefinition.SlotCount}개 슬롯에 무작위 재배치합니다. 비용은 매 웨이브 후 15 SP로 초기화됩니다!",
+                            $"Randomly shuffles all towers across the {GridMapDefinition.SlotCount} grid slots. Cost resets to 15 SP after each wave!"));
+                    break;
+                case 1:
+                    ShowActionTooltip(
+                        GameLocalization.L("다음 웨이브 시작", "START NEXT WAVE"),
+                        GameLocalization.L("출격", "WAVE"),
+                        AccentEmerald,
+                        GameLocalization.L(
+                            "다음 풍선 웨이브를 시작합니다! 전투 중엔 배치가 고정되며, 클리어 시 무료 재배치 1회가 충전됩니다.",
+                            "Launches the next balloon wave! Towers stay fixed during combat; clear the wave to unlock free relocation."));
+                    break;
+                case 2:
+                    ShowActionTooltip(
+                        GameLocalization.L("타워 소환", "SUMMON TOWER"),
+                        GameLocalization.L("1성 소환", "1-PIP"),
+                        AccentGold,
+                        GameLocalization.L(
+                            "빈 슬롯에 무작위 1성 타워 1개를 소환합니다. 같은 타워를 드래그해 합성하면 ★3/4/5 스킬과 ★7까지 진화합니다!",
+                            "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to ★3/4/5 Skills & ★7!"));
+                    break;
+            }
+        }
+
         public void HideTooltip()
         {
+            _isTooltipPinned = false;
             _pinnedTooltipTower = null;
+            _pinnedActionIndex = -1;
             if (_tooltipObj != null)
             {
                 _tooltipObj.SetActive(false);
@@ -807,9 +894,16 @@ namespace MergeDefence.Gameplay.UI
                 }
             }
 
-            if (_pinnedTooltipTower.HasValue && _tooltipObj != null && _tooltipObj.activeSelf)
+            if (_isTooltipPinned && _tooltipObj != null && _tooltipObj.activeSelf)
             {
-                ShowTowerTooltip(_pinnedTooltipTower.Value);
+                if (_pinnedTooltipTower.HasValue)
+                {
+                    ShowTowerTooltip(_pinnedTooltipTower.Value);
+                }
+                else if (_pinnedActionIndex >= 0)
+                {
+                    ShowActionTooltipByIndex(_pinnedActionIndex);
+                }
             }
 
             int shuffleCost = eco.GetNextShuffleCost();
@@ -1387,21 +1481,27 @@ namespace MergeDefence.Gameplay.UI
                 _powerCardBorders[i] = cardRt.GetComponent<UnityEngine.UI.Image>();
                 _powerCardFills[i] = fillImg;
 
+                var juice = cardRt.gameObject.AddComponent<CasualButtonJuice>();
+                juice.Configure(
+                    hovered =>
+                    {
+                        if (hovered)
+                        {
+                            if (!_isTooltipPinned) ShowTowerTooltip(type);
+                        }
+                        else if (!_isTooltipPinned)
+                        {
+                            HideTooltip();
+                        }
+                    },
+                    () => PinTowerTooltip(type));
+
                 var btn = cardRt.gameObject.AddComponent<UnityEngine.UI.Button>();
                 _powerBtns[i] = btn;
-                btn.onClick.AddListener(() => gameManager?.TryPowerUp(type));
-
-                var juice = cardRt.gameObject.AddComponent<CasualButtonJuice>();
-                juice.Configure(hovered =>
+                btn.onClick.AddListener(() =>
                 {
-                    if (hovered)
-                    {
-                        ShowTowerTooltip(type);
-                    }
-                    else if (!_pinnedTooltipTower.HasValue)
-                    {
-                        HideTooltip();
-                    }
+                    if (juice.ConsumeSuppressedClick()) return;
+                    gameManager?.TryPowerUp(type);
                 });
 
                 RectTransform strip = CreatePanel("AccentStrip", cardRt, _fallbackFlat, accent);
@@ -1456,14 +1556,13 @@ namespace MergeDefence.Gameplay.UI
 
                 infoGo.GetComponent<UnityEngine.UI.Button>().onClick.AddListener(() =>
                 {
-                    if (_pinnedTooltipTower == type && _tooltipObj.activeSelf)
+                    if (_isTooltipPinned && _pinnedTooltipTower == type && _tooltipObj.activeSelf)
                     {
                         HideTooltip();
                     }
                     else
                     {
-                        _pinnedTooltipTower = type;
-                        ShowTowerTooltip(type);
+                        PinTowerTooltip(type);
                     }
                 });
 
@@ -1523,16 +1622,13 @@ namespace MergeDefence.Gameplay.UI
                 hovered =>
                 {
                     if (hovered)
-                        ShowActionTooltip(
-                            GameLocalization.L("보드 셔플", "BOARD SHUFFLE"),
-                            GameLocalization.L("준비 전용", "PREP ONLY"),
-                            AccentTeal,
-                            GameLocalization.L(
-                                $"보드의 모든 타워를 {GridMapDefinition.SlotCount}개 슬롯에 무작위 재배치합니다. 비용은 매 웨이브 후 15 SP로 초기화됩니다!",
-                                $"Randomly shuffles all towers across the {GridMapDefinition.SlotCount} grid slots. Cost resets to 15 SP after each wave!"));
-                    else if (!_pinnedTooltipTower.HasValue)
+                    {
+                        if (!_isTooltipPinned) ShowActionTooltipByIndex(0);
+                    }
+                    else if (!_isTooltipPinned)
                         HideTooltip();
-                });
+                },
+                () => PinActionTooltip(0));
 
             var shTop = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             shTop.transform.SetParent(_shuffleBtnFace.transform, false);
@@ -1584,16 +1680,13 @@ namespace MergeDefence.Gameplay.UI
                 hovered =>
                 {
                     if (hovered)
-                        ShowActionTooltip(
-                            GameLocalization.L("다음 웨이브 시작", "START NEXT WAVE"),
-                            GameLocalization.L("출격", "WAVE"),
-                            AccentEmerald,
-                            GameLocalization.L(
-                                "다음 풍선 웨이브를 시작합니다! 전투 중엔 배치가 고정되며, 클리어 시 무료 재배치 1회가 충전됩니다.",
-                                "Launches the next balloon wave! Towers stay fixed during combat; clear the wave to unlock free relocation."));
-                    else if (!_pinnedTooltipTower.HasValue)
+                    {
+                        if (!_isTooltipPinned) ShowActionTooltipByIndex(1);
+                    }
+                    else if (!_isTooltipPinned)
                         HideTooltip();
-                });
+                },
+                () => PinActionTooltip(1));
 
             _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 28f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
             _nextWaveTitleText.rectTransform.anchorMin = new Vector2(0f, 0.36f);
@@ -1613,16 +1706,13 @@ namespace MergeDefence.Gameplay.UI
                 hovered =>
                 {
                     if (hovered)
-                        ShowActionTooltip(
-                            GameLocalization.L("타워 소환", "SUMMON TOWER"),
-                            GameLocalization.L("1성 소환", "1-PIP"),
-                            AccentGold,
-                            GameLocalization.L(
-                                "빈 슬롯에 무작위 1성 타워 1개를 소환합니다. 같은 타워를 드래그해 합성하면 ★3/4/5 스킬과 ★7까지 진화합니다!",
-                                "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to ★3/4/5 Skills & ★7!"));
-                    else if (!_pinnedTooltipTower.HasValue)
+                    {
+                        if (!_isTooltipPinned) ShowActionTooltipByIndex(2);
+                    }
+                    else if (!_isTooltipPinned)
                         HideTooltip();
-                });
+                },
+                () => PinActionTooltip(2));
 
             _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 31f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
             _summonTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
@@ -2527,14 +2617,20 @@ namespace MergeDefence.Gameplay.UI
             bool useDisplayFont,
             out UnityEngine.UI.Image faceImg,
             out TextMeshProUGUI labelTxt,
-            Action<bool> onHover = null)
+            Action<bool> onHover = null,
+            Action onLongPress = null)
         {
             RectTransform rootRt = CreatePanel(objName, parent, _cleanRounded, DarkenLip(bgColor));
             SetLayoutSize(rootRt.gameObject, w, h);
 
+            var juice = rootRt.gameObject.AddComponent<CasualButtonJuice>();
+            juice.Configure(onHover, onLongPress);
             var btn = rootRt.gameObject.AddComponent<UnityEngine.UI.Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
-            rootRt.gameObject.AddComponent<CasualButtonJuice>().Configure(onHover);
+            btn.onClick.AddListener(() =>
+            {
+                if (juice.ConsumeSuppressedClick()) return;
+                onClick?.Invoke();
+            });
 
             RectTransform faceRt = CreatePanel("Face", rootRt, _cleanRounded, bgColor);
             faceRt.anchorMin = Vector2.zero;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MergeDefence.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -8,6 +9,8 @@ namespace MergeDefence.Gameplay
 {
     public sealed class DragInputController : MonoBehaviour
     {
+        private const float MapTowerLongPressDuration = 0.42f;
+
         private static readonly Color MergeHighlightColor = new Color(0.992f, 0.878f, 0.278f, 1f);
         private static readonly Color JokerHighlightColor = new Color(0.753f, 0.518f, 0.988f, 1f);
         private static readonly Color RelocateValidColor = new Color(0.220f, 0.741f, 0.973f, 1f);
@@ -16,11 +19,15 @@ namespace MergeDefence.Gameplay
         private GameManager _game;
         private GridBoardView _boardView;
         private Camera _cam;
+        private UI.GameHudController _hud;
+        private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>(16);
 
         private int _dragFromSlot = -1;
         private TowerEntityView _draggedTower;
         private Vector3 _dragStartWorld;
         private bool _movedDuringDrag;
+        private float _pressHoldElapsed;
+        private bool _longPressTooltipTriggered;
         private int _inspectedSlot = -1;
 
         public int InspectedSlot => _inspectedSlot;
@@ -59,6 +66,8 @@ namespace MergeDefence.Gameplay
             _dragFromSlot = -1;
             _draggedTower = null;
             _movedDuringDrag = false;
+            _pressHoldElapsed = 0f;
+            _longPressTooltipTriggered = false;
             if (_boardView != null)
             {
                 _boardView.ClearAllHighlights();
@@ -92,8 +101,15 @@ namespace MergeDefence.Gameplay
 
             if (pointer.press.wasPressedThisFrame)
             {
-                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                if (IsScreenPointOverUi(screenPos))
                 {
+                    return;
+                }
+
+                if (_hud == null) _hud = FindFirstObjectByType<UI.GameHudController>();
+                if (_hud != null && (_hud.WasTooltipDismissedThisFrame || _hud.TryDismissPinnedTooltipOnMapTap()))
+                {
+                    ClearInspection();
                     return;
                 }
 
@@ -116,8 +132,28 @@ namespace MergeDefence.Gameplay
             }
             else if (_dragFromSlot >= 0 && pointer.press.isPressed)
             {
+                if (_longPressTooltipTriggered)
+                {
+                    return;
+                }
+
                 if (_draggedTower != null)
                 {
+                    if (!_movedDuringDrag && (worldPos - _dragStartWorld).sqrMagnitude <= 0.03f)
+                    {
+                        _pressHoldElapsed += Time.unscaledDeltaTime;
+                        if (_pressHoldElapsed >= MapTowerLongPressDuration)
+                        {
+                            _longPressTooltipTriggered = true;
+                            _draggedTower.SetDragging(false);
+                            _draggedTower.transform.position = _boardView.GetSlotWorldPosition(_dragFromSlot);
+                            _boardView.ClearAllHighlights();
+                            if (_hud == null) _hud = FindFirstObjectByType<UI.GameHudController>();
+                            _hud?.PinTowerTooltip(_draggedTower.Unit.Type);
+                            return;
+                        }
+                    }
+
                     _draggedTower.transform.position = worldPos;
                     if ((worldPos - _dragStartWorld).sqrMagnitude > 0.03f)
                     {
@@ -152,6 +188,8 @@ namespace MergeDefence.Gameplay
             _draggedTower = view;
             _dragStartWorld = worldPos;
             _movedDuringDrag = false;
+            _pressHoldElapsed = 0f;
+            _longPressTooltipTriggered = false;
 
             view.SetDragging(true);
             RefreshHighlights();
@@ -162,6 +200,16 @@ namespace MergeDefence.Gameplay
 
         private void FinishDrag(Vector3 worldPos)
         {
+            if (_longPressTooltipTriggered)
+            {
+                _dragFromSlot = -1;
+                _draggedTower = null;
+                _movedDuringDrag = false;
+                _pressHoldElapsed = 0f;
+                _longPressTooltipTriggered = false;
+                return;
+            }
+
             int fromSlot = _dragFromSlot;
             TowerEntityView dragged = _draggedTower;
             bool wasMoved = _movedDuringDrag;
@@ -169,6 +217,8 @@ namespace MergeDefence.Gameplay
             _dragFromSlot = -1;
             _draggedTower = null;
             _movedDuringDrag = false;
+            _pressHoldElapsed = 0f;
+            _longPressTooltipTriggered = false;
             _boardView.ClearAllHighlights();
 
             if (dragged != null)
@@ -246,6 +296,15 @@ namespace MergeDefence.Gameplay
                 OnInspectedSlotChanged?.Invoke(-1);
             }
             _boardView.HideRange();
+        }
+
+        private bool IsScreenPointOverUi(Vector2 screenPos)
+        {
+            if (EventSystem.current == null) return false;
+            var eventData = new PointerEventData(EventSystem.current) { position = screenPos };
+            _uiRaycastResults.Clear();
+            EventSystem.current.RaycastAll(eventData, _uiRaycastResults);
+            return _uiRaycastResults.Count > 0;
         }
 
         private static bool TryGetSlotAtWorld(Vector3 worldPos, out int slotIndex)

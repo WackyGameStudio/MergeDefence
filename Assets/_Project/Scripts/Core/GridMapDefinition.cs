@@ -4,82 +4,48 @@ using System.Collections.Generic;
 namespace MergeDefence.Core
 {
     /// <summary>
-    /// Fixed 12x6 grid map definition ("Meadow S-Bend") with 21 path cells and 41 tower slots (8 Prime + 33 Outer).
+    /// Fixed 16x7 grid map definition ("Meadow Switchback Courtyard") with 34 path cells and 66 tower slots (10 Prime + 56 Outer).
     /// </summary>
     public static class GridMapDefinition
     {
-        public const int Width = 12;
-        public const int Height = 6;
-        public const float TileSize = 1.25f;
+        public const int Width = 16;
+        public const int Height = 7;
+        public const float TileSize = 1.14f;
         public const float BoardCenterX = 0f;
-        public const float BoardCenterY = 0.55f;
+        public const float BoardCenterY = 0.34f;
 
         private static readonly GridCoord[] WaypointCornerCoords = new GridCoord[]
         {
-            new GridCoord(0, 4),
-            new GridCoord(3, 4),
-            new GridCoord(3, 1),
-            new GridCoord(6, 1),
-            new GridCoord(6, 4),
-            new GridCoord(9, 4),
-            new GridCoord(9, 1),
-            new GridCoord(11, 1)
+            new GridCoord(0, 5),
+            new GridCoord(5, 5),
+            new GridCoord(5, 3),
+            new GridCoord(2, 3),
+            new GridCoord(2, 1),
+            new GridCoord(10, 1),
+            new GridCoord(10, 5),
+            new GridCoord(13, 5),
+            new GridCoord(13, 1),
+            new GridCoord(15, 1)
         };
 
         private static readonly GridCoord[] PrimeSlotCoords = new GridCoord[]
         {
-            new GridCoord(4, 3),
-            new GridCoord(5, 3),
-            new GridCoord(4, 2),
-            new GridCoord(5, 2),
-            new GridCoord(7, 3),
+            // Left hairpin pocket (2)
+            new GridCoord(3, 4),
+            new GridCoord(4, 4),
+            // Center arena 2x2 (4)
             new GridCoord(8, 3),
-            new GridCoord(7, 2),
-            new GridCoord(8, 2)
+            new GridCoord(9, 3),
+            new GridCoord(8, 2),
+            new GridCoord(9, 2),
+            // Right courtyard 2x2 (4)
+            new GridCoord(11, 4),
+            new GridCoord(12, 4),
+            new GridCoord(11, 3),
+            new GridCoord(12, 3)
         };
 
-        private static readonly GridCoord[] OuterSlotCoords = new GridCoord[]
-        {
-            // y = 5 (top border, 10)
-            new GridCoord(1, 5),
-            new GridCoord(2, 5),
-            new GridCoord(3, 5),
-            new GridCoord(4, 5),
-            new GridCoord(5, 5),
-            new GridCoord(6, 5),
-            new GridCoord(7, 5),
-            new GridCoord(8, 5),
-            new GridCoord(9, 5),
-            new GridCoord(10, 5),
-            // y = 4 (3)
-            new GridCoord(4, 4),
-            new GridCoord(5, 4),
-            new GridCoord(10, 4),
-            // y = 3 (3)
-            new GridCoord(1, 3),
-            new GridCoord(2, 3),
-            new GridCoord(10, 3),
-            // y = 2 (3)
-            new GridCoord(1, 2),
-            new GridCoord(2, 2),
-            new GridCoord(10, 2),
-            // y = 1 (4)
-            new GridCoord(1, 1),
-            new GridCoord(2, 1),
-            new GridCoord(7, 1),
-            new GridCoord(8, 1),
-            // y = 0 (bottom border, 10)
-            new GridCoord(1, 0),
-            new GridCoord(2, 0),
-            new GridCoord(3, 0),
-            new GridCoord(4, 0),
-            new GridCoord(5, 0),
-            new GridCoord(6, 0),
-            new GridCoord(7, 0),
-            new GridCoord(8, 0),
-            new GridCoord(9, 0),
-            new GridCoord(10, 0)
-        };
+        private static readonly GridCoord[] OuterSlotCoords;
 
         private static readonly GridCoord[] AllSlotCoords;
         private static readonly GridCoord[] OrderedPathCoords;
@@ -90,10 +56,10 @@ namespace MergeDefence.Core
         static GridMapDefinition()
         {
             GridTiles = new TileType[Width, Height];
-            SlotIndexByCoord = new Dictionary<GridCoord, int>(41);
+            SlotIndexByCoord = new Dictionary<GridCoord, int>(66);
             PrimeSlotSet = new HashSet<GridCoord>(PrimeSlotCoords);
 
-            var pathList = new List<GridCoord>(24);
+            var pathList = new List<GridCoord>(36);
             for (int i = 0; i < WaypointCornerCoords.Length - 1; i++)
             {
                 GridCoord a = WaypointCornerCoords[i];
@@ -117,7 +83,21 @@ namespace MergeDefence.Core
             }
             OrderedPathCoords = pathList.ToArray();
 
-            var slotList = new List<GridCoord>(41);
+            var outerList = new List<GridCoord>(56);
+            for (int y = Height - 1; y >= 0; y--)
+            {
+                for (int x = 1; x <= Width - 2; x++)
+                {
+                    var coord = new GridCoord(x, y);
+                    if (GridTiles[x, y] != TileType.Path && !PrimeSlotSet.Contains(coord))
+                    {
+                        outerList.Add(coord);
+                    }
+                }
+            }
+            OuterSlotCoords = outerList.ToArray();
+
+            var slotList = new List<GridCoord>(66);
             slotList.AddRange(PrimeSlotCoords);
             slotList.AddRange(OuterSlotCoords);
             AllSlotCoords = slotList.ToArray();

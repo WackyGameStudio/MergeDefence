@@ -10,10 +10,10 @@ namespace MergeDefence.Tests.EditMode
         [Test]
         public void GridMap_DimensionsAndCounts_MatchGdd()
         {
-            Assert.AreEqual(12, GridMapDefinition.Width);
-            Assert.AreEqual(6, GridMapDefinition.Height);
-            Assert.AreEqual(21, GridMapDefinition.PathCells.Count);
-            Assert.AreEqual(41, GridMapDefinition.SlotCount);
+            Assert.AreEqual(16, GridMapDefinition.Width);
+            Assert.AreEqual(7, GridMapDefinition.Height);
+            Assert.AreEqual(34, GridMapDefinition.PathCells.Count);
+            Assert.AreEqual(66, GridMapDefinition.SlotCount);
             Assert.AreEqual(BoardState.SlotCount, GridMapDefinition.SlotCount);
 
             var pathSet = new HashSet<GridCoord>(GridMapDefinition.PathCells);
@@ -36,9 +36,9 @@ namespace MergeDefence.Tests.EditMode
                 Assert.AreEqual(c, roundTrip);
             }
 
-            Assert.AreEqual(8, primeCount);
-            Assert.AreEqual(new GridCoord(0, 4), GridMapDefinition.PathCells[0]);
-            Assert.AreEqual(new GridCoord(11, 1), GridMapDefinition.PathCells[GridMapDefinition.PathCells.Count - 1]);
+            Assert.AreEqual(10, primeCount);
+            Assert.AreEqual(new GridCoord(0, 5), GridMapDefinition.PathCells[0]);
+            Assert.AreEqual(new GridCoord(15, 1), GridMapDefinition.PathCells[GridMapDefinition.PathCells.Count - 1]);
         }
 
         [Test]
