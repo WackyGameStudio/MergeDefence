@@ -308,5 +308,31 @@ namespace MergeDefence.Tests.EditMode
                 Assert.AreEqual(baseCd * 0.90f, TowerSkillDatabase.GetEffectiveCooldown(t, 0, 7), 0.001f);
             }
         }
+
+        [Test]
+        public void Leaderboard_ScoreSortingBadgeAndNicknameSanitization_WorkCorrectly()
+        {
+            long s50HighLife = LeaderboardScoreCalculator.CalculateScore(50, 19, 100000);
+            long s50LowLife = LeaderboardScoreCalculator.CalculateScore(50, 5, 200000);
+            long s52 = LeaderboardScoreCalculator.CalculateScore(52, 1, 50000);
+            Assert.Greater(s52, s50HighLife);
+            Assert.Greater(s50HighLife, s50LowLife);
+
+            Assert.AreEqual("DEFENSE", LeaderboardScoreCalculator.GetModeBadge(42, false, false));
+            Assert.AreEqual("CLEAR", LeaderboardScoreCalculator.GetModeBadge(50, false, false));
+            Assert.AreEqual("APEX", LeaderboardScoreCalculator.GetModeBadge(55, true, false));
+            Assert.AreEqual("APEX MASTER", LeaderboardScoreCalculator.GetModeBadge(60, true, false));
+            Assert.AreEqual("ENDLESS", LeaderboardScoreCalculator.GetModeBadge(61, false, true));
+
+            Assert.AreEqual("PLAYER", LeaderboardScoreCalculator.SanitizeNickname("  "));
+            Assert.AreEqual("PLAYER", LeaderboardScoreCalculator.SanitizeNickname("a"));
+            Assert.AreEqual("DICEHERO1234", LeaderboardScoreCalculator.SanitizeNickname(" DICE,HERO123456<script> "));
+
+            var list = LeaderboardScoreCalculator.CreateDefaultSeedEntries();
+            Assert.AreEqual(5, list.Count);
+            list.Add(new LeaderboardEntry { id = "me", nickname = "HERO", score = 9999999, clearedWave = 65, playTimeSec = 100f });
+            LeaderboardScoreCalculator.SortEntries(list);
+            Assert.AreEqual(1, LeaderboardScoreCalculator.FindRank(list, "me"));
+        }
     }
 }

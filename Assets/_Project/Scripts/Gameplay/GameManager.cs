@@ -37,6 +37,10 @@ namespace MergeDefence.Gameplay
         public bool IsChallengeMode { get; private set; }
         public bool IsEndless { get; private set; }
         public int GameSpeed { get; private set; } = 1;
+        public int ClearedWaves { get; private set; }
+        public int TotalSpEarned { get; private set; }
+        public int PeakMaxPip { get; private set; }
+        public float RunPlayTimeSeconds { get; private set; }
         public GameSpriteCatalog SpriteCatalog => spriteCatalog;
 
         public event Action OnStateChanged;
@@ -102,6 +106,8 @@ namespace MergeDefence.Gameplay
                 return;
             }
 
+            RunPlayTimeSeconds += rawDt;
+
             for (int i = 0; i < _towerViews.Length; i++)
             {
                 if (_towerViews[i] != null)
@@ -146,6 +152,7 @@ namespace MergeDefence.Gameplay
             if (amount > 0)
             {
                 Economy.AddSp(amount);
+                TotalSpEarned += amount;
                 OnStateChanged?.Invoke();
             }
             _floatingTexts?.SpawnWorldText(worldPos + new Vector3(0f, 0.35f, 0f), label, new Color(0.99f, 0.86f, 0.25f, 1f), 24);
@@ -201,9 +208,28 @@ namespace MergeDefence.Gameplay
             IsChallengeMode = false;
             IsEndless = false;
             GameSpeed = 1;
+            ClearedWaves = 0;
+            TotalSpEarned = EconomyState.StartingSp;
+            PeakMaxPip = 0;
+            RunPlayTimeSeconds = 0f;
             Phase = GamePhase.Prep;
 
             OnToast?.Invoke("SUMMON TOWERS & PRESS START W1!", new Color(0.98f, 0.85f, 0.25f, 1f));
+            OnStateChanged?.Invoke();
+        }
+
+        public void ReturnToLeaderboardTitle()
+        {
+            _dragController?.CancelDrag();
+            _balloonManager?.ClearAll();
+            _projectileManager?.ClearAll();
+            _vfxSpawner?.ClearAll();
+            _floatingTexts?.ClearAll();
+            _audioManager?.SetBossMusicActive(false);
+            ClearTowerViews();
+            _spawnStreams.Clear();
+
+            Phase = GamePhase.Title;
             OnStateChanged?.Invoke();
         }
 
@@ -280,6 +306,7 @@ namespace MergeDefence.Gameplay
             }
 
             CreateTowerView(slotIndex, unit);
+            if (unit.Pip > PeakMaxPip) PeakMaxPip = unit.Pip;
             Vector3 pos = _boardView.GetSlotWorldPosition(slotIndex);
             _vfxSpawner?.SpawnPopBurst(pos, GameSpriteCatalog.GetTowerAccentColor(unit.Type), 0.65f);
             _audioManager?.PlaySummon();
@@ -326,6 +353,7 @@ namespace MergeDefence.Gameplay
             }
 
             SyncAllTowerViews(playPop: false);
+            if (affected != null && affected.Pip > PeakMaxPip) PeakMaxPip = affected.Pip;
 
             int fxSlot = action == DragActionType.JokerCopy ? fromSlot : toSlot;
             TowerEntityView fxView = GetTowerView(fxSlot);
@@ -400,6 +428,8 @@ namespace MergeDefence.Gameplay
             _audioManager?.SetBossMusicActive(false);
             WaveDefinition cleared = WaveDatabase.GetWave(CurrentWave);
             Economy.AddSp(cleared.ClearBonusSp);
+            TotalSpEarned += cleared.ClearBonusSp;
+            if (CurrentWave > ClearedWaves) ClearedWaves = CurrentWave;
 
             if (!IsEndless && !IsChallengeMode && CurrentWave >= WaveDatabase.TotalCampaignWaves)
             {
@@ -430,6 +460,7 @@ namespace MergeDefence.Gameplay
         private void HandleSpEarned(int amount)
         {
             Economy.AddSp(amount);
+            if (amount > 0) TotalSpEarned += amount;
             OnStateChanged?.Invoke();
         }
 

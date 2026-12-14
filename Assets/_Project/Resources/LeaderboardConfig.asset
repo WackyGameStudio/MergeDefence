@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: beca1913ff3a0834c8716b7245f336ff, type: 3}
+  m_Name: LeaderboardConfig
+  m_EditorClassIdentifier: MergeDefence.Gameplay::MergeDefence.Gameplay.Leaderboard.LeaderboardConfig
+  webAppUrl: 
+  appKey: DICEPOP_V1
+  topLimit: 20
+  requestTimeoutSeconds: 8
+  seedLocalDefaultsIfEmpty: 1
