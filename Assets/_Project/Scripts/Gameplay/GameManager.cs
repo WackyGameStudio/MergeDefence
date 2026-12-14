@@ -35,6 +35,7 @@ namespace MergeDefence.Gameplay
         public BoardState Board { get; private set; }
         public GamePhase Phase { get; private set; } = GamePhase.Title;
         public int CurrentWave { get; private set; } = 1;
+        public bool IsFirstWaveSummonOnly => CurrentWave <= 1;
         public bool IsChallengeMode { get; private set; }
         public bool IsEndless { get; private set; }
         public int GameSpeed { get; private set; } = 1;
@@ -135,6 +136,11 @@ namespace MergeDefence.Gameplay
             if (_vfxSpawner != null)
             {
                 _vfxSpawner.TickVfx(rawDt);
+            }
+
+            if (Economy == null || Board == null)
+            {
+                return;
             }
 
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat)
@@ -277,6 +283,13 @@ namespace MergeDefence.Gameplay
         public void StartNextWave()
         {
             if (Phase != GamePhase.Prep) return;
+            if (IsFirstWaveSummonOnly && Board != null && Board.OccupiedCount == 0)
+            {
+                OnToast?.Invoke(
+                    GameLocalization.L("먼저 타워를 1개 이상 소환하세요!", "SUMMON AT LEAST 1 TOWER FIRST!"),
+                    new Color(0.98f, 0.45f, 0.45f, 1f));
+                return;
+            }
             _dragController?.CancelDrag();
 
             WaveDefinition wave = WaveDatabase.GetWave(CurrentWave);
@@ -357,6 +370,7 @@ namespace MergeDefence.Gameplay
 
         public bool TrySummon()
         {
+            if (Economy == null || Board == null) return false;
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return false;
             if (!Board.TrySummonRandom(Economy, out int slotIndex, out TowerUnit unit))
             {
@@ -379,7 +393,15 @@ namespace MergeDefence.Gameplay
 
         public bool TryPowerUp(TowerType type)
         {
+            if (Economy == null || Board == null) return false;
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return false;
+            if (IsFirstWaveSummonOnly)
+            {
+                OnToast?.Invoke(
+                    GameLocalization.L("첫 라운드에서는 타워 소환만 가능합니다! (W2 해금)", "SUMMON ONLY IN WAVE 1! (UPGRADES UNLOCK AT W2)"),
+                    new Color(0.95f, 0.76f, 0.24f, 1f));
+                return false;
+            }
             if (!Economy.TryPowerUp(type))
             {
                 OnToast?.Invoke(
@@ -401,6 +423,13 @@ namespace MergeDefence.Gameplay
         public bool TryShuffle()
         {
             if (Phase != GamePhase.Prep) return false;
+            if (IsFirstWaveSummonOnly)
+            {
+                OnToast?.Invoke(
+                    GameLocalization.L("명당 셔플은 웨이브 2부터 가능합니다!", "PRIME SHUFFLE UNLOCKS AT WAVE 2!"),
+                    new Color(0.95f, 0.76f, 0.24f, 1f));
+                return false;
+            }
             if (!Board.TryShufflePrimeSlots(Phase, Economy))
             {
                 OnToast?.Invoke(
@@ -668,6 +697,7 @@ namespace MergeDefence.Gameplay
             go.transform.SetParent(transform, false);
             var view = go.AddComponent<TowerEntityView>();
             view.Initialize(spriteCatalog, unit, slotIndex, _boardView.GetSlotWorldPosition(slotIndex));
+            view.SetPrimeBuffVisual(Board != null && Board.IsPrimeSlot(slotIndex));
             _towerViews[slotIndex] = view;
         }
 

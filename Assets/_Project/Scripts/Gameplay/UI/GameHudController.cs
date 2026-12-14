@@ -369,7 +369,8 @@ namespace MergeDefence.Gameplay.UI
             }
 
             // Gentle CTA pulse on START W# button during Prep (without fighting CasualButtonJuice)
-            if (_nextWaveTitleText != null && _nextWaveBtnFace != null && gameManager != null && gameManager.Phase == GamePhase.Prep)
+            if (_nextWaveTitleText != null && _nextWaveBtnFace != null && _nextWaveBtn != null &&
+                gameManager != null && gameManager.Phase == GamePhase.Prep && _nextWaveBtn.interactable)
             {
                 float s01 = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
                 float pulse = 1f + 0.04f * s01;
@@ -891,6 +892,7 @@ namespace MergeDefence.Gameplay.UI
 
             // Power-up framed cards
             bool inMatch = phase == GamePhase.Prep || phase == GamePhase.Combat;
+            bool w1Locked = gameManager.IsFirstWaveSummonOnly;
             for (int i = 0; i < 5; i++)
             {
                 var t = (TowerType)i;
@@ -910,6 +912,14 @@ namespace MergeDefence.Gameplay.UI
                     _powerCostTexts[i].color = new Color(0.32f, 0.90f, 0.54f, 1f);
                     _powerBtns[i].interactable = false;
                     _powerCardBorders[i].color = new Color(0.20f, 0.72f, 0.42f, 0.65f);
+                    _powerCardFills[i].color = CardFillLocked;
+                }
+                else if (w1Locked)
+                {
+                    _powerCostTexts[i].text = ko ? "W2 해금" : "W2 LOCK";
+                    _powerBtns[i].interactable = false;
+                    _powerCostTexts[i].color = SlateMuted;
+                    _powerCardBorders[i].color = CardBorderLocked;
                     _powerCardFills[i].color = CardFillLocked;
                 }
                 else
@@ -939,27 +949,30 @@ namespace MergeDefence.Gameplay.UI
 
             int shuffleCost = eco.GetNextShuffleCost();
             int primeCount = gameManager.Board.PrimeSlotCount;
-            bool canShuffle = phase == GamePhase.Prep && primeCount >= 1 && primeCount < BoardState.SlotCount && eco.Sp >= shuffleCost;
+            bool canShuffle = phase == GamePhase.Prep && !w1Locked && primeCount >= 1 && primeCount < BoardState.SlotCount && eco.Sp >= shuffleCost;
             _shuffleBtn.interactable = canShuffle;
             _shuffleCostText.text = $"{shuffleCost} SP";
             _shuffleCostText.color = canShuffle ? new Color(0.996f, 0.941f, 0.541f, 1f) : SlateMuted;
-            _shuffleSubText.text = phase == GamePhase.Prep
-                ? (ko ? $"★ 명당 {primeCount}곳 변경" : $"REROLL {primeCount} ★PRIME")
-                : (ko ? "준비 전용" : "PREP ONLY");
-            _shuffleSubText.color = phase == GamePhase.Prep ? new Color(0.878f, 0.961f, 0.988f, 1f) : SlateMuted;
-            SetArcadeButtonColor(_shuffleBtnFace, phase != GamePhase.Prep
+            _shuffleSubText.text = w1Locked
+                ? (ko ? "W2 해금" : "UNLOCKS W2")
+                : (phase == GamePhase.Prep
+                    ? (ko ? $"★ 명당 {primeCount}곳 변경" : $"REROLL {primeCount} ★PRIME")
+                    : (ko ? "준비 전용" : "PREP ONLY"));
+            _shuffleSubText.color = (phase == GamePhase.Prep && !w1Locked) ? new Color(0.878f, 0.961f, 0.988f, 1f) : SlateMuted;
+            SetArcadeButtonColor(_shuffleBtnFace, (phase != GamePhase.Prep || w1Locked)
                 ? CardFillLocked
                 : (canShuffle ? AccentTeal : new Color(0.165f, 0.286f, 0.310f, 1f)));
 
-            _nextWaveBtn.interactable = phase == GamePhase.Prep;
+            bool canStartWave = phase == GamePhase.Prep && (!w1Locked || gameManager.Board.OccupiedCount > 0);
+            _nextWaveBtn.interactable = canStartWave;
             _nextWaveTitleText.text = phase == GamePhase.Prep
                 ? (ko ? $"W{gameManager.CurrentWave} 시작" : $"START W{gameManager.CurrentWave}")
                 : (ko ? "진행 중" : "IN WAVE");
             _nextWaveSubText.text = phase == GamePhase.Prep
-                ? (ko ? "웨이브 출격" : "LAUNCH WAVE")
+                ? (canStartWave ? (ko ? "웨이브 출격" : "LAUNCH WAVE") : (ko ? "타워 소환 필요" : "SUMMON FIRST"))
                 : (ko ? "배치 잠금" : "BOARD LOCKED");
-            _nextWaveSubText.color = phase == GamePhase.Prep ? new Color(0.863f, 0.988f, 0.906f, 1f) : SlateMuted;
-            if (phase != GamePhase.Prep)
+            _nextWaveSubText.color = canStartWave ? new Color(0.863f, 0.988f, 0.906f, 1f) : SlateMuted;
+            if (!canStartWave)
             {
                 SetArcadeButtonColor(_nextWaveBtnFace, CardFillLocked);
             }
