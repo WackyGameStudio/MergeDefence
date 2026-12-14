@@ -1,4 +1,4 @@
-# Dice Pop Defense — Google Sheets Leaderboard Setup (30초 연동 가이드)
+# Merge Defence — Google Sheets Leaderboard Setup (30초 연동 가이드)
 
 - **생성된 관리자 전용 Google Sheet**:
   - https://docs.google.com/spreadsheets/d/1gvDUGvPX_Nlnn_mAl5S68HdXxjryNRiu3PF1EZKY9j0/edit

@@ -2319,7 +2319,7 @@ namespace MergeDefence.Gameplay.UI
             langRt.anchoredPosition = new Vector2(-24f, -16f);
             if (_titleLangBtnText != null) _titleLangBtnText.richText = true;
 
-            TextMeshProUGUI title = CreateTmpLabel("TitleText", leftSector, "DICE POP\nDEFENSE", 36f, TextAlignmentOptions.TopLeft, AccentGold, _displayFont, null);
+            TextMeshProUGUI title = CreateTmpLabel("TitleText", leftSector, "Merge\nDefence", 40f, TextAlignmentOptions.TopLeft, AccentGold, _displayFont, null);
             title.textWrappingMode = TextWrappingModes.Normal;
             title.lineSpacing = -6f;
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -3266,11 +3266,11 @@ namespace MergeDefence.Gameplay.UI
             if (_helpOverlay == null) return;
 
             if (_helpKickerText != null) _helpKickerText.text = ko ? "게임 가이드" : "GAME GUIDE";
-            if (_helpTitleText != null) _helpTitleText.text = ko ? "주사위 머지 디펜스 도움말" : "DICE POP DEFENSE GUIDE";
+            if (_helpTitleText != null) _helpTitleText.text = ko ? "Merge Defence 도움말" : "MERGE DEFENCE GUIDE";
             if (_helpCloseTopText != null) _helpCloseTopText.text = ko ? "✕ 닫기" : "✕ CLOSE";
             if (_helpCloseBottomText != null) _helpCloseBottomText.text = ko ? "확인" : "GOT IT!";
             if (_helpLeftHeadingText != null) _helpLeftHeadingText.text = ko ? "조작 & 핵심 규칙" : "CONTROLS & CORE RULES";
-            if (_helpRightHeadingText != null) _helpRightHeadingText.text = ko ? "주사위 5종 & ★3–5 스킬" : "5 DICE & ★3–5 SKILLS";
+            if (_helpRightHeadingText != null) _helpRightHeadingText.text = ko ? "주사위 5종 & ★3·5·7 스킬" : "5 DICE & ★3/5/7 SKILLS";
 
             string[] badgesKo = { "소환 · 합성", "★ 명당 버프", "준비 · 출격", "강화 · 타깃" };
             string[] badgesEn = { "ROLL & MERGE", "★ PRIME", "PREP & WAVE", "UPGRADE" };

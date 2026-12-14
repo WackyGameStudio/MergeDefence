@@ -74,7 +74,7 @@ namespace MergeDefence.Editor
             return 256f;
         }
 
-        [MenuItem("DicePop/Reimport Generated Sprites")]
+        [MenuItem("MergeDefence/Reimport Generated Sprites")]
         public static void ReimportGeneratedSprites()
         {
             if (!Directory.Exists(GeneratedArtFolder))

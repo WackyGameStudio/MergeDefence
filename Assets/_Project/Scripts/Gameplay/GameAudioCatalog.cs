@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MergeDefence.Gameplay
 {
-    [CreateAssetMenu(fileName = "GameAudioCatalog", menuName = "DicePop/Game Audio Catalog")]
+    [CreateAssetMenu(fileName = "GameAudioCatalog", menuName = "MergeDefence/Game Audio Catalog")]
     public sealed class GameAudioCatalog : ScriptableObject
     {
         [Header("BGM")]

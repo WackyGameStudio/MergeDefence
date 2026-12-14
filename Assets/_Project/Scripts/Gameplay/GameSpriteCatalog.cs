@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MergeDefence.Gameplay
 {
-    [CreateAssetMenu(fileName = "GameSpriteCatalog", menuName = "DicePop/Game Sprite Catalog")]
+    [CreateAssetMenu(fileName = "GameSpriteCatalog", menuName = "MergeDefence/Game Sprite Catalog")]
     public sealed class GameSpriteCatalog : ScriptableObject
     {
         [Header("Towers")]

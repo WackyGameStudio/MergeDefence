@@ -13,7 +13,7 @@ namespace MergeDefence.Editor
         private const string RawDir = "Assets/_Project/Resources/Fonts/Raw";
         private const string OutDir = "Assets/_Project/Resources/Fonts";
 
-        [MenuItem("DicePop/Build UI TMP Font Assets")]
+        [MenuItem("MergeDefence/Build UI TMP Font Assets")]
         public static void BuildAll()
         {
             if (!AssetDatabase.IsValidFolder("Assets/TextMesh Pro"))

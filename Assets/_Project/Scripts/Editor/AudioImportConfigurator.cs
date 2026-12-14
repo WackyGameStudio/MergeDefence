@@ -33,7 +33,7 @@ namespace MergeDefence.Editor
             }
         }
 
-        [MenuItem("DicePop/Reimport Project Audio")]
+        [MenuItem("MergeDefence/Reimport Project Audio")]
         public static void ReimportProjectAudio()
         {
             if (!Directory.Exists("Assets/_Project/Audio"))

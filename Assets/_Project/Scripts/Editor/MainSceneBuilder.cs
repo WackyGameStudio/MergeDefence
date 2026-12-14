@@ -24,7 +24,7 @@ namespace MergeDefence.Editor
         private const string ScenesDir = "Assets/_Project/Scenes";
         private const string ScenePath = "Assets/_Project/Scenes/MainGame.unity";
 
-        [MenuItem("DicePop/Build MainGame Scene")]
+        [MenuItem("MergeDefence/Build MainGame Scene")]
         public static void BuildMainGameScene()
         {
             EnsureFolder(DataDir);
