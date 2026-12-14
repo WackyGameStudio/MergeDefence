@@ -57,30 +57,38 @@ namespace MergeDefence.Gameplay
 
         public BalloonEntityView GetActiveBoss()
         {
+            BalloonEntityView best = null;
+            int bestRank = -1;
             for (int i = 0; i < _active.Count; i++)
             {
-                if (_active[i] != null && _active[i].Tier == BalloonTier.Moab)
+                BalloonEntityView b = _active[i];
+                if (b != null && BalloonLayerLogic.IsBoss(b.Tier))
                 {
-                    return _active[i];
+                    int rank = BalloonLayerLogic.GetThreatRank(b.Tier);
+                    if (rank > bestRank)
+                    {
+                        best = b;
+                        bestRank = rank;
+                    }
                 }
             }
-            return null;
+            return best;
         }
 
         public BalloonEntityView SpawnBalloon(
             BalloonTier tier,
-            float customMoabHp = BalloonLayerLogic.MoabDefaultHp,
-            int moabSplitCount = 2,
-            int moabSpReward = 100)
+            float customBossHp = -1f,
+            int bossSplitCount = 2,
+            int bossSpReward = 100)
         {
-            return SpawnAtPosition(tier, customMoabHp, moabSplitCount, moabSpReward, 1, _waypoints[0], 0f);
+            return SpawnAtPosition(tier, customBossHp, bossSplitCount, bossSpReward, 1, _waypoints[0], 0f);
         }
 
         private BalloonEntityView SpawnAtPosition(
             BalloonTier tier,
-            float customMoabHp,
-            int moabSplitCount,
-            int moabSpReward,
+            float customBossHp,
+            int bossSplitCount,
+            int bossSpReward,
             int nextWaypointIndex,
             Vector3 pos,
             float initialPathDistance)
@@ -88,7 +96,7 @@ namespace MergeDefence.Gameplay
             var go = new GameObject($"Balloon_{tier}");
             go.transform.SetParent(transform, false);
             var view = go.AddComponent<BalloonEntityView>();
-            view.Initialize(_catalog, tier, customMoabHp, moabSplitCount, moabSpReward, nextWaypointIndex, pos);
+            view.Initialize(_catalog, tier, customBossHp, bossSplitCount, bossSpReward, nextWaypointIndex, pos);
             view.PathDistance = initialPathDistance;
 
             if (nextWaypointIndex < _waypoints.Length)
@@ -111,7 +119,7 @@ namespace MergeDefence.Gameplay
                     continue;
                 }
 
-                b.TickSlow(dt);
+                b.TickSlowAndRegen(dt);
                 float remainingDist = b.GetEffectiveSpeed() * dt;
                 Vector3 pos = b.transform.position;
 
@@ -175,7 +183,7 @@ namespace MergeDefence.Gameplay
                 switch (mode)
                 {
                     case TargetingMode.Strong:
-                        score = (int)b.Tier * 10000f + b.CurrentHp * 10f + b.PathDistance;
+                        score = BalloonLayerLogic.GetThreatRank(b.Tier) * 100000f + b.CurrentHp * 10f + b.PathDistance;
                         break;
                     case TargetingMode.Close:
                         score = -dSq;
@@ -228,8 +236,8 @@ namespace MergeDefence.Gameplay
 
             results.Sort((a, b) =>
             {
-                float sa = (int)a.Tier * 10000f + a.CurrentHp * 10f + a.PathDistance;
-                float sb = (int)b.Tier * 10000f + b.CurrentHp * 10f + b.PathDistance;
+                float sa = BalloonLayerLogic.GetThreatRank(a.Tier) * 100000f + a.CurrentHp * 10f + a.PathDistance;
+                float sb = BalloonLayerLogic.GetThreatRank(b.Tier) * 100000f + b.CurrentHp * 10f + b.PathDistance;
                 return sb.CompareTo(sa);
             });
 
@@ -258,6 +266,21 @@ namespace MergeDefence.Gameplay
             float slowFactor = 0f,
             float slowDuration = 0f)
         {
+            DamageBalloon(
+                target,
+                rawDamage,
+                isBombArmorBonus ? DamageSourceType.Explosive : DamageSourceType.Physical,
+                slowFactor,
+                slowDuration);
+        }
+
+        public void DamageBalloon(
+            BalloonEntityView target,
+            float rawDamage,
+            DamageSourceType source,
+            float slowFactor = 0f,
+            float slowDuration = 0f)
+        {
             if (target == null) return;
             int idx = _active.IndexOf(target);
             if (idx < 0) return;
@@ -269,22 +292,32 @@ namespace MergeDefence.Gameplay
                 target.Tier,
                 target.CurrentHp,
                 rawDamage,
-                isBombArmorBonus,
+                source,
                 target.MoabSplitCount,
                 target.MoabSpReward);
 
             if (outcome.SpEarned > 0)
             {
                 _onSpEarned?.Invoke(outcome.SpEarned);
-                _onPoppedFeedback?.Invoke(hitPos, outcome.SpEarned, outcome.IsDestroyed && prevTier == BalloonTier.Moab);
+                _onPoppedFeedback?.Invoke(hitPos, outcome.SpEarned, outcome.IsDestroyed && BalloonLayerLogic.IsBoss(prevTier));
             }
 
             if (outcome.LayersPopped > 0 && _vfx != null)
             {
-                Color popCol = prevTier == BalloonTier.Moab
-                    ? new Color(0.22f, 0.74f, 0.97f, 1f)
-                    : (prevTier == BalloonTier.Ceramic ? new Color(0.85f, 0.48f, 0.24f, 1f) : GameSpriteCatalog.GetBalloonColor(prevTier));
-                _vfx.SpawnPopBurst(hitPos, popCol, prevTier == BalloonTier.Moab ? 1.1f : 0.48f);
+                Color popCol;
+                switch (prevTier)
+                {
+                    case BalloonTier.Zomg: popCol = new Color(0.18f, 0.85f, 0.44f, 1f); break;
+                    case BalloonTier.Bfb: popCol = new Color(0.92f, 0.22f, 0.28f, 1f); break;
+                    case BalloonTier.Moab: popCol = new Color(0.22f, 0.74f, 0.97f, 1f); break;
+                    case BalloonTier.Lead: popCol = new Color(0.65f, 0.72f, 0.80f, 1f); break;
+                    case BalloonTier.Regrow: popCol = new Color(0.52f, 0.86f, 0.12f, 1f); break;
+                    case BalloonTier.Shielded: popCol = new Color(0.22f, 0.80f, 0.98f, 1f); break;
+                    case BalloonTier.Turbo: popCol = new Color(0.99f, 0.58f, 0.16f, 1f); break;
+                    case BalloonTier.Ceramic: popCol = new Color(0.85f, 0.48f, 0.24f, 1f); break;
+                    default: popCol = GameSpriteCatalog.GetBalloonColor(prevTier); break;
+                }
+                _vfx.SpawnPopBurst(hitPos, popCol, BalloonLayerLogic.IsBoss(prevTier) ? 1.25f : 0.48f);
             }
 
             if (outcome.IsDestroyed)
@@ -309,11 +342,15 @@ namespace MergeDefence.Gameplay
                         }
                     }
 
+                    float childBossHp = childTier == BalloonTier.Bfb ? 1200f : (childTier == BalloonTier.Moab ? 220f : -1f);
+                    int childSplit = childTier == BalloonTier.Bfb ? 2 : (childTier == BalloonTier.Moab ? 2 : 0);
+                    int childReward = childTier == BalloonTier.Bfb ? 300 : (childTier == BalloonTier.Moab ? 100 : 0);
+
                     for (int c = 0; c < childCount; c++)
                     {
-                        float stagger = (c - (childCount - 1) * 0.5f) * 0.28f;
+                        float stagger = (c - (childCount - 1) * 0.5f) * 0.30f;
                         Vector3 childPos = hitPos + backDir * Mathf.Abs(stagger) + new Vector3(0f, stagger * 0.25f, 0f);
-                        BalloonEntityView child = SpawnAtPosition(childTier, BalloonLayerLogic.MoabDefaultHp, 2, 100, wpIdx, childPos, dist - Mathf.Abs(stagger));
+                        BalloonEntityView child = SpawnAtPosition(childTier, childBossHp, childSplit, childReward, wpIdx, childPos, dist - Mathf.Abs(stagger));
                         if (slowFactor > 0f)
                         {
                             child.ApplySlow(slowFactor, slowDuration);

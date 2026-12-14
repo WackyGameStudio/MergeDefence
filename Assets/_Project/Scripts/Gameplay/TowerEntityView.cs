@@ -447,7 +447,7 @@ namespace MergeDefence.Gameplay
                 balloons.FindBalloonsInRadius(center, 3.2f, _skillTargets);
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
-                    balloons.DamageBalloon(_skillTargets[i], baseDamage * 3.5f, true);
+                    balloons.DamageBalloon(_skillTargets[i], baseDamage * 3.5f, DamageSourceType.Explosive);
                 }
                 vfx?.SpawnExplosionRing(center, 3.2f, new Color(1f, 0.38f, 0.16f, 0.92f));
                 audio?.PlayBomb();
@@ -479,8 +479,8 @@ namespace MergeDefence.Gameplay
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
-                    float slow = b.Tier == BalloonTier.Moab ? 0.30f : 0.55f;
-                    balloons.DamageBalloon(b, baseDamage, false, slow, 3.0f);
+                    float slow = 0.55f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(b, baseDamage, DamageSourceType.Frost, slow, 3.0f);
                 }
                 vfx?.SpawnExplosionRing(transform.position, range, new Color(0.25f, 0.92f, 1f, 0.85f));
             }
@@ -493,8 +493,8 @@ namespace MergeDefence.Gameplay
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
-                    float slow = b.Tier == BalloonTier.Moab ? 0.55f : 0.90f;
-                    balloons.DamageBalloon(b, baseDamage * 1.5f, false, slow, 2.2f);
+                    float slow = 0.90f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(b, baseDamage * 1.5f, DamageSourceType.Frost, slow, 2.2f);
                 }
                 vfx?.SpawnExplosionRing(center, 1.6f, new Color(0.45f, 0.96f, 1f, 0.92f));
             }
@@ -505,8 +505,8 @@ namespace MergeDefence.Gameplay
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
                     BalloonEntityView b = _skillTargets[i];
-                    float slow = b.Tier == BalloonTier.Moab ? 0.28f : 0.50f;
-                    balloons.DamageBalloon(b, baseDamage * 1.2f, false, slow, 3.5f);
+                    float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                    balloons.DamageBalloon(b, baseDamage * 1.2f, DamageSourceType.Frost, slow, 3.5f);
                 }
                 vfx?.SpawnExplosionRing(transform.position, 4.5f, new Color(0.40f, 0.94f, 1f, 0.78f));
             }
@@ -554,7 +554,7 @@ namespace MergeDefence.Gameplay
                     BalloonEntityView b = _skillTargets[i];
                     if (b == null) continue;
                     _chainPoints.Add(b.transform.position);
-                    balloons.DamageBalloon(b, baseDamage * 2.8f, false);
+                    balloons.DamageBalloon(b, baseDamage * 2.8f, DamageSourceType.Electric);
                 }
                 vfx?.SpawnLightningChain(_chainPoints);
                 audio?.PlayLightning();
@@ -603,7 +603,8 @@ namespace MergeDefence.Gameplay
                     for (int i = 0; i < _skillTargets.Count; i++)
                     {
                         BalloonEntityView b = _skillTargets[i];
-                        balloons.DamageBalloon(b, baseDamage * 0.8f, false, b.Tier == BalloonTier.Moab ? 0.25f : 0.50f, 2.8f);
+                        float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
+                        balloons.DamageBalloon(b, baseDamage * 0.8f, DamageSourceType.Frost, slow, 2.8f);
                     }
                     vfx?.SpawnExplosionRing(transform.position, range, new Color(0.55f, 0.88f, 1f, 0.85f));
                     audio?.PlayIce();
@@ -670,7 +671,7 @@ namespace MergeDefence.Gameplay
                     }
                 }
 
-                balloons.DamageBalloon(current, damage, false);
+                balloons.DamageBalloon(current, damage, DamageSourceType.Electric);
                 current = nextTarget;
             }
 

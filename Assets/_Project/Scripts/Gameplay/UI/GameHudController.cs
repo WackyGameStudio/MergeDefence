@@ -267,7 +267,7 @@ namespace MergeDefence.Gameplay.UI
                 _resultTitleText.text = win ? "VICTORY!" : "GAME OVER";
                 _resultTitleText.color = win ? new Color(0.13f, 0.72f, 0.35f, 1f) : new Color(0.90f, 0.22f, 0.25f, 1f);
                 _resultDescText.text = win
-                    ? "ALL 20 WAVES CLEARED! CONTINUE IN ENDLESS?"
+                    ? $"ALL {WaveDatabase.TotalCampaignWaves} WAVES CLEARED! CONTINUE IN ENDLESS?"
                     : $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave}";
                 _endlessBtnObj.SetActive(win);
             }
@@ -475,7 +475,10 @@ namespace MergeDefence.Gameplay.UI
             if (!_bossBarObj.activeSelf) _bossBarObj.SetActive(true);
             float ratio = Mathf.Clamp01(boss.CurrentHp / Mathf.Max(1f, boss.MaxHp));
             _bossFillImg.fillAmount = ratio;
-            _bossLabelText.text = $"MOAB BOSS  {Mathf.CeilToInt(boss.CurrentHp)} / {Mathf.CeilToInt(boss.MaxHp)}";
+            _bossFillImg.color = boss.Tier == BalloonTier.Zomg
+                ? new Color(0.18f, 0.82f, 0.42f, 1f)
+                : (boss.Tier == BalloonTier.Bfb ? new Color(0.92f, 0.22f, 0.28f, 1f) : new Color(0.18f, 0.68f, 0.96f, 1f));
+            _bossLabelText.text = $"{BalloonLayerLogic.GetBossDisplayName(boss.Tier)}  {Mathf.CeilToInt(boss.CurrentHp)} / {Mathf.CeilToInt(boss.MaxHp)}";
         }
 
         private void ResolveDependencies()

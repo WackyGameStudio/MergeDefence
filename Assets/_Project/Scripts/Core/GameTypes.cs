@@ -19,7 +19,22 @@ namespace MergeDefence.Core
         Yellow = 3,
         Pink = 4,
         Ceramic = 5,
-        Moab = 6
+        Moab = 6,
+        Lead = 7,
+        Regrow = 8,
+        Shielded = 9,
+        Turbo = 10,
+        Bfb = 11,
+        Zomg = 12
+    }
+
+    public enum DamageSourceType
+    {
+        Physical = 0,
+        Explosive = 1,
+        Frost = 2,
+        Electric = 3,
+        Piercing = 4
     }
 
     public enum GamePhase

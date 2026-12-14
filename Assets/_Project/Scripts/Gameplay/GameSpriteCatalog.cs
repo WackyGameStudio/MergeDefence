@@ -20,7 +20,13 @@ namespace MergeDefence.Gameplay
         [Header("Balloons")]
         public Sprite BalloonBasic;
         public Sprite BalloonCeramic;
+        public Sprite BalloonLead;
+        public Sprite BalloonRegrow;
+        public Sprite BalloonShielded;
+        public Sprite BalloonTurbo;
         public Sprite BossMoab;
+        public Sprite BossBfb;
+        public Sprite BossZomg;
 
         [Header("Grid Tiles & Decor")]
         public Sprite TileGrass;

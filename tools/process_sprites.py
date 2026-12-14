@@ -14,7 +14,13 @@ NANO_BANANA_ASSETS = [
     ("tower_joker_1797225279880.jpg", "tower_joker.png", 256, 0.08),
     ("balloon_basic_1797225279160.jpg", "balloon_basic.png", 256, 0.10),
     ("balloon_ceramic_1797225281347.jpg", "balloon_ceramic.png", 256, 0.10),
+    ("balloon_lead_1797230435031.jpg", "balloon_lead.png", 256, 0.10),
+    ("balloon_regrow_1797230434252.jpg", "balloon_regrow.png", 256, 0.10),
+    ("balloon_shielded_1797230434004.jpg", "balloon_shielded.png", 256, 0.08),
+    ("balloon_turbo_1797230433888.jpg", "balloon_turbo.png", 256, 0.08),
     ("boss_moab_1797225284655.jpg", "boss_moab.png", 512, 0.08),
+    ("boss_bfb_1797230437534.jpg", "boss_bfb.png", 512, 0.08),
+    ("boss_zomg_v2_1797230459224.jpg", "boss_zomg.png", 512, 0.08),
 ]
 
 

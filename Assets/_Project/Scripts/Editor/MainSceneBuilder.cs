@@ -132,7 +132,13 @@ namespace MergeDefence.Editor
 
             catalog.BalloonBasic = LoadSprite("balloon_basic.png");
             catalog.BalloonCeramic = LoadSprite("balloon_ceramic.png");
+            catalog.BalloonLead = LoadSprite("balloon_lead.png");
+            catalog.BalloonRegrow = LoadSprite("balloon_regrow.png");
+            catalog.BalloonShielded = LoadSprite("balloon_shielded.png");
+            catalog.BalloonTurbo = LoadSprite("balloon_turbo.png");
             catalog.BossMoab = LoadSprite("boss_moab.png");
+            catalog.BossBfb = LoadSprite("boss_bfb.png");
+            catalog.BossZomg = LoadSprite("boss_zomg.png");
 
             catalog.TileGrass = LoadSprite("tile_grass.png");
             catalog.TileGrassAlt = LoadSprite("tile_grass_alt.png");

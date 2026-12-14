@@ -209,19 +209,19 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(2, pinkDrop.LayersPopped);
             Assert.AreEqual(6, pinkDrop.SpEarned);
 
-            // Ceramic takes 2x damage from Bomb and splits into 2 Pink
-            DamageOutcome ceram1 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, 8.0f, 2.0f, true);
+            // Ceramic takes 2x damage from Bomb (10 -> 6 -> 2 -> split into 2 Pink)
+            DamageOutcome ceram1 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, 10.0f, 2.0f, DamageSourceType.Explosive);
             Assert.IsFalse(ceram1.IsDestroyed);
-            Assert.AreEqual(4.0f, ceram1.RemainingHp, 0.001f);
+            Assert.AreEqual(6.0f, ceram1.RemainingHp, 0.001f);
 
-            DamageOutcome ceram2 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, ceram1.RemainingHp, 2.0f, true);
+            DamageOutcome ceram2 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, ceram1.RemainingHp, 3.0f, DamageSourceType.Explosive);
             Assert.IsTrue(ceram2.IsDestroyed);
             Assert.AreEqual(18, ceram2.SpEarned);
             Assert.AreEqual(BalloonTier.Pink, ceram2.SplitChildTier);
             Assert.AreEqual(2, ceram2.SplitChildCount);
 
             // MOAB splits into Ceramic x 3
-            DamageOutcome moabKill = BalloonLayerLogic.ApplyDamage(BalloonTier.Moab, 10.0f, 10.0f, false, 3, 150);
+            DamageOutcome moabKill = BalloonLayerLogic.ApplyDamage(BalloonTier.Moab, 10.0f, 10.0f, DamageSourceType.Physical, 3, 150);
             Assert.IsTrue(moabKill.IsDestroyed);
             Assert.AreEqual(150, moabKill.SpEarned);
             Assert.AreEqual(BalloonTier.Ceramic, moabKill.SplitChildTier);
@@ -229,9 +229,47 @@ namespace MergeDefence.Tests.EditMode
         }
 
         [Test]
-        public void WaveDatabase_CoversAll20WavesAndEndlessScaling()
+        public void SpecialEnemies_CountersRegenAndBossHierarchy_WorkCorrectly()
         {
-            for (int w = 1; w <= 25; w++)
+            // Lead resists Physical (0.5x) and takes 2x Explosive -> Green x 2
+            DamageOutcome leadPhys = BalloonLayerLogic.ApplyDamage(BalloonTier.Lead, 6.0f, 2.0f, DamageSourceType.Physical);
+            Assert.IsFalse(leadPhys.IsDestroyed);
+            Assert.AreEqual(5.0f, leadPhys.RemainingHp, 0.001f);
+
+            DamageOutcome leadBomb = BalloonLayerLogic.ApplyDamage(BalloonTier.Lead, leadPhys.RemainingHp, 2.5f, DamageSourceType.Explosive);
+            Assert.IsTrue(leadBomb.IsDestroyed);
+            Assert.AreEqual(14, leadBomb.SpEarned);
+            Assert.AreEqual(BalloonTier.Green, leadBomb.SplitChildTier);
+            Assert.AreEqual(2, leadBomb.SplitChildCount);
+
+            // Shielded resists Explosive (0.6x) and takes 2.2x Electric -> Pink x 2
+            DamageOutcome shExp = BalloonLayerLogic.ApplyDamage(BalloonTier.Shielded, 10.0f, 5.0f, DamageSourceType.Explosive);
+            Assert.IsFalse(shExp.IsDestroyed);
+            Assert.AreEqual(7.0f, shExp.RemainingHp, 0.001f);
+
+            DamageOutcome shBolt = BalloonLayerLogic.ApplyDamage(BalloonTier.Shielded, shExp.RemainingHp, 3.5f, DamageSourceType.Electric);
+            Assert.IsTrue(shBolt.IsDestroyed);
+            Assert.AreEqual(BalloonTier.Pink, shBolt.SplitChildTier);
+
+            // Regrow regen slows by 50% when chilled
+            Assert.Greater(BalloonLayerLogic.GetRegenRatePerSecond(BalloonTier.Regrow, false), BalloonLayerLogic.GetRegenRatePerSecond(BalloonTier.Regrow, true));
+
+            // 3-tier boss hierarchy splits: ZOMG -> BFB -> MOAB -> Ceramic
+            DamageOutcome zomgKill = BalloonLayerLogic.ApplyDamage(BalloonTier.Zomg, 10.0f, 10.0f, DamageSourceType.Physical, 2, 750);
+            Assert.AreEqual(BalloonTier.Bfb, zomgKill.SplitChildTier);
+            DamageOutcome bfbKill = BalloonLayerLogic.ApplyDamage(BalloonTier.Bfb, 10.0f, 10.0f, DamageSourceType.Physical, 3, 350);
+            Assert.AreEqual(BalloonTier.Moab, bfbKill.SplitChildTier);
+
+            Assert.Greater(BalloonLayerLogic.GetThreatRank(BalloonTier.Zomg), BalloonLayerLogic.GetThreatRank(BalloonTier.Bfb));
+            Assert.Greater(BalloonLayerLogic.GetThreatRank(BalloonTier.Bfb), BalloonLayerLogic.GetThreatRank(BalloonTier.Moab));
+            Assert.Greater(BalloonLayerLogic.GetThreatRank(BalloonTier.Moab), BalloonLayerLogic.GetThreatRank(BalloonTier.Turbo));
+        }
+
+        [Test]
+        public void WaveDatabase_CoversAll50WavesAndEndlessScaling()
+        {
+            Assert.AreEqual(50, WaveDatabase.TotalCampaignWaves);
+            for (int w = 1; w <= 55; w++)
             {
                 WaveDefinition def = WaveDatabase.GetWave(w);
                 Assert.AreEqual(w, def.WaveNumber);

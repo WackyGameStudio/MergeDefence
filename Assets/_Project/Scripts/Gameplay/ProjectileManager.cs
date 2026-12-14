@@ -150,7 +150,7 @@ namespace MergeDefence.Gameplay
                 _balloons.FindBalloonsInRadius(p.LastTargetPos, radius, _splashBuffer);
                 for (int i = 0; i < _splashBuffer.Count; i++)
                 {
-                    _balloons.DamageBalloon(_splashBuffer[i], p.Damage, true);
+                    _balloons.DamageBalloon(_splashBuffer[i], p.Damage, DamageSourceType.Explosive);
                 }
                 if (_vfx != null)
                 {
@@ -167,8 +167,8 @@ namespace MergeDefence.Gameplay
                 for (int i = 0; i < _splashBuffer.Count; i++)
                 {
                     BalloonEntityView b = _splashBuffer[i];
-                    float slow = TowerStatsTable.GetSlowFactor(p.PowerUpLevel, b.Tier == BalloonTier.Moab);
-                    _balloons.DamageBalloon(b, p.Damage, false, slow, slowDur);
+                    float slow = TowerStatsTable.GetSlowFactor(p.PowerUpLevel, b.Tier);
+                    _balloons.DamageBalloon(b, p.Damage, DamageSourceType.Frost, slow, slowDur);
                 }
                 if (_vfx != null)
                 {
@@ -180,7 +180,8 @@ namespace MergeDefence.Gameplay
             {
                 if (p.Target != null)
                 {
-                    _balloons.DamageBalloon(p.Target, p.Damage, p.ForceArmorBonus);
+                    DamageSourceType src = p.ForceArmorBonus ? DamageSourceType.Piercing : DamageSourceType.Physical;
+                    _balloons.DamageBalloon(p.Target, p.Damage, src);
                 }
             }
         }

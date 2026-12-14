@@ -28,27 +28,27 @@ namespace MergeDefence.Gameplay
         public void Initialize(
             GameSpriteCatalog catalog,
             BalloonTier tier,
-            float customMoabHp,
-            int moabSplitCount,
-            int moabSpReward,
+            float customBossHp,
+            int bossSplitCount,
+            int bossSpReward,
             int startWaypointIndex,
             Vector3 startPos)
         {
             _catalog = catalog;
             InstanceKey = _nextKey++;
             Tier = tier;
-            MaxHp = BalloonLayerLogic.GetInitialHp(tier, customMoabHp);
+            MaxHp = BalloonLayerLogic.GetInitialHp(tier, customBossHp);
             CurrentHp = MaxHp;
             WaypointIndex = startWaypointIndex;
-            MoabSplitCount = moabSplitCount;
-            MoabSpReward = moabSpReward;
+            MoabSplitCount = bossSplitCount;
+            MoabSpReward = bossSpReward;
 
             transform.position = startPos;
 
             var bodyGo = new GameObject("Body");
             bodyGo.transform.SetParent(transform, false);
             _spriteRenderer = bodyGo.AddComponent<SpriteRenderer>();
-            _spriteRenderer.sortingOrder = tier == BalloonTier.Moab ? 18 : 16;
+            _spriteRenderer.sortingOrder = BalloonLayerLogic.IsBoss(tier) ? 18 : 16;
 
             BuildHpBar();
             RefreshAppearance();
@@ -58,9 +58,9 @@ namespace MergeDefence.Gameplay
         {
             Tier = tier;
             CurrentHp = newHp;
-            if (tier == BalloonTier.Ceramic)
+            if (BalloonLayerLogic.HasShellHp(tier) && !BalloonLayerLogic.IsBoss(tier))
             {
-                MaxHp = BalloonLayerLogic.CeramicShellHp;
+                MaxHp = BalloonLayerLogic.GetInitialHp(tier);
             }
             RefreshAppearance();
         }
@@ -80,7 +80,7 @@ namespace MergeDefence.Gameplay
             RefreshColorTint();
         }
 
-        public void TickSlow(float dt)
+        public void TickSlowAndRegen(float dt)
         {
             if (SlowTimer > 0f)
             {
@@ -92,6 +92,13 @@ namespace MergeDefence.Gameplay
                     RefreshColorTint();
                 }
             }
+
+            float regen = BalloonLayerLogic.GetRegenRatePerSecond(Tier, SlowTimer > 0f);
+            if (regen > 0f && CurrentHp < MaxHp)
+            {
+                CurrentHp = Mathf.Min(MaxHp, CurrentHp + regen * dt);
+                RefreshHpBar();
+            }
         }
 
         public float GetEffectiveSpeed()
@@ -101,7 +108,7 @@ namespace MergeDefence.Gameplay
 
         public void SetTravelDirection(Vector3 dir)
         {
-            if (Tier != BalloonTier.Moab || _spriteRenderer == null) return;
+            if (!BalloonLayerLogic.IsBoss(Tier) || _spriteRenderer == null) return;
             if (dir.sqrMagnitude < 0.0001f) return;
 
             float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
@@ -135,13 +142,37 @@ namespace MergeDefence.Gameplay
                     _spriteRenderer.sprite = _catalog.BalloonBasic;
                     scale = 0.74f;
                     break;
+                case BalloonTier.Lead:
+                    _spriteRenderer.sprite = _catalog.BalloonLead != null ? _catalog.BalloonLead : _catalog.BalloonCeramic;
+                    scale = 0.78f;
+                    break;
+                case BalloonTier.Regrow:
+                    _spriteRenderer.sprite = _catalog.BalloonRegrow != null ? _catalog.BalloonRegrow : _catalog.BalloonBasic;
+                    scale = 0.78f;
+                    break;
                 case BalloonTier.Ceramic:
                     _spriteRenderer.sprite = _catalog.BalloonCeramic;
                     scale = 0.84f;
                     break;
+                case BalloonTier.Shielded:
+                    _spriteRenderer.sprite = _catalog.BalloonShielded != null ? _catalog.BalloonShielded : _catalog.BalloonCeramic;
+                    scale = 0.86f;
+                    break;
+                case BalloonTier.Turbo:
+                    _spriteRenderer.sprite = _catalog.BalloonTurbo != null ? _catalog.BalloonTurbo : _catalog.BalloonBasic;
+                    scale = 0.80f;
+                    break;
                 case BalloonTier.Moab:
                     _spriteRenderer.sprite = _catalog.BossMoab;
                     scale = 1.42f;
+                    break;
+                case BalloonTier.Bfb:
+                    _spriteRenderer.sprite = _catalog.BossBfb != null ? _catalog.BossBfb : _catalog.BossMoab;
+                    scale = 1.68f;
+                    break;
+                case BalloonTier.Zomg:
+                    _spriteRenderer.sprite = _catalog.BossZomg != null ? _catalog.BossZomg : _catalog.BossMoab;
+                    scale = 1.92f;
                     break;
                 default:
                     _spriteRenderer.sprite = _catalog.BalloonBasic;
@@ -150,7 +181,7 @@ namespace MergeDefence.Gameplay
             }
 
             _spriteRenderer.transform.localScale = new Vector3(scale, scale, 1f);
-            if (Tier != BalloonTier.Moab)
+            if (!BalloonLayerLogic.IsBoss(Tier))
             {
                 _spriteRenderer.transform.localRotation = Quaternion.identity;
             }
@@ -173,18 +204,29 @@ namespace MergeDefence.Gameplay
         private void RefreshHpBar()
         {
             if (_hpBarRoot == null) return;
-            bool show = BalloonLayerLogic.IsArmored(Tier);
+            bool show = BalloonLayerLogic.HasShellHp(Tier);
             _hpBarRoot.gameObject.SetActive(show);
             if (!show) return;
 
             float ratio = Mathf.Clamp01(CurrentHp / Mathf.Max(1f, MaxHp));
-            float width = Tier == BalloonTier.Moab ? 1.35f : 0.78f;
-            float yOff = Tier == BalloonTier.Moab ? 0.82f : 0.54f;
+            float width = Tier == BalloonTier.Zomg ? 1.75f : (Tier == BalloonTier.Bfb ? 1.55f : (Tier == BalloonTier.Moab ? 1.35f : 0.74f));
+            float yOff = Tier == BalloonTier.Zomg ? 1.05f : (Tier == BalloonTier.Bfb ? 0.94f : (Tier == BalloonTier.Moab ? 0.82f : 0.54f));
             _hpBarRoot.localPosition = new Vector3(0f, yOff, 0f);
             _hpBg.transform.localScale = new Vector3(width, 0.11f, 1f);
             _hpFill.transform.localScale = new Vector3(width * ratio, 0.08f, 1f);
             _hpFill.transform.localPosition = new Vector3(-width * 0.5f * (1f - ratio), 0f, 0f);
-            _hpFill.color = Tier == BalloonTier.Moab ? new Color(0.22f, 0.74f, 0.97f, 1f) : new Color(0.96f, 0.62f, 0.12f, 1f);
+
+            switch (Tier)
+            {
+                case BalloonTier.Zomg: _hpFill.color = new Color(0.18f, 0.85f, 0.44f, 1f); break;
+                case BalloonTier.Bfb: _hpFill.color = new Color(0.92f, 0.22f, 0.28f, 1f); break;
+                case BalloonTier.Moab: _hpFill.color = new Color(0.22f, 0.74f, 0.97f, 1f); break;
+                case BalloonTier.Shielded: _hpFill.color = new Color(0.22f, 0.82f, 0.98f, 1f); break;
+                case BalloonTier.Regrow: _hpFill.color = new Color(0.52f, 0.88f, 0.15f, 1f); break;
+                case BalloonTier.Lead: _hpFill.color = new Color(0.75f, 0.80f, 0.88f, 1f); break;
+                case BalloonTier.Turbo: _hpFill.color = new Color(0.99f, 0.58f, 0.15f, 1f); break;
+                default: _hpFill.color = new Color(0.96f, 0.62f, 0.12f, 1f); break;
+            }
         }
 
         private void BuildHpBar()

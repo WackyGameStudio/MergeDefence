@@ -108,6 +108,14 @@ namespace MergeDefence.Core
             return isBoss ? factor * 0.5f : factor;
         }
 
+        public static float GetSlowFactor(int powerUpLevel, BalloonTier tier)
+        {
+            int lv = Math.Max(1, powerUpLevel);
+            float factor = Math.Min(0.55f, 0.35f + 0.05f * (lv - 1));
+            float resist = BalloonLayerLogic.GetSlowResistance(tier);
+            return factor * (1f - resist);
+        }
+
         public static float GetSlowDuration(int powerUpLevel)
         {
             int lv = Math.Max(1, powerUpLevel);

@@ -66,7 +66,7 @@ namespace MergeDefence.Editor
             {
                 return 128f;
             }
-            if (fileName == "boss_moab" || fileName == "range_circle")
+            if (fileName == "boss_moab" || fileName == "boss_bfb" || fileName == "boss_zomg" || fileName == "range_circle")
             {
                 return 256f;
             }
