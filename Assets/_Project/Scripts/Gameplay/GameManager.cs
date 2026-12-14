@@ -45,21 +45,42 @@ namespace MergeDefence.Gameplay
         private CameraShake2D _cameraShake;
         private FloatingTextManager _floatingTexts;
 
-        private const float AutoMergeStepInterval = 0.1f;
+        private const int MaxParallelAutoMerge = 3;
+        private const float MagnetFlightDuration = 0.24f;
+        private const float MagnetBatchPause = 0.06f;
+
+        private struct ActiveMagnetFlight
+        {
+            public int FromSlot;
+            public int ToSlot;
+            public TowerEntityView FromView;
+            public TowerEntityView ToView;
+            public Vector3 StartPos;
+            public Vector3 TargetPos;
+            public Vector3 DirNorm;
+            public Vector3 PerpDir;
+            public float Distance;
+            public float Elapsed;
+            public float Duration;
+        }
 
         private readonly TowerEntityView[] _towerViews = new TowerEntityView[BoardState.SlotCount];
         private readonly List<ActiveSpawnStream> _spawnStreams = new List<ActiveSpawnStream>(8);
+        private readonly List<AutoMergePairCandidate> _magnetBatchCandidates = new List<AutoMergePairCandidate>(MaxParallelAutoMerge);
+        private readonly List<ActiveMagnetFlight> _activeMagnetFlights = new List<ActiveMagnetFlight>(MaxParallelAutoMerge);
+        private readonly List<AutoMergeRecord> _batchCommitRecords = new List<AutoMergeRecord>(MaxParallelAutoMerge);
         private float _hitStopRemaining;
         private int _livesLostThisWave;
         private bool _celebratedFirstStar3;
         private bool _isAutoMerging;
-        private float _autoMergeTimer;
+        private float _autoMergePauseTimer;
         private int _autoMergeTotalSteps;
         private int _autoMergeStar3Count;
 
         public EconomyState Economy { get; private set; }
         public BoardState Board { get; private set; }
         public bool IsAutoMerging => _isAutoMerging;
+        public int ActiveAutoMergeFlightCount => _activeMagnetFlights.Count;
         public GamePhase Phase { get; private set; } = GamePhase.Title;
         public int CurrentWave { get; private set; } = 1;
         public bool IsFirstWaveSummonOnly => CurrentWave <= 1;
@@ -188,25 +209,19 @@ namespace MergeDefence.Gameplay
 
             if (_isAutoMerging)
             {
-                _autoMergeTimer -= Time.unscaledDeltaTime;
-                if (_autoMergeTimer <= 0f)
+                if (_activeMagnetFlights.Count > 0)
                 {
-                    _autoMergeTimer = AutoMergeStepInterval;
-                    if (ExecuteSingleAutoMergeStep(out AutoMergeRecord stepRec))
+                    TickActiveMagnetFlights(Time.unscaledDeltaTime);
+                }
+                else
+                {
+                    _autoMergePauseTimer -= Time.unscaledDeltaTime;
+                    if (_autoMergePauseTimer <= 0f)
                     {
-                        _autoMergeTotalSteps++;
-                        if (stepRec.ResultTower.Pip == 3)
-                        {
-                            _autoMergeStar3Count++;
-                        }
-                        if (Board.CountAutoMergePairs(2) == 0)
+                        if (!TryLaunchNextAutoMergeBatch())
                         {
                             FinishAutoMergeSequence();
                         }
-                    }
-                    else
-                    {
-                        FinishAutoMergeSequence();
                     }
                 }
             }
@@ -535,68 +550,213 @@ namespace MergeDefence.Gameplay
 
         private void CancelAutoMerge()
         {
+            for (int i = 0; i < _activeMagnetFlights.Count; i++)
+            {
+                ActiveMagnetFlight flight = _activeMagnetFlights[i];
+                if (flight.FromView != null)
+                {
+                    flight.FromView.SetMagnetAnimating(false, false);
+                    if (_boardView != null)
+                    {
+                        flight.FromView.transform.position = _boardView.GetSlotWorldPosition(flight.FromSlot);
+                    }
+                }
+                if (flight.ToView != null)
+                {
+                    flight.ToView.SetMagnetAnimating(false, false);
+                    if (_boardView != null)
+                    {
+                        flight.ToView.transform.position = _boardView.GetSlotWorldPosition(flight.ToSlot);
+                    }
+                }
+            }
+            _activeMagnetFlights.Clear();
+            _magnetBatchCandidates.Clear();
+            _batchCommitRecords.Clear();
             _isAutoMerging = false;
-            _autoMergeTimer = 0f;
+            _autoMergePauseTimer = 0f;
             _autoMergeTotalSteps = 0;
             _autoMergeStar3Count = 0;
         }
 
-        private bool ExecuteSingleAutoMergeStep(out AutoMergeRecord rec)
+        private bool TryLaunchNextAutoMergeBatch()
         {
-            if (Board == null || !Board.TryAutoMergeOnePairBelowPip(3, Phase, out rec))
+            if (Board == null) return false;
+            _dragController?.CancelDrag();
+
+            int count = Board.FindAutoMergeBatchBelowPip(3, Phase, MaxParallelAutoMerge, _magnetBatchCandidates);
+            if (count == 0) return false;
+
+            _activeMagnetFlights.Clear();
+            for (int i = 0; i < count; i++)
             {
-                rec = default;
-                return false;
+                AutoMergePairCandidate cand = _magnetBatchCandidates[i];
+                TowerEntityView fromView = GetTowerView(cand.FromSlot);
+                TowerEntityView toView = GetTowerView(cand.ToSlot);
+                Vector3 startPos = _boardView != null
+                    ? _boardView.GetSlotWorldPosition(cand.FromSlot)
+                    : (fromView != null ? fromView.transform.position : Vector3.zero);
+                Vector3 targetPos = _boardView != null
+                    ? _boardView.GetSlotWorldPosition(cand.ToSlot)
+                    : (toView != null ? toView.transform.position : Vector3.zero);
+
+                Vector3 delta = targetPos - startPos;
+                float dist = delta.magnitude;
+                Vector3 dirNorm = dist > 0.001f ? delta / dist : Vector3.right;
+                Vector3 perpDir = new Vector3(-dirNorm.y, dirNorm.x, 0f) * (i % 2 == 0 ? 1f : -1f);
+
+                fromView?.SetMagnetAnimating(true, elevated: true);
+                toView?.SetMagnetAnimating(true, elevated: false);
+
+                _activeMagnetFlights.Add(new ActiveMagnetFlight
+                {
+                    FromSlot = cand.FromSlot,
+                    ToSlot = cand.ToSlot,
+                    FromView = fromView,
+                    ToView = toView,
+                    StartPos = startPos,
+                    TargetPos = targetPos,
+                    DirNorm = dirNorm,
+                    PerpDir = perpDir,
+                    Distance = dist,
+                    Elapsed = -i * 0.015f,
+                    Duration = MagnetFlightDuration
+                });
             }
 
-            SyncAllTowerViews(playPop: false);
+            return true;
+        }
 
-            if (rec.ResultTower.Pip > PeakMaxPip) PeakMaxPip = rec.ResultTower.Pip;
-
-            TowerEntityView fxView = GetTowerView(rec.ToSlot);
-            fxView?.PlayPopIn();
-
-            Vector3 fxPos = _boardView != null ? _boardView.GetSlotWorldPosition(rec.ToSlot) : Vector3.zero;
-            Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(rec.ResultTower.Type);
-            _vfxSpawner?.SpawnPopBurst(
-                fxPos,
-                rec.ResultTower.Pip >= 3 ? new Color(0.99f, 0.88f, 0.28f, 1f) : towerAccent,
-                rec.ResultTower.Pip >= 3 ? 0.90f : 0.72f);
-            _audioManager?.PlayMerge();
-
-            if (rec.ResultTower.Pip == 3)
+        private void TickActiveMagnetFlights(float unscaledDt)
+        {
+            bool allFinished = true;
+            for (int i = 0; i < _activeMagnetFlights.Count; i++)
             {
-                _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
-                string unlockedSkill = GameLocalization.GetSkillName(rec.ResultTower.Type, 0);
-                _floatingTexts?.SpawnWorldText(
-                    fxPos + new Vector3(0f, 0.36f, 0f),
-                    $"★3 {unlockedSkill}!",
-                    new Color(0.99f, 0.88f, 0.28f, 1f),
-                    24);
+                ActiveMagnetFlight flight = _activeMagnetFlights[i];
+                flight.Elapsed += unscaledDt;
+                _activeMagnetFlights[i] = flight;
 
-                if (!_celebratedFirstStar3)
+                if (flight.Elapsed < flight.Duration)
                 {
-                    _celebratedFirstStar3 = true;
-                    string towerName = GameLocalization.GetTowerName(rec.ResultTower.Type);
-                    OnMilestoneBanner?.Invoke(new AchievementBannerData(
-                        GameLocalization.L("★ 첫 스킬 해금!", "★ FIRST SKILL UNLOCKED!"),
-                        $"★3 {towerName}!",
-                        GameLocalization.L($"[{unlockedSkill}] 스킬이 자동 발동됩니다!", $"[{unlockedSkill}] SKILL NOW ACTIVE!"),
-                        towerAccent,
-                        2.00f));
+                    allFinished = false;
+                }
+
+                if (flight.Elapsed < 0f) continue;
+
+                float u = Mathf.Clamp01(flight.Elapsed / flight.Duration);
+                if (u < 0.20f)
+                {
+                    float p = u / 0.20f;
+                    float pullBack = Mathf.Sin(p * Mathf.PI) * 0.11f;
+                    float pullAngle = (i % 2 == 0 ? -5f : 5f) * Mathf.Sin(p * Mathf.PI);
+                    flight.FromView?.ApplyMagnetTransform(flight.StartPos - flight.DirNorm * pullBack, 1.06f, 0.94f, pullAngle);
+                    flight.ToView?.ApplyMagnetTransform(flight.TargetPos - flight.DirNorm * (0.03f * p), 1f + 0.05f * p, 1f + 0.05f * p, 0f);
+                }
+                else
+                {
+                    float t = (u - 0.20f) / 0.80f;
+                    float magnetEase = t * t * t * (0.35f + 0.65f * t);
+                    float arc = Mathf.Sin(t * Mathf.PI) * Mathf.Min(0.20f, flight.Distance * 0.07f) * (1f - t * 0.6f);
+                    Vector3 pos = Vector3.LerpUnclamped(flight.StartPos, flight.TargetPos, magnetEase) + flight.PerpDir * arc;
+                    float stretch = 1f + 0.22f * t * t;
+                    float squeeze = 1f / Mathf.Sqrt(stretch);
+                    float travelTilt = Mathf.Clamp(flight.DirNorm.x * -10f * t, -10f, 10f);
+                    flight.FromView?.ApplyMagnetTransform(pos, stretch, squeeze, travelTilt);
+                    flight.ToView?.ApplyMagnetTransform(flight.TargetPos - flight.DirNorm * (0.07f * t * t), 1.05f - 0.08f * t * t, 1.05f + 0.06f * t * t, 0f);
                 }
             }
-            else
+
+            if (allFinished)
             {
-                _floatingTexts?.SpawnWorldText(
-                    fxPos + new Vector3(0f, 0.32f, 0f),
-                    $"★{rec.ResultTower.Pip}!",
-                    new Color(0.99f, 0.88f, 0.28f, 1f),
-                    21);
+                CommitFinishedMagnetBatch();
+            }
+        }
+
+        private void CommitFinishedMagnetBatch()
+        {
+            _batchCommitRecords.Clear();
+            for (int i = 0; i < _activeMagnetFlights.Count; i++)
+            {
+                ActiveMagnetFlight flight = _activeMagnetFlights[i];
+                flight.FromView?.SetMagnetAnimating(false, false);
+                flight.ToView?.SetMagnetAnimating(false, false);
+                if (Board != null && Board.TryExecuteAutoMergePair(flight.FromSlot, flight.ToSlot, 3, Phase, out AutoMergeRecord rec))
+                {
+                    _batchCommitRecords.Add(rec);
+                }
+            }
+            _activeMagnetFlights.Clear();
+
+            if (_batchCommitRecords.Count > 0)
+            {
+                SyncAllTowerViews(playPop: false);
+                _audioManager?.PlayMerge();
+
+                for (int i = 0; i < _batchCommitRecords.Count; i++)
+                {
+                    AutoMergeRecord rec = _batchCommitRecords[i];
+                    _autoMergeTotalSteps++;
+                    if (rec.ResultTower.Pip > PeakMaxPip) PeakMaxPip = rec.ResultTower.Pip;
+
+                    TowerEntityView fxView = GetTowerView(rec.ToSlot);
+                    fxView?.PlayMagnetSnapImpact();
+
+                    Vector3 fxPos = _boardView != null ? _boardView.GetSlotWorldPosition(rec.ToSlot) : Vector3.zero;
+                    Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(rec.ResultTower.Type);
+                    Color ringColor = rec.ResultTower.Pip >= 3
+                        ? new Color(0.99f, 0.88f, 0.28f, 0.85f)
+                        : new Color(towerAccent.r, towerAccent.g, towerAccent.b, 0.72f);
+
+                    _vfxSpawner?.SpawnPopBurst(
+                        fxPos,
+                        rec.ResultTower.Pip >= 3 ? new Color(0.99f, 0.88f, 0.28f, 1f) : towerAccent,
+                        rec.ResultTower.Pip >= 3 ? 0.90f : 0.72f);
+                    _vfxSpawner?.SpawnExplosionRing(fxPos, 0.72f, ringColor);
+
+                    if (rec.ResultTower.Pip == 3)
+                    {
+                        _autoMergeStar3Count++;
+                        _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
+                        string unlockedSkill = GameLocalization.GetSkillName(rec.ResultTower.Type, 0);
+                        _floatingTexts?.SpawnWorldText(
+                            fxPos + new Vector3(0f, 0.36f, 0f),
+                            $"★3 {unlockedSkill}!",
+                            new Color(0.99f, 0.88f, 0.28f, 1f),
+                            24);
+
+                        if (!_celebratedFirstStar3)
+                        {
+                            _celebratedFirstStar3 = true;
+                            string towerName = GameLocalization.GetTowerName(rec.ResultTower.Type);
+                            OnMilestoneBanner?.Invoke(new AchievementBannerData(
+                                GameLocalization.L("★ 첫 스킬 해금!", "★ FIRST SKILL UNLOCKED!"),
+                                $"★3 {towerName}!",
+                                GameLocalization.L($"[{unlockedSkill}] 스킬이 자동 발동됩니다!", $"[{unlockedSkill}] SKILL NOW ACTIVE!"),
+                                towerAccent,
+                                2.00f));
+                        }
+                    }
+                    else
+                    {
+                        _floatingTexts?.SpawnWorldText(
+                            fxPos + new Vector3(0f, 0.32f, 0f),
+                            $"★{rec.ResultTower.Pip}!",
+                            new Color(0.99f, 0.88f, 0.28f, 1f),
+                            21);
+                    }
+                }
             }
 
             OnStateChanged?.Invoke();
-            return true;
+
+            if (Board != null && Board.CountAutoMergePairs(2) > 0)
+            {
+                _autoMergePauseTimer = MagnetBatchPause;
+            }
+            else
+            {
+                FinishAutoMergeSequence();
+            }
         }
 
         private void FinishAutoMergeSequence()
@@ -621,7 +781,7 @@ namespace MergeDefence.Gameplay
             if (Board == null || _isAutoMerging) return 0;
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return 0;
 
-            if (!ExecuteSingleAutoMergeStep(out AutoMergeRecord firstRec))
+            if (!TryLaunchNextAutoMergeBatch())
             {
                 OnToast?.Invoke(
                     GameLocalization.L("3성 아래 합성 가능한 쌍이 없습니다!", "NO PAIRS BELOW ★3 TO MERGE!"),
@@ -629,20 +789,12 @@ namespace MergeDefence.Gameplay
                 return 0;
             }
 
-            _autoMergeTotalSteps = 1;
-            _autoMergeStar3Count = firstRec.ResultTower.Pip == 3 ? 1 : 0;
-
-            if (Board.CountAutoMergePairs(2) > 0)
-            {
-                _isAutoMerging = true;
-                _autoMergeTimer = AutoMergeStepInterval;
-                OnStateChanged?.Invoke();
-            }
-            else
-            {
-                FinishAutoMergeSequence();
-            }
-            return 1;
+            _isAutoMerging = true;
+            _autoMergePauseTimer = 0f;
+            _autoMergeTotalSteps = 0;
+            _autoMergeStar3Count = 0;
+            OnStateChanged?.Invoke();
+            return _activeMagnetFlights.Count;
         }
 
         public bool TryShuffle()

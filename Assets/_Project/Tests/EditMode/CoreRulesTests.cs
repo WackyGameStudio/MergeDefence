@@ -571,6 +571,39 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(2, stepBoard.OccupiedCount);
 
             Assert.IsFalse(stepBoard.TryAutoMergeOnePairBelowPip(3, GamePhase.Prep, out _));
+
+            // Max-3 disjoint batch verification: 4 pairs available -> returns 3 disjoint pairs (6 unique slots) + leaves 4th for next batch
+            var batchBoard = new BoardState(new Random(29));
+            batchBoard.ClearPrimeSlotsForTest();
+            batchBoard.SetPrimeSlotForTest(10, true);
+            batchBoard.SetSlotForTest(0, TowerType.Dart, 1, TargetingMode.First);
+            batchBoard.SetSlotForTest(10, TowerType.Dart, 1, TargetingMode.Strong);
+            batchBoard.SetSlotForTest(2, TowerType.Bomb, 1, TargetingMode.First);
+            batchBoard.SetSlotForTest(3, TowerType.Bomb, 1, TargetingMode.First);
+            batchBoard.SetSlotForTest(4, TowerType.Ice, 1, TargetingMode.First);
+            batchBoard.SetSlotForTest(5, TowerType.Ice, 1, TargetingMode.First);
+            batchBoard.SetSlotForTest(6, TowerType.Lightning, 2, TargetingMode.First);
+            batchBoard.SetSlotForTest(7, TowerType.Lightning, 2, TargetingMode.First);
+
+            var batch = new List<AutoMergePairCandidate>(3);
+            int found = batchBoard.FindAutoMergeBatchBelowPip(3, GamePhase.Prep, 3, batch);
+            Assert.AreEqual(3, found);
+            Assert.AreEqual(10, batch[0].ToSlot); // Prime slot preserved as destination
+
+            var uniqueSlots = new HashSet<int>();
+            for (int i = 0; i < batch.Count; i++)
+            {
+                Assert.IsTrue(uniqueSlots.Add(batch[i].FromSlot));
+                Assert.IsTrue(uniqueSlots.Add(batch[i].ToSlot));
+                Assert.IsTrue(batchBoard.TryExecuteAutoMergePair(batch[i].FromSlot, batch[i].ToSlot, 3, GamePhase.Prep, out _));
+            }
+            Assert.AreEqual(6, uniqueSlots.Count);
+
+            // Remaining 4th pair (Lightning pip 2) is picked up in the next batch
+            int secondFound = batchBoard.FindAutoMergeBatchBelowPip(3, GamePhase.Prep, 3, batch);
+            Assert.AreEqual(1, secondFound);
+            Assert.AreEqual(TowerType.Lightning, batch[0].Type);
+            Assert.AreEqual(2, batch[0].Pip);
         }
     }
 }

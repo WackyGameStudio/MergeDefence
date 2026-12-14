@@ -3,6 +3,22 @@ using System.Collections.Generic;
 
 namespace MergeDefence.Core
 {
+    public readonly struct AutoMergePairCandidate
+    {
+        public readonly int FromSlot;
+        public readonly int ToSlot;
+        public readonly TowerType Type;
+        public readonly int Pip;
+
+        public AutoMergePairCandidate(int fromSlot, int toSlot, TowerType type, int pip)
+        {
+            FromSlot = fromSlot;
+            ToSlot = toSlot;
+            Type = type;
+            Pip = pip;
+        }
+    }
+
     public readonly struct AutoMergeRecord
     {
         public readonly int FromSlot;
@@ -30,6 +46,7 @@ namespace MergeDefence.Core
         private readonly TowerUnit[] _slots;
         private readonly bool[] _primeSlots;
         private readonly Random _rng;
+        private readonly List<AutoMergePairCandidate> _singleBatchScratch = new List<AutoMergePairCandidate>(1);
         private int _nextTowerId = 1;
 
         public int PrimeSlotCount { get; private set; }
@@ -380,61 +397,110 @@ namespace MergeDefence.Core
             return totalPairs;
         }
 
-        public bool TryAutoMergeOnePairBelowPip(int maxResultPip, GamePhase phase, out AutoMergeRecord record)
+        public int FindAutoMergeBatchBelowPip(int maxResultPip, GamePhase phase, int maxPairs, List<AutoMergePairCandidate> batch)
         {
-            record = default;
-            if (phase != GamePhase.Prep && phase != GamePhase.Combat) return false;
+            if (batch == null) return 0;
+            batch.Clear();
+            if (maxPairs < 1 || (phase != GamePhase.Prep && phase != GamePhase.Combat)) return 0;
 
             int maxSourcePip = Math.Min(maxResultPip - 1, MaxPip - 1);
-            if (maxSourcePip < 1) return false;
+            if (maxSourcePip < 1) return 0;
 
-            for (int pip = 1; pip <= maxSourcePip; pip++)
+            bool[] used = new bool[SlotCount];
+            var candidates = new List<int>(16);
+
+            for (int pip = 1; pip <= maxSourcePip && batch.Count < maxPairs; pip++)
             {
-                for (int t = 0; t < TowerTypeCount; t++)
+                for (int t = 0; t < TowerTypeCount && batch.Count < maxPairs; t++)
                 {
                     var type = (TowerType)t;
-                    int firstSlot = -1;
-                    int secondSlot = -1;
+                    candidates.Clear();
 
                     for (int i = 0; i < SlotCount; i++)
                     {
+                        if (used[i]) continue;
                         TowerUnit u = _slots[i];
-                        if (u == null || u.Type != type || u.Pip != pip) continue;
-
-                        if (firstSlot < 0)
+                        if (u != null && u.Type == type && u.Pip == pip)
                         {
-                            firstSlot = i;
-                        }
-                        else
-                        {
-                            secondSlot = i;
-                            break;
+                            candidates.Add(i);
                         }
                     }
 
-                    if (firstSlot >= 0 && secondSlot >= 0)
+                    if (candidates.Count < 2) continue;
+
+                    for (int aIdx = 0; aIdx < candidates.Count && batch.Count < maxPairs; aIdx++)
                     {
-                        int destSlot = IsPrimeSlot(firstSlot) && !IsPrimeSlot(secondSlot)
-                            ? firstSlot
-                            : secondSlot;
-                        int srcSlot = destSlot == firstSlot ? secondSlot : firstSlot;
+                        int slotA = candidates[aIdx];
+                        if (used[slotA]) continue;
 
-                        TowerUnit destTower = _slots[destSlot];
-                        var resultType = (TowerType)_rng.Next(TowerTypeCount);
-                        var merged = new TowerUnit(_nextTowerId++, resultType, pip + 1)
+                        GridCoord coordA = GridMapDefinition.GetSlotCoord(slotA);
+                        int bestPartner = -1;
+                        int bestDistSq = int.MaxValue;
+
+                        for (int bIdx = aIdx + 1; bIdx < candidates.Count; bIdx++)
                         {
-                            Targeting = destTower.Targeting
-                        };
-                        _slots[destSlot] = merged;
-                        _slots[srcSlot] = null;
+                            int slotB = candidates[bIdx];
+                            if (used[slotB]) continue;
 
-                        record = new AutoMergeRecord(srcSlot, destSlot, merged);
-                        return true;
+                            GridCoord coordB = GridMapDefinition.GetSlotCoord(slotB);
+                            int dx = coordA.X - coordB.X;
+                            int dy = coordA.Y - coordB.Y;
+                            int distSq = dx * dx + dy * dy;
+                            if (distSq < bestDistSq)
+                            {
+                                bestDistSq = distSq;
+                                bestPartner = slotB;
+                            }
+                        }
+
+                        if (bestPartner < 0) continue;
+
+                        int destSlot = IsPrimeSlot(slotA) && !IsPrimeSlot(bestPartner) ? slotA : bestPartner;
+                        int srcSlot = destSlot == slotA ? bestPartner : slotA;
+
+                        used[srcSlot] = true;
+                        used[destSlot] = true;
+                        batch.Add(new AutoMergePairCandidate(srcSlot, destSlot, type, pip));
                     }
                 }
             }
 
-            return false;
+            return batch.Count;
+        }
+
+        public bool TryExecuteAutoMergePair(int fromSlot, int toSlot, int maxResultPip, GamePhase phase, out AutoMergeRecord record)
+        {
+            record = default;
+            if (phase != GamePhase.Prep && phase != GamePhase.Combat) return false;
+            if (fromSlot < 0 || fromSlot >= SlotCount || toSlot < 0 || toSlot >= SlotCount || fromSlot == toSlot) return false;
+
+            TowerUnit src = _slots[fromSlot];
+            TowerUnit dest = _slots[toSlot];
+            if (src == null || dest == null) return false;
+            if (src.Type != dest.Type || src.Pip != dest.Pip) return false;
+            if (src.Pip >= maxResultPip || src.Pip >= MaxPip) return false;
+
+            var resultType = (TowerType)_rng.Next(TowerTypeCount);
+            var merged = new TowerUnit(_nextTowerId++, resultType, src.Pip + 1)
+            {
+                Targeting = dest.Targeting
+            };
+            _slots[toSlot] = merged;
+            _slots[fromSlot] = null;
+
+            record = new AutoMergeRecord(fromSlot, toSlot, merged);
+            return true;
+        }
+
+        public bool TryAutoMergeOnePairBelowPip(int maxResultPip, GamePhase phase, out AutoMergeRecord record)
+        {
+            record = default;
+            if (FindAutoMergeBatchBelowPip(maxResultPip, phase, 1, _singleBatchScratch) == 0)
+            {
+                return false;
+            }
+            AutoMergePairCandidate pair = _singleBatchScratch[0];
+            return TryExecuteAutoMergePair(pair.FromSlot, pair.ToSlot, maxResultPip, phase, out record);
         }
 
         public int AutoMergeBelowPip(int maxResultPip, GamePhase phase, List<AutoMergeRecord> results = null)

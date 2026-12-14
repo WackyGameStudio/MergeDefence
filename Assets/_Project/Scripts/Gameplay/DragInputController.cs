@@ -92,6 +92,12 @@ namespace MergeDefence.Gameplay
                 return;
             }
 
+            if (_game.IsAutoMerging)
+            {
+                if (_dragFromSlot >= 0) CancelDrag();
+                return;
+            }
+
             Pointer pointer = Pointer.current;
             if (pointer == null) return;
 

@@ -46,7 +46,9 @@ namespace MergeDefence.Gameplay
         private float _animTimer;
         private float _animDuration = 0.22f;
         private bool _animIsPopIn;
+        private bool _animIsMagnetSnap;
         private bool _isDragging;
+        private bool _isMagnetAnimating;
         private bool _isOnPrimeSlot;
         private int _lastPip = -1;
 
@@ -285,21 +287,63 @@ namespace MergeDefence.Gameplay
         public void PlayPopIn()
         {
             _animIsPopIn = true;
+            _animIsMagnetSnap = false;
             _animDuration = 0.28f;
+            _animTimer = _animDuration;
+        }
+
+        public void PlayMagnetSnapImpact()
+        {
+            _animIsPopIn = false;
+            _animIsMagnetSnap = true;
+            _animDuration = 0.24f;
             _animTimer = _animDuration;
         }
 
         public void PlayAttackRecoil()
         {
-            if (_animIsPopIn && _animTimer > 0.08f) return;
+            if ((_animIsPopIn || _animIsMagnetSnap) && _animTimer > 0.08f) return;
             _animIsPopIn = false;
+            _animIsMagnetSnap = false;
             _animDuration = 0.13f;
             _animTimer = _animDuration;
         }
 
+        public void SetMagnetAnimating(bool active, bool elevated)
+        {
+            _isMagnetAnimating = active;
+            bool raise = active && elevated;
+            int baseOrder = raise ? 32 : 10;
+            int pipOrder = raise ? 34 : 12;
+            if (_baseRenderer != null) _baseRenderer.sortingOrder = baseOrder;
+            if (_shadowRenderer != null) _shadowRenderer.enabled = !active;
+            if (_primeStarBadge != null) _primeStarBadge.sortingOrder = raise ? 37 : 15;
+            for (int i = 0; i < _pipRenderers.Count; i++)
+            {
+                if (_pipRenderers[i] != null) _pipRenderers[i].sortingOrder = pipOrder;
+            }
+            for (int s = 0; s < _skillDots.Length; s++)
+            {
+                if (_skillDots[s] != null) _skillDots[s].sortingOrder = raise ? 36 : 14;
+            }
+            if (!active)
+            {
+                transform.rotation = Quaternion.identity;
+                transform.localScale = new Vector3(BaseUnitScale, BaseUnitScale, 1f);
+            }
+        }
+
+        public void ApplyMagnetTransform(Vector3 worldPos, float scaleX, float scaleY, float angleDeg)
+        {
+            float unitScale = BaseUnitScale;
+            transform.position = worldPos;
+            transform.localScale = new Vector3(scaleX * unitScale, scaleY * unitScale, 1f);
+            transform.rotation = Quaternion.Euler(0f, 0f, angleDeg);
+        }
+
         public void TickVisual(float dt)
         {
-            if (_isDragging) return;
+            if (_isDragging || _isMagnetAnimating) return;
 
             float unitScale = BaseUnitScale;
             if (_animTimer > 0f)
@@ -310,6 +354,14 @@ namespace MergeDefence.Gameplay
                 {
                     float s = Mathf.LerpUnclamped(0.45f, 1.0f, Ease.OutBack(progress)) * unitScale;
                     transform.localScale = new Vector3(s, s, 1f);
+                }
+                else if (_animIsMagnetSnap)
+                {
+                    float decay = Mathf.Exp(-progress * 5.2f);
+                    float wave = Mathf.Cos(progress * Mathf.PI * 2.5f);
+                    float sx = (1f + 0.28f * decay * wave) * unitScale;
+                    float sy = (1f - 0.24f * decay * wave) * unitScale;
+                    transform.localScale = new Vector3(sx, sy, 1f);
                 }
                 else
                 {
@@ -350,7 +402,7 @@ namespace MergeDefence.Gameplay
             ITowerSkillHost skillHost = null,
             bool isPrimeSlot = false)
         {
-            if (Unit == null || _isDragging || balloons == null) return;
+            if (Unit == null || _isDragging || _isMagnetAnimating || balloons == null) return;
 
             if (_speedBuffTimer > 0f)
             {
