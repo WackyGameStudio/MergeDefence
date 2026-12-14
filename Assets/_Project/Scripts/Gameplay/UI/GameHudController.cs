@@ -29,10 +29,9 @@ namespace MergeDefence.Gameplay.UI
         private static readonly Color InkDark = new Color(0.102f, 0.169f, 0.157f, 1f);         // #1A2B28
         private static readonly Color InkMuted = new Color(0.322f, 0.408f, 0.388f, 1f);        // #526863
         private static readonly Color SlateMuted = new Color(0.561f, 0.663f, 0.635f, 1f);      // #8FA9A2
-        private static readonly Color OutlineInk = new Color(0.043f, 0.086f, 0.078f, 1f);      // #0B1614
 
         private static readonly Color AccentGold = new Color(0.898f, 0.663f, 0.220f, 1f);      // #E5A938
-        private static readonly Color AccentCaramelBtn = new Color(0.843f, 0.565f, 0.125f, 1f);// #D79020 (richer CTA fill for crisp white label)
+        private static readonly Color AccentCaramelBtn = new Color(0.796f, 0.502f, 0.086f, 1f);// #CB8016 (richer CTA fill for crisp white label)
         private static readonly Color AccentEmerald = new Color(0.137f, 0.643f, 0.333f, 1f);   // #23A455
         private static readonly Color AccentTeal = new Color(0.161f, 0.537f, 0.769f, 1f);      // #2989C4
         private static readonly Color AccentCrimson = new Color(0.863f, 0.282f, 0.282f, 1f);   // #DC4848
@@ -54,8 +53,6 @@ namespace MergeDefence.Gameplay.UI
         private TMP_FontAsset _displayFont;
         private TMP_FontAsset _uiBoldFont;
         private TMP_FontAsset _uiSemiFont;
-        private Material _displayOutlineMat;
-        private Material _uiBoldOutlineMat;
 
         private GameSpriteCatalog _catalog;
         private Sprite _cleanRounded;
@@ -77,6 +74,7 @@ namespace MergeDefence.Gameplay.UI
         private int _lastObservedLives = -1;
         private float _spPopTimer;
         private float _livesPopTimer;
+        private TextMeshProUGUI _topHelpBtnText;
         private TextMeshProUGUI _topLangBtnText;
         private UnityEngine.UI.Image _muteBtnFace;
         private UnityEngine.UI.Image _muteIconImg;
@@ -196,10 +194,9 @@ namespace MergeDefence.Gameplay.UI
         private bool _wasTitleVisible;
         private TextMeshProUGUI _brandKickerText;
         private TextMeshProUGUI _titleSubText;
-        private TextMeshProUGUI _howToHeaderText;
+        private TextMeshProUGUI _titleModeTagText;
         private TextMeshProUGUI _titleLangBtnText;
-        private readonly TextMeshProUGUI[] _coreLoopTitles = new TextMeshProUGUI[3];
-        private readonly TextMeshProUGUI[] _coreLoopSubs = new TextMeshProUGUI[3];
+        private TextMeshProUGUI _titleHelpBtnText;
         private TextMeshProUGUI _lbHeadingText;
         private readonly TextMeshProUGUI[] _lbHeaderCols = new TextMeshProUGUI[5];
         private RectTransform _lbHeaderColsRt;
@@ -244,6 +241,27 @@ namespace MergeDefence.Gameplay.UI
         private TextMeshProUGUI _resultLeaderboardBtnText;
         private TextMeshProUGUI _resultPlayAgainBtnText;
         private bool _scoreSubmittedThisRun;
+
+        // Help Overlay
+        private GameObject _helpOverlay;
+        private RectTransform _helpCardRt;
+        private CanvasGroup _helpCg;
+        private float _helpPopTimer;
+        private TextMeshProUGUI _helpKickerText;
+        private TextMeshProUGUI _helpTitleText;
+        private TextMeshProUGUI _helpCloseTopText;
+        private TextMeshProUGUI _helpCloseBottomText;
+        private TextMeshProUGUI _helpFooterTipText;
+        private TextMeshProUGUI _helpLeftHeadingText;
+        private TextMeshProUGUI _helpRightHeadingText;
+        private readonly TextMeshProUGUI[] _helpActionBadges = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _helpActionTitles = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _helpActionDescs = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _helpDiceNames = new TextMeshProUGUI[5];
+        private readonly TextMeshProUGUI[] _helpDiceRoles = new TextMeshProUGUI[5];
+        private readonly TextMeshProUGUI[] _helpDiceDescs = new TextMeshProUGUI[5];
+        private TextMeshProUGUI _helpTipsTitleText;
+        private TextMeshProUGUI _helpTipsDescText;
 
         public void SetGameManager(GameManager gm)
         {
@@ -299,8 +317,6 @@ namespace MergeDefence.Gameplay.UI
 
         private void OnDestroy()
         {
-            if (_displayOutlineMat != null) Destroy(_displayOutlineMat);
-            if (_uiBoldOutlineMat != null) Destroy(_uiBoldOutlineMat);
         }
 
         private void HandleLanguageChanged(GameLanguage _)
@@ -319,6 +335,11 @@ namespace MergeDefence.Gameplay.UI
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+
+            if (_helpOverlay != null && _helpOverlay.activeSelf && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                HideHelpOverlay();
+            }
 
             if (IsTooltipPinned && Pointer.current != null && Pointer.current.press.wasPressedThisFrame)
             {
@@ -397,6 +418,7 @@ namespace MergeDefence.Gameplay.UI
             // Overlay OutBack pop-in transitions
             TickOverlayTransition(_titleOverlay, _titleCardRt, _titleCg, ref _titlePopTimer, dt);
             TickOverlayTransition(_resultOverlay, _resultCardRt, _resultCg, ref _resultPopTimer, dt);
+            TickOverlayTransition(_helpOverlay, _helpCardRt, _helpCg, ref _helpPopTimer, dt);
 
             // Center Milestone Banner animation
             TickMilestoneBanner(dt);
@@ -439,7 +461,7 @@ namespace MergeDefence.Gameplay.UI
             if (_milestoneBorderImg != null) _milestoneBorderImg.color = accent;
             if (_milestoneTopAccentBar != null) _milestoneTopAccentBar.color = accent;
             if (_milestoneBottomAccentBar != null) _milestoneBottomAccentBar.color = new Color(accent.r, accent.g, accent.b, 0.55f);
-            if (_milestoneBadgeBg != null) _milestoneBadgeBg.color = Color.Lerp(accent, new Color(0.05f, 0.10f, 0.09f, 1f), 0.25f);
+            if (_milestoneBadgeBg != null) _milestoneBadgeBg.color = Color.Lerp(accent, new Color(0.05f, 0.10f, 0.09f, 1f), 0.34f);
             if (_milestoneBadgeText != null) _milestoneBadgeText.text = string.IsNullOrEmpty(data.Badge) ? "★" : data.Badge;
 
             _milestoneTitleText.text = data.Title;
@@ -654,33 +676,6 @@ namespace MergeDefence.Gameplay.UI
         {
             switch (actionIndex)
             {
-                case 0:
-                    ShowActionTooltip(
-                        GameLocalization.L("명당 셔플", "PRIME SLOT REROLL"),
-                        GameLocalization.L("준비 전용", "PREP ONLY"),
-                        AccentTeal,
-                        GameLocalization.L(
-                            "활성화된 ★명당(공격+15%·공속+15%·사거리+10%)의 위치를 무작위 재추첨합니다! 시작 시 1곳, 10웨이브마다 +1곳씩 늘어나며 비용은 매 웨이브 15 SP로 초기화됩니다.",
-                            "Rerolls all active ★Prime slots (+15% DMG, +15% SPD, +10% RNG) to new grid positions! Start with 1 Prime slot and gain +1 every 10 waves. Cost resets to 15 SP each wave."));
-                    break;
-                case 1:
-                    ShowActionTooltip(
-                        GameLocalization.L("다음 웨이브 시작", "START NEXT WAVE"),
-                        GameLocalization.L("출격", "WAVE"),
-                        AccentEmerald,
-                        GameLocalization.L(
-                            $"다음 풍선 웨이브를 시작합니다! 전투 중엔 배치가 고정되며, 클리어 시 자리 이동 {EconomyState.FreeRelocatesPerPrep}회가 충전됩니다.",
-                            $"Launches the next balloon wave! Towers stay fixed during combat; clear the wave to restore {EconomyState.FreeRelocatesPerPrep} moves."));
-                    break;
-                case 2:
-                    ShowActionTooltip(
-                        GameLocalization.L("타워 소환", "SUMMON TOWER"),
-                        GameLocalization.L("1성 소환", "1-PIP"),
-                        AccentGold,
-                        GameLocalization.L(
-                            "빈 슬롯에 무작위 1성 타워 1개를 소환합니다. 같은 타워를 드래그해 합성하면 ★3/4/5 스킬과 ★7까지 진화합니다!",
-                            "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to ★3/4/5 Skills & ★7!"));
-                    break;
                 case 3:
                     ShowActionTooltip(
                         GameLocalization.L("공격 대상 · 선두", "TARGET · FIRST"),
@@ -708,6 +703,36 @@ namespace MergeDefence.Gameplay.UI
                             "이 타워에서 물리적 거리가 가장 가까운 적을 먼저 공격합니다. 명당 코너나 얼음·폭탄 타워에 유리!",
                             "Targets the enemy physically closest to this tower. Great for corners & Ice/Bomb!"));
                     break;
+            }
+        }
+
+        public void ShowHelpOverlay()
+        {
+            EnsureBuilt();
+            HideTooltip();
+            if (_helpOverlay == null) return;
+            _helpOverlay.SetActive(true);
+            _helpPopTimer = 0.24f;
+            if (_helpCardRt != null) _helpCardRt.localScale = new Vector3(0.86f, 0.86f, 1f);
+            if (_helpCg != null) _helpCg.alpha = 0f;
+            if (gameManager != null) gameManager.IsHelpPaused = true;
+        }
+
+        public void HideHelpOverlay()
+        {
+            if (_helpOverlay != null) _helpOverlay.SetActive(false);
+            if (gameManager != null) gameManager.IsHelpPaused = false;
+        }
+
+        public void ToggleHelpOverlay()
+        {
+            if (_helpOverlay != null && _helpOverlay.activeSelf)
+            {
+                HideHelpOverlay();
+            }
+            else
+            {
+                ShowHelpOverlay();
             }
         }
 
@@ -777,21 +802,24 @@ namespace MergeDefence.Gameplay.UI
             }
             RefreshInspector();
 
+            if (_topHelpBtnText != null) _topHelpBtnText.text = ko ? "? 도움말" : "? HELP";
+            if (_titleHelpBtnText != null) _titleHelpBtnText.text = ko ? "? 게임 도움말" : "? HOW TO PLAY";
+
             if (_brandKickerText != null) _brandKickerText.text = ko ? "캐주얼 머지 디펜스" : "CASUAL MERGE TD";
             if (_titleSubText != null)
             {
                 _titleSubText.text = ko
-                    ? "주사위를 합쳐 ★스킬을 해금하고,\n웨이브 사이 명당(★)에 재배치하세요!"
-                    : "Roll, merge for ★Skills, and reposition\non golden ★Prime slots between waves.";
+                    ? "주사위를 합쳐 ★스킬을 터뜨리고,\n명당(★) 재배치로 판을 뒤집는\n짜릿한 캐주얼 머지 디펜스"
+                    : "Merge dice to unleash ★Skills,\nreposition on golden ★Prime slots,\nand turn the tide every wave.";
             }
-            if (_howToHeaderText != null) _howToHeaderText.text = ko ? "게임 방법" : "HOW TO PLAY";
+            if (_titleModeTagText != null)
+            {
+                _titleModeTagText.text = ko
+                    ? "W1–50 캠페인  ·  W51–60 에이펙스  ·  랭킹 경쟁"
+                    : "W1–50 CAMPAIGN  ·  W51–60 APEX  ·  RANKINGS";
+            }
 
-            if (_coreLoopTitles[0] != null) _coreLoopTitles[0].text = ko ? "1. 소환 & 머지" : "1. ROLL & MERGE";
-            if (_coreLoopSubs[0] != null) _coreLoopSubs[0].text = ko ? "★3~7 스킬 해금 · 5종 주사위 진화" : "Unlock ★3–7 Skills across 5 dice";
-            if (_coreLoopTitles[1] != null) _coreLoopTitles[1].text = ko ? "2. 명당 재배치" : "2. REPOSITION";
-            if (_coreLoopSubs[1] != null) _coreLoopSubs[1].text = ko ? "★명당(+15% 화력·사거리) · 10W마다 +1 · 셔플" : "★Prime (+15% DPS/SPD) · +1 every 10W · Reroll";
-            if (_coreLoopTitles[2] != null) _coreLoopTitles[2].text = ko ? "3. W1–60 방어" : "3. DEFEND W1–60";
-            if (_coreLoopSubs[2] != null) _coreLoopSubs[2].text = ko ? "보스 격파 · 랭킹 등록 도전" : "Defeat bosses & climb the board";
+            ApplyHelpLocalizedTexts(ko);
 
             if (_lbHeadingText != null) _lbHeadingText.text = ko ? "리더보드" : "LEADERBOARD";
 
@@ -856,6 +884,7 @@ namespace MergeDefence.Gameplay.UI
             _wasTitleVisible = showTitle;
 
             bool isResult = phase == GamePhase.Victory || phase == GamePhase.GameOver;
+            if (isResult) HideHelpOverlay();
             _resultOverlay.SetActive(isResult);
             if (isResult && !_wasResultVisible)
             {
@@ -879,7 +908,7 @@ namespace MergeDefence.Gameplay.UI
                     _resultTitleText.text = firstCampaignWin
                         ? (ko ? "캠페인 승리!" : "CAMPAIGN VICTORY!")
                         : (ko ? "에이펙스 정복!" : "APEX VICTORY!");
-                    _resultTitleText.color = firstCampaignWin ? AccentEmerald : AccentGold;
+                    _resultTitleText.color = firstCampaignWin ? AccentEmerald : AccentCaramelBtn;
                     _resultDescText.text = firstCampaignWin
                         ? (ko
                             ? $"{WaveDatabase.TotalCampaignWaves} 웨이브 정복! 랭킹을 등록하거나 극한 +10W (51-60)에 도전하세요."
@@ -1282,6 +1311,7 @@ namespace MergeDefence.Gameplay.UI
             BuildMilestoneBanner();
             BuildTitleOverlay();
             BuildResultOverlay();
+            BuildHelpOverlay();
             ApplyLocalizedStaticTexts();
         }
 
@@ -1295,37 +1325,6 @@ namespace MergeDefence.Gameplay.UI
 
             _uiSemiFont = Resources.Load<TMP_FontAsset>("Fonts/Font_UiSemi_SDF");
             if (_uiSemiFont == null) _uiSemiFont = _uiBoldFont;
-
-            if (_displayFont != null && _displayFont.material != null)
-            {
-                _displayOutlineMat = new Material(_displayFont.material);
-                ConfigureOutlineMaterial(_displayOutlineMat, 0.25f, 0.72f, -0.48f, 0.12f, 0.20f);
-            }
-
-            if (_uiBoldFont != null && _uiBoldFont.material != null)
-            {
-                _uiBoldOutlineMat = new Material(_uiBoldFont.material);
-                ConfigureOutlineMaterial(_uiBoldOutlineMat, 0.14f, 0.42f, -0.32f, 0.04f, 0.18f);
-            }
-        }
-
-        private static void ConfigureOutlineMaterial(
-            Material mat,
-            float outlineWidth,
-            float underlayAlpha,
-            float underlayOffsetY,
-            float underlayDilate,
-            float underlaySoftness)
-        {
-            mat.EnableKeyword(ShaderUtilities.Keyword_Outline);
-            mat.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-            if (mat.HasProperty(ShaderUtilities.ID_OutlineWidth)) mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
-            if (mat.HasProperty(ShaderUtilities.ID_OutlineColor)) mat.SetColor(ShaderUtilities.ID_OutlineColor, OutlineInk);
-            if (mat.HasProperty(ShaderUtilities.ID_UnderlayColor)) mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.03f, 0.06f, 0.05f, underlayAlpha));
-            if (mat.HasProperty(ShaderUtilities.ID_UnderlayOffsetX)) mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
-            if (mat.HasProperty(ShaderUtilities.ID_UnderlayOffsetY)) mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, underlayOffsetY);
-            if (mat.HasProperty(ShaderUtilities.ID_UnderlayDilate)) mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, underlayDilate);
-            if (mat.HasProperty(ShaderUtilities.ID_UnderlaySoftness)) mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, underlaySoftness);
         }
 
         private void BuildFloatingTextLayer()
@@ -1334,7 +1333,7 @@ namespace MergeDefence.Gameplay.UI
             go.transform.SetParent(transform, false);
             StretchFull(go.GetComponent<RectTransform>());
             _floatingTexts = go.GetComponent<FloatingTextManager>();
-            _floatingTexts.Initialize(_displayFont, _displayOutlineMat, Camera.main, GetComponent<RectTransform>());
+            _floatingTexts.Initialize(_displayFont, null, Camera.main, GetComponent<RectTransform>());
             if (gameManager != null)
             {
                 gameManager.SetFloatingTextManager(_floatingTexts);
@@ -1369,14 +1368,14 @@ namespace MergeDefence.Gameplay.UI
 
             RectTransform wavePill = CreateFramedPanel("WavePill", leftRt, PillBorder, PillFill, 1.5f, false, out _);
             SetLayoutSize(wavePill.gameObject, 184f, 46f);
-            _waveText = CreateTmpLabel("WaveText", wavePill, "WAVE 1/50", 21f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _waveText = CreateTmpLabel("WaveText", wavePill, "WAVE 1/50", 21f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             StretchFull(_waveText.rectTransform);
 
             RectTransform phaseRt = CreatePanel("PhaseMovePill", leftRt, _cleanCapsule, AccentTeal);
             SetLayoutSize(phaseRt.gameObject, 304f, 46f);
             _phaseMoveBg = phaseRt.GetComponent<UnityEngine.UI.Image>();
             _phaseMoveBg.raycastTarget = false;
-            _phaseMoveText = CreateTmpLabel("PhaseMoveText", phaseRt, "PREP  ·  MOVES (2/2)", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _phaseMoveText = CreateTmpLabel("PhaseMoveText", phaseRt, "PREP  ·  MOVES (2/2)", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             _phaseMoveText.richText = true;
             StretchFull(_phaseMoveText.rectTransform);
             _phaseMoveText.rectTransform.offsetMin = new Vector2(10f, 0f);
@@ -1405,7 +1404,7 @@ namespace MergeDefence.Gameplay.UI
             _spPillRt = CreateIconStatPill("SpPill", centerRt, _catalog != null ? _catalog.UiIconCoin : null,
                 "100", "SP", AccentGold, 176f, true, out _spText);
 
-            // Right Zone: Lang Toggle + Mute + Speed + Restart
+            // Right Zone: Help + Lang Toggle + Mute + Speed + Restart
             var rightGo = new GameObject("RightZone", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             rightGo.transform.SetParent(bar, false);
             var rightRt = rightGo.GetComponent<RectTransform>();
@@ -1413,7 +1412,7 @@ namespace MergeDefence.Gameplay.UI
             rightRt.anchorMax = new Vector2(1f, 0.5f);
             rightRt.pivot = new Vector2(1f, 0.5f);
             rightRt.anchoredPosition = new Vector2(-14f, 0f);
-            rightRt.sizeDelta = new Vector2(354f, 48f);
+            rightRt.sizeDelta = new Vector2(462f, 48f);
             var rightHlg = rightGo.GetComponent<HorizontalLayoutGroup>();
             rightHlg.spacing = 8f;
             rightHlg.childAlignment = TextAnchor.MiddleRight;
@@ -1421,6 +1420,9 @@ namespace MergeDefence.Gameplay.UI
             rightHlg.childControlHeight = false;
             rightHlg.childForceExpandWidth = false;
             rightHlg.childForceExpandHeight = false;
+
+            CreateArcadeButton("HelpBtn", rightRt, "? 도움말", 14f, PillFill, 100f, 46f,
+                ToggleHelpOverlay, false, out _, out _topHelpBtnText);
 
             CreateArcadeButton("TopLangBtn", rightRt, "한 | EN", 14f, PillFill, 82f, 46f,
                 ToggleLanguageAndSave, false, out _, out _topLangBtnText);
@@ -1478,7 +1480,7 @@ namespace MergeDefence.Gameplay.UI
 
             float rightPad = string.IsNullOrEmpty(unitSuffix) ? -12f : -40f;
             TextAlignmentOptions valAlign = rightAlignVal ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
-            label = CreateTmpLabel("Val", pill, initialText, 26f, valAlign, textColor, _displayFont, _displayOutlineMat);
+            label = CreateTmpLabel("Val", pill, initialText, 26f, valAlign, textColor, _displayFont, null);
             label.rectTransform.anchorMin = Vector2.zero;
             label.rectTransform.anchorMax = Vector2.one;
             label.rectTransform.offsetMin = new Vector2(46f, 0f);
@@ -1535,7 +1537,7 @@ namespace MergeDefence.Gameplay.UI
             _bossFillImg.color = AccentCrimson;
             _bossFillImg.raycastTarget = false;
 
-            _bossLabelText = CreateTmpLabel("BossLabel", bar, "ZOMG", 21f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _bossLabelText = CreateTmpLabel("BossLabel", bar, "ZOMG", 21f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             StretchFull(_bossLabelText.rectTransform);
             _bossBarObj.SetActive(false);
         }
@@ -1571,7 +1573,7 @@ namespace MergeDefence.Gameplay.UI
             _inspectorIcon.preserveAspect = true;
             _inspectorIcon.raycastTarget = false;
 
-            _inspectorInfoText = CreateTmpLabel("Info", leftRt, "DART", 18f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _inspectorInfoText = CreateTmpLabel("Info", leftRt, "DART", 18f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, null);
             _inspectorInfoText.overflowMode = TextOverflowModes.Ellipsis;
             _inspectorInfoText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _inspectorInfoText.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -1661,7 +1663,7 @@ namespace MergeDefence.Gameplay.UI
                 RectTransform chip = CreatePanel($"SkillChip_{s}", skillRt, _cleanRounded, CardFillLocked);
                 _skillChipBgs[s] = chip.GetComponent<UnityEngine.UI.Image>();
                 _skillChipBgs[s].raycastTarget = false;
-                _skillChipTexts[s] = CreateTmpLabel("Label", chip, "★3", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+                _skillChipTexts[s] = CreateTmpLabel("Label", chip, "★3", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
                 StretchFull(_skillChipTexts[s].rectTransform);
                 _skillChipTexts[s].rectTransform.offsetMin = new Vector2(8f, 0f);
                 _skillChipTexts[s].rectTransform.offsetMax = new Vector2(-8f, 0f);
@@ -1757,7 +1759,7 @@ namespace MergeDefence.Gameplay.UI
                 iconImg.raycastTarget = false;
                 if (_catalog != null) iconImg.sprite = _catalog.GetTowerSprite(type);
 
-                TextMeshProUGUI title = CreateTmpLabel("Name", cardRt, type.ToString().ToUpper(), 17f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+                TextMeshProUGUI title = CreateTmpLabel("Name", cardRt, type.ToString().ToUpper(), 17f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, null);
                 title.rectTransform.anchorMin = new Vector2(0f, 1f);
                 title.rectTransform.anchorMax = new Vector2(1f, 1f);
                 title.rectTransform.pivot = new Vector2(0f, 1f);
@@ -1844,17 +1846,7 @@ namespace MergeDefence.Gameplay.UI
 
             // 1. Shuffle Arcade Button (192x116)
             _shuffleBtn = CreateArcadeButton("ShuffleBtn", bar, string.Empty, 16f, AccentTeal, 192f, 116f,
-                () => gameManager?.TryShuffle(), false, out _shuffleBtnFace, out _,
-                hovered =>
-                {
-                    if (hovered)
-                    {
-                        if (!_isTooltipPinned) ShowActionTooltipByIndex(0);
-                    }
-                    else if (!_isTooltipPinned)
-                        HideTooltip();
-                },
-                () => PinActionTooltip(0));
+                () => gameManager?.TryShuffle(), false, out _shuffleBtnFace, out _);
 
             var shTop = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             shTop.transform.SetParent(_shuffleBtnFace.transform, false);
@@ -1882,7 +1874,7 @@ namespace MergeDefence.Gameplay.UI
                 shImg.raycastTarget = false;
             }
 
-            _shuffleTitleText = CreateTmpLabel("Title", shTopRt, "SHUFFLE", 16f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _shuffleTitleText = CreateTmpLabel("Title", shTopRt, "SHUFFLE", 16f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             SetLayoutSize(_shuffleTitleText.gameObject, 96f, 26f);
 
             RectTransform shCostPill = CreatePanel("CostPill", _shuffleBtnFace.transform, _cleanCapsule, new Color(0f, 0f, 0f, 0.25f));
@@ -1902,19 +1894,9 @@ namespace MergeDefence.Gameplay.UI
 
             // 2. Next Wave Arcade Button (252x116)
             _nextWaveBtn = CreateArcadeButton("NextWaveBtn", bar, string.Empty, 28f, AccentEmerald, 252f, 116f,
-                () => gameManager?.StartNextWave(), true, out _nextWaveBtnFace, out _,
-                hovered =>
-                {
-                    if (hovered)
-                    {
-                        if (!_isTooltipPinned) ShowActionTooltipByIndex(1);
-                    }
-                    else if (!_isTooltipPinned)
-                        HideTooltip();
-                },
-                () => PinActionTooltip(1));
+                () => gameManager?.StartNextWave(), true, out _nextWaveBtnFace, out _);
 
-            _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 28f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 28f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             _nextWaveTitleText.rectTransform.anchorMin = new Vector2(0f, 0.36f);
             _nextWaveTitleText.rectTransform.anchorMax = new Vector2(1f, 0.90f);
             _nextWaveTitleText.rectTransform.offsetMin = new Vector2(8f, 0f);
@@ -1928,19 +1910,9 @@ namespace MergeDefence.Gameplay.UI
 
             // 3. Hero Summon Arcade Button (294x116)
             _summonBtn = CreateArcadeButton("SummonBtn", bar, string.Empty, 31f, AccentCaramelBtn, 294f, 116f,
-                () => gameManager?.TrySummon(), true, out _summonBtnFace, out _,
-                hovered =>
-                {
-                    if (hovered)
-                    {
-                        if (!_isTooltipPinned) ShowActionTooltipByIndex(2);
-                    }
-                    else if (!_isTooltipPinned)
-                        HideTooltip();
-                },
-                () => PinActionTooltip(2));
+                () => gameManager?.TrySummon(), true, out _summonBtnFace, out _);
 
-            _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 31f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 31f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             _summonTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
             _summonTitleText.rectTransform.anchorMax = new Vector2(1f, 0.94f);
             _summonTitleText.rectTransform.offsetMin = Vector2.zero;
@@ -1972,7 +1944,7 @@ namespace MergeDefence.Gameplay.UI
                 coinImg.raycastTarget = false;
             }
 
-            _summonCostText = CreateTmpLabel("SumCost", sumPill, "10 SP", 21f, TextAlignmentOptions.MidlineLeft, new Color(0.996f, 0.941f, 0.541f, 1f), _displayFont, _displayOutlineMat);
+            _summonCostText = CreateTmpLabel("SumCost", sumPill, "10 SP", 21f, TextAlignmentOptions.MidlineLeft, new Color(0.996f, 0.941f, 0.541f, 1f), _displayFont, null);
             SetLayoutSize(_summonCostText.gameObject, 78f, 30f);
         }
 
@@ -2019,7 +1991,7 @@ namespace MergeDefence.Gameplay.UI
             roleRt.sizeDelta = new Vector2(180f, 34f);
             roleRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
             _tooltipRoleBg = roleRt.GetComponent<UnityEngine.UI.Image>();
-            _tooltipRoleText = CreateTmpLabel("RoleText", roleRt, "FAST DPS", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _tooltipRoleText = CreateTmpLabel("RoleText", roleRt, "FAST DPS", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             StretchFull(_tooltipRoleText.rectTransform);
 
             _tooltipStatsText = CreateTmpLabel("Stats", card, "LV.1 -> LV.2", 16f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
@@ -2068,7 +2040,7 @@ namespace MergeDefence.Gameplay.UI
                 badgeRt.sizeDelta = new Vector2(62f, 30f);
                 badgeRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
                 _tooltipSkillBadges[i] = badgeRt.GetComponent<UnityEngine.UI.Image>();
-                _tooltipSkillBadgeTexts[i] = CreateTmpLabel("Star", badgeRt, $"★{i + 3}", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+                _tooltipSkillBadgeTexts[i] = CreateTmpLabel("Star", badgeRt, $"★{i + 3}", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
                 StretchFull(_tooltipSkillBadgeTexts[i].rectTransform);
 
                 _tooltipSkillNameTexts[i] = CreateTmpLabel("SkillName", rowRt, "Skill", 16f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
@@ -2107,7 +2079,7 @@ namespace MergeDefence.Gameplay.UI
             rt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
             fillImg.raycastTarget = false;
             _toastRect = rt;
-            _toastText = CreateTmpLabel("ToastText", rt, string.Empty, 18f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _toastText = CreateTmpLabel("ToastText", rt, string.Empty, 18f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             StretchFull(_toastText.rectTransform);
             _toastObj = rt.gameObject;
             _toastObj.SetActive(false);
@@ -2181,7 +2153,7 @@ namespace MergeDefence.Gameplay.UI
             _milestoneBadgeBg = badgeRt.GetComponent<UnityEngine.UI.Image>();
             _milestoneBadgeBg.raycastTarget = false;
 
-            _milestoneBadgeText = CreateTmpLabel("BadgeText", badgeRt, "★ PERFECT DEFENSE", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _milestoneBadgeText = CreateTmpLabel("BadgeText", badgeRt, "★ PERFECT DEFENSE", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             _milestoneBadgeText.enableAutoSizing = true;
             _milestoneBadgeText.fontSizeMin = 12f;
             _milestoneBadgeText.fontSizeMax = 15f;
@@ -2189,7 +2161,7 @@ namespace MergeDefence.Gameplay.UI
             _milestoneBadgeText.rectTransform.offsetMin = new Vector2(12f, 0f);
             _milestoneBadgeText.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
-            _milestoneTitleText = CreateTmpLabel("Title", frameRt, "WAVE 1 PERFECT CLEAR!", 40f, TextAlignmentOptions.Midline, AccentGold, _displayFont, _displayOutlineMat);
+            _milestoneTitleText = CreateTmpLabel("Title", frameRt, "WAVE 1 PERFECT CLEAR!", 40f, TextAlignmentOptions.Midline, AccentGold, _displayFont, null);
             _milestoneTitleText.enableAutoSizing = true;
             _milestoneTitleText.fontSizeMin = 24f;
             _milestoneTitleText.fontSizeMax = 42f;
@@ -2269,70 +2241,55 @@ namespace MergeDefence.Gameplay.UI
             langRt.anchoredPosition = new Vector2(-24f, -16f);
             if (_titleLangBtnText != null) _titleLangBtnText.richText = true;
 
-            TextMeshProUGUI title = CreateTmpLabel("TitleText", leftSector, "DICE POP DEFENSE", 32f, TextAlignmentOptions.MidlineLeft, AccentGold, _displayFont, _displayOutlineMat);
+            TextMeshProUGUI title = CreateTmpLabel("TitleText", leftSector, "DICE POP\nDEFENSE", 36f, TextAlignmentOptions.TopLeft, AccentGold, _displayFont, null);
+            title.textWrappingMode = TextWrappingModes.Normal;
+            title.lineSpacing = -6f;
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
-            title.rectTransform.offsetMin = new Vector2(24f, -100f);
-            title.rectTransform.offsetMax = new Vector2(-24f, -54f);
+            title.rectTransform.offsetMin = new Vector2(24f, -156f);
+            title.rectTransform.offsetMax = new Vector2(-24f, -62f);
 
-            _titleSubText = CreateTmpLabel("Subtitle", leftSector, "Roll, merge for ★Skills", 13f, TextAlignmentOptions.TopLeft, new Color(0.714f, 0.800f, 0.776f, 1f), _uiSemiFont, null);
+            RectTransform brandAccentBar = CreatePanel("BrandAccentBar", leftSector, _fallbackFlat, AccentGold);
+            brandAccentBar.anchorMin = new Vector2(0f, 1f);
+            brandAccentBar.anchorMax = new Vector2(0f, 1f);
+            brandAccentBar.pivot = new Vector2(0f, 1f);
+            brandAccentBar.anchoredPosition = new Vector2(24f, -168f);
+            brandAccentBar.sizeDelta = new Vector2(72f, 3f);
+            brandAccentBar.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            _titleSubText = CreateTmpLabel("Subtitle", leftSector, "Core fun pitch", 17.5f, TextAlignmentOptions.TopLeft, new Color(0.88f, 0.94f, 0.92f, 1f), _uiSemiFont, null);
             _titleSubText.textWrappingMode = TextWrappingModes.Normal;
             _titleSubText.overflowMode = TextOverflowModes.Overflow;
+            _titleSubText.lineSpacing = 9f;
             _titleSubText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _titleSubText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _titleSubText.rectTransform.offsetMin = new Vector2(24f, -152f);
-            _titleSubText.rectTransform.offsetMax = new Vector2(-24f, -104f);
+            _titleSubText.rectTransform.offsetMin = new Vector2(24f, -326f);
+            _titleSubText.rectTransform.offsetMax = new Vector2(-24f, -188f);
 
-            RectTransform leftDiv = CreatePanel("LeftDivider", leftSector, _fallbackFlat, DockBorder);
-            leftDiv.anchorMin = new Vector2(0f, 1f);
-            leftDiv.anchorMax = new Vector2(1f, 1f);
-            leftDiv.offsetMin = new Vector2(24f, -160f);
-            leftDiv.offsetMax = new Vector2(-24f, -159f);
-            leftDiv.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            RectTransform modeTagPill = CreateFramedPanel("ModeTagPill", leftSector, PillBorder, PillFill, 1.5f, true, out UnityEngine.UI.Image modeTagFill);
+            modeTagPill.anchorMin = new Vector2(0.5f, 1f);
+            modeTagPill.anchorMax = new Vector2(0.5f, 1f);
+            modeTagPill.pivot = new Vector2(0.5f, 1f);
+            modeTagPill.anchoredPosition = new Vector2(0f, -342f);
+            modeTagPill.sizeDelta = new Vector2(362f, 36f);
+            modeTagPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            modeTagFill.raycastTarget = false;
+            _titleModeTagText = CreateTmpLabel("ModeTagText", modeTagPill, "W1–50 CAMPAIGN  ·  W51–60 APEX", 12.5f, TextAlignmentOptions.Midline, AccentGold, _uiBoldFont, null);
+            _titleModeTagText.enableAutoSizing = true;
+            _titleModeTagText.fontSizeMin = 10.5f;
+            _titleModeTagText.fontSizeMax = 12.5f;
+            StretchFull(_titleModeTagText.rectTransform);
+            _titleModeTagText.rectTransform.offsetMin = new Vector2(10f, 0f);
+            _titleModeTagText.rectTransform.offsetMax = new Vector2(-10f, 0f);
 
-            _howToHeaderText = CreateTmpLabel("HowToHeader", leftSector, "HOW TO PLAY", 12f, TextAlignmentOptions.MidlineLeft, new Color(0.831f, 0.706f, 0.416f, 1f), _uiBoldFont, null);
-            _howToHeaderText.rectTransform.anchorMin = new Vector2(0f, 1f);
-            _howToHeaderText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _howToHeaderText.rectTransform.offsetMin = new Vector2(24f, -194f);
-            _howToHeaderText.rectTransform.offsetMax = new Vector2(-24f, -170f);
-
-            var howToGo = new GameObject("HowToList", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            howToGo.transform.SetParent(leftSector, false);
-            var htRt = howToGo.GetComponent<RectTransform>();
-            htRt.anchorMin = new Vector2(0f, 1f);
-            htRt.anchorMax = new Vector2(1f, 1f);
-            htRt.offsetMin = new Vector2(24f, -448f);
-            htRt.offsetMax = new Vector2(-24f, -202f);
-            var htVlg = howToGo.GetComponent<VerticalLayoutGroup>();
-            htVlg.spacing = 10f;
-            htVlg.childControlWidth = true;
-            htVlg.childControlHeight = false;
-            htVlg.childForceExpandWidth = true;
-            htVlg.childForceExpandHeight = false;
-
-            CreateCoreLoopCard(htRt, "Step1_Merge", 0,
-                new Color(0.220f, 0.365f, 0.337f, 1f), new Color(0.118f, 0.200f, 0.184f, 1f),
-                _catalog != null ? _catalog.GetTowerSprite(TowerType.Dart) : null, null,
-                new Color(0.953f, 0.969f, 0.961f, 1f));
-
-            CreateCoreLoopCard(htRt, "Step2_Move", 1,
-                new Color(0.451f, 0.376f, 0.196f, 1f), new Color(0.118f, 0.200f, 0.184f, 1f),
-                null, "★",
-                new Color(0.969f, 0.855f, 0.514f, 1f));
-
-            CreateCoreLoopCard(htRt, "Step3_Defend", 2,
-                new Color(0.220f, 0.365f, 0.337f, 1f), new Color(0.118f, 0.200f, 0.184f, 1f),
-                _catalog != null ? _catalog.GetTowerSprite(TowerType.Joker) : null, null,
-                new Color(0.678f, 0.922f, 0.784f, 1f));
-
-            // Quiet 5-Dice Showcase Strip above CTA
+            // Quiet 5-Dice Showcase Strip above CTAs
             var showcaseGo = new GameObject("TowerShowcaseFooter", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             showcaseGo.transform.SetParent(leftSector, false);
             var scRt = showcaseGo.GetComponent<RectTransform>();
             scRt.anchorMin = new Vector2(0f, 0f);
             scRt.anchorMax = new Vector2(1f, 0f);
-            scRt.offsetMin = new Vector2(24f, 98f);
-            scRt.offsetMax = new Vector2(-24f, 146f);
+            scRt.offsetMin = new Vector2(24f, 158f);
+            scRt.offsetMax = new Vector2(-24f, 206f);
             var scHlg = showcaseGo.GetComponent<HorizontalLayoutGroup>();
             scHlg.spacing = 6f;
             scHlg.childAlignment = TextAnchor.MiddleLeft;
@@ -2362,6 +2319,14 @@ namespace MergeDefence.Gameplay.UI
 
             _lbDiceMetaText = CreateTmpLabel("DiceMeta", scRt, "5 DICE  ·  15 ★SKILLS", 12.5f, TextAlignmentOptions.MidlineLeft, new Color(0.651f, 0.745f, 0.718f, 1f), _uiSemiFont, null);
             SetLayoutSize(_lbDiceMetaText.gameObject, 152f, 38f);
+
+            UnityEngine.UI.Button titleHelpBtn = CreateArcadeButton("TitleHelpBtn", leftSector, "? 게임 도움말", 15f, PillFill, 362f, 46f,
+                ShowHelpOverlay, false, out _, out _titleHelpBtnText);
+            var titleHelpRt = titleHelpBtn.GetComponent<RectTransform>();
+            titleHelpRt.anchorMin = new Vector2(0.5f, 0f);
+            titleHelpRt.anchorMax = new Vector2(0.5f, 0f);
+            titleHelpRt.pivot = new Vector2(0.5f, 0f);
+            titleHelpRt.anchoredPosition = new Vector2(0f, 96f);
 
             UnityEngine.UI.Button playBtn = CreateArcadeButton("PlayBtn", leftSector, "PLAY GAME", 28f, AccentEmerald, 362f, 64f, () =>
             {
@@ -2417,7 +2382,7 @@ namespace MergeDefence.Gameplay.UI
             SetLayoutSize(statusRt.gameObject, 148f, 32f);
             statusRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
             _lbStatusPill = statusRt.GetComponent<UnityEngine.UI.Image>();
-            _lbStatusText = CreateTmpLabel("StatusText", statusRt, "● LOCAL", 12.5f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _lbStatusText = CreateTmpLabel("StatusText", statusRt, "● LOCAL", 12.5f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             StretchFull(_lbStatusText.rectTransform);
 
             // Header Right: View All / Summary Toggle + Refresh Button
@@ -2574,67 +2539,6 @@ namespace MergeDefence.Gameplay.UI
             _lbJumpToMeBtn.gameObject.SetActive(false);
 
             RefreshLeaderboardTable();
-        }
-
-        private void CreateCoreLoopCard(
-            RectTransform parent,
-            string objName,
-            int index,
-            Color borderCol,
-            Color fillCol,
-            Sprite iconSprite,
-            string badgeSymbol,
-            Color titleCol)
-        {
-            RectTransform card = CreateFramedPanel(objName, parent, borderCol, fillCol, 1.5f, false, out UnityEngine.UI.Image fillImg);
-            SetLayoutSize(card.gameObject, 362f, 74f);
-            card.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-            fillImg.raycastTarget = false;
-
-            if (iconSprite != null)
-            {
-                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                iconGo.transform.SetParent(card, false);
-                var iconRt = iconGo.GetComponent<RectTransform>();
-                iconRt.anchorMin = new Vector2(0f, 0.5f);
-                iconRt.anchorMax = new Vector2(0f, 0.5f);
-                iconRt.pivot = new Vector2(0f, 0.5f);
-                iconRt.anchoredPosition = new Vector2(14f, 0f);
-                iconRt.sizeDelta = new Vector2(38f, 38f);
-                var img = iconGo.GetComponent<UnityEngine.UI.Image>();
-                img.sprite = iconSprite;
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-            }
-            else
-            {
-                RectTransform circle = CreatePanel("StarBadge", card, _cleanCircle, CreamBorder);
-                circle.anchorMin = new Vector2(0f, 0.5f);
-                circle.anchorMax = new Vector2(0f, 0.5f);
-                circle.pivot = new Vector2(0f, 0.5f);
-                circle.anchoredPosition = new Vector2(14f, 0f);
-                circle.sizeDelta = new Vector2(38f, 38f);
-                var cImg = circle.GetComponent<UnityEngine.UI.Image>();
-                cImg.type = UnityEngine.UI.Image.Type.Simple;
-                cImg.raycastTarget = false;
-                TextMeshProUGUI sym = CreateTmpLabel("Sym", circle, badgeSymbol ?? "★", 18f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
-                StretchFull(sym.rectTransform);
-            }
-
-            TextMeshProUGUI t = CreateTmpLabel("Title", card, string.Empty, 15f, TextAlignmentOptions.MidlineLeft, titleCol, _uiBoldFont, null);
-            t.rectTransform.anchorMin = new Vector2(0f, 0.50f);
-            t.rectTransform.anchorMax = new Vector2(1f, 0.90f);
-            t.rectTransform.offsetMin = new Vector2(64f, 0f);
-            t.rectTransform.offsetMax = new Vector2(-12f, 0f);
-            _coreLoopTitles[index] = t;
-
-            TextMeshProUGUI s = CreateTmpLabel("Sub", card, string.Empty, 12.5f, TextAlignmentOptions.MidlineLeft, new Color(0.651f, 0.745f, 0.718f, 1f), _uiSemiFont, null);
-            s.overflowMode = TextOverflowModes.Ellipsis;
-            s.rectTransform.anchorMin = new Vector2(0f, 0.10f);
-            s.rectTransform.anchorMax = new Vector2(1f, 0.50f);
-            s.rectTransform.offsetMin = new Vector2(64f, 0f);
-            s.rectTransform.offsetMax = new Vector2(-12f, 0f);
-            _coreLoopSubs[index] = s;
         }
 
         private TextMeshProUGUI CreateHeaderCol(RectTransform parent, string label, float minX, float maxX, TextAlignmentOptions align)
@@ -2974,7 +2878,7 @@ namespace MergeDefence.Gameplay.UI
             _resultCardRt = card;
             _resultCg = card.gameObject.AddComponent<CanvasGroup>();
 
-            _resultTitleText = CreateTmpLabel("ResultTitle", card, "VICTORY!", 46f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _resultTitleText = CreateTmpLabel("ResultTitle", card, "VICTORY!", 46f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             _resultTitleText.rectTransform.anchorMin = new Vector2(0f, 0.72f);
             _resultTitleText.rectTransform.anchorMax = new Vector2(1f, 0.93f);
             _resultTitleText.rectTransform.offsetMin = Vector2.zero;
@@ -3049,6 +2953,325 @@ namespace MergeDefence.Gameplay.UI
 
             CreateArcadeButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 24f, AccentEmerald, 256f, 72f,
                 () => gameManager?.StartNewGame(), true, out _, out _resultPlayAgainBtnText);
+        }
+
+        private void BuildHelpOverlay()
+        {
+            RectTransform bg = CreatePanel("HelpOverlay", transform, _fallbackFlat, new Color(0.025f, 0.050f, 0.046f, 0.78f));
+            StretchFull(bg);
+            var backdropBtn = bg.gameObject.AddComponent<UnityEngine.UI.Button>();
+            backdropBtn.transition = Selectable.Transition.None;
+            backdropBtn.onClick.AddListener(HideHelpOverlay);
+            _helpOverlay = bg.gameObject;
+
+            var cardRootGo = new GameObject("HelpCard", typeof(RectTransform), typeof(CanvasGroup));
+            cardRootGo.transform.SetParent(bg, false);
+            var cardRoot = cardRootGo.GetComponent<RectTransform>();
+            cardRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRoot.sizeDelta = new Vector2(1140f, 680f);
+            _helpCardRt = cardRoot;
+            _helpCg = cardRootGo.GetComponent<CanvasGroup>();
+
+            RectTransform cardShadow = CreatePanel("CardShadow", cardRoot, _cleanRounded, new Color(0.015f, 0.035f, 0.030f, 0.52f));
+            cardShadow.anchorMin = Vector2.zero;
+            cardShadow.anchorMax = Vector2.one;
+            cardShadow.offsetMin = new Vector2(8f, -10f);
+            cardShadow.offsetMax = new Vector2(8f, -10f);
+            cardShadow.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            RectTransform card = CreateFramedPanel("HelpCardPanel", cardRoot, CreamBorder, CreamFill, 4f, false, out _);
+            StretchFull(card);
+            card.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+
+            // Header Strip
+            RectTransform header = CreatePanel("HelpHeader", card, _fallbackFlat, DockFill);
+            header.anchorMin = new Vector2(0f, 1f);
+            header.anchorMax = new Vector2(1f, 1f);
+            header.offsetMin = new Vector2(4f, -78f);
+            header.offsetMax = new Vector2(-4f, -4f);
+            header.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            _helpKickerText = CreateTmpLabel("Kicker", header, "GAME GUIDE", 12f, TextAlignmentOptions.MidlineLeft, new Color(0.847f, 0.710f, 0.412f, 1f), _uiBoldFont, null);
+            _helpKickerText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _helpKickerText.rectTransform.anchorMax = new Vector2(0.7f, 1f);
+            _helpKickerText.rectTransform.offsetMin = new Vector2(24f, -26f);
+            _helpKickerText.rectTransform.offsetMax = new Vector2(0f, -8f);
+
+            _helpTitleText = CreateTmpLabel("Title", header, "게임 도움말", 28f, TextAlignmentOptions.MidlineLeft, AccentGold, _displayFont, null);
+            _helpTitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _helpTitleText.rectTransform.anchorMax = new Vector2(0.75f, 1f);
+            _helpTitleText.rectTransform.offsetMin = new Vector2(24f, -66f);
+            _helpTitleText.rectTransform.offsetMax = new Vector2(0f, -26f);
+
+            UnityEngine.UI.Button closeTopBtn = CreateArcadeButton("CloseTopBtn", header, "✕ 닫기", 14f, PillFill, 104f, 40f,
+                HideHelpOverlay, false, out _, out _helpCloseTopText);
+            var closeTopRt = closeTopBtn.GetComponent<RectTransform>();
+            closeTopRt.anchorMin = new Vector2(1f, 0.5f);
+            closeTopRt.anchorMax = new Vector2(1f, 0.5f);
+            closeTopRt.pivot = new Vector2(1f, 0.5f);
+            closeTopRt.anchoredPosition = new Vector2(-20f, 0f);
+
+            // Left Column: Core Controls & Rules (x=24..560)
+            var leftColGo = new GameObject("LeftColumn", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            leftColGo.transform.SetParent(card, false);
+            var leftColRt = leftColGo.GetComponent<RectTransform>();
+            leftColRt.anchorMin = new Vector2(0f, 0f);
+            leftColRt.anchorMax = new Vector2(0f, 1f);
+            leftColRt.offsetMin = new Vector2(24f, 80f);
+            leftColRt.offsetMax = new Vector2(560f, -88f);
+            var leftVlg = leftColGo.GetComponent<VerticalLayoutGroup>();
+            leftVlg.spacing = 10f;
+            leftVlg.childControlWidth = true;
+            leftVlg.childControlHeight = false;
+            leftVlg.childForceExpandWidth = true;
+            leftVlg.childForceExpandHeight = false;
+
+            _helpLeftHeadingText = CreateTmpLabel("LeftHeading", leftColRt, "조작 & 핵심 규칙", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiBoldFont, null);
+            SetLayoutSize(_helpLeftHeadingText.gameObject, 536f, 24f);
+
+            Color[] badgeCols = { AccentCaramelBtn, new Color(0.745f, 0.490f, 0.086f, 1f), AccentTeal, AccentEmerald };
+            for (int i = 0; i < 4; i++)
+            {
+                RectTransform acCard = CreateFramedPanel($"ActionGuide_{i}", leftColRt, TableBorder, TableFill, 1.5f, false, out UnityEngine.UI.Image acFill);
+                SetLayoutSize(acCard.gameObject, 536f, 112f);
+                acCard.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                acFill.raycastTarget = false;
+
+                RectTransform badge = CreatePanel("Badge", acCard, _cleanCapsule, badgeCols[i]);
+                badge.anchorMin = new Vector2(0f, 1f);
+                badge.anchorMax = new Vector2(0f, 1f);
+                badge.pivot = new Vector2(0f, 1f);
+                badge.anchoredPosition = new Vector2(14f, -12f);
+                badge.sizeDelta = new Vector2(104f, 24f);
+                badge.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                _helpActionBadges[i] = CreateTmpLabel("BadgeText", badge, "ACTION", 11.5f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+                StretchFull(_helpActionBadges[i].rectTransform);
+
+                _helpActionTitles[i] = CreateTmpLabel("Title", acCard, "Title", 16.5f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+                _helpActionTitles[i].rectTransform.anchorMin = new Vector2(0f, 1f);
+                _helpActionTitles[i].rectTransform.anchorMax = new Vector2(1f, 1f);
+                _helpActionTitles[i].rectTransform.offsetMin = new Vector2(128f, -38f);
+                _helpActionTitles[i].rectTransform.offsetMax = new Vector2(-14f, -10f);
+
+                _helpActionDescs[i] = CreateTmpLabel("Desc", acCard, "Description", 13.5f, TextAlignmentOptions.TopLeft, InkMuted, _uiSemiFont, null);
+                _helpActionDescs[i].textWrappingMode = TextWrappingModes.Normal;
+                _helpActionDescs[i].lineSpacing = 3f;
+                _helpActionDescs[i].rectTransform.anchorMin = new Vector2(0f, 0f);
+                _helpActionDescs[i].rectTransform.anchorMax = new Vector2(1f, 1f);
+                _helpActionDescs[i].rectTransform.offsetMin = new Vector2(14f, 10f);
+                _helpActionDescs[i].rectTransform.offsetMax = new Vector2(-14f, -44f);
+            }
+
+            // Right Column: 5 Dice & Wave Tips (x=580..1116)
+            var rightColGo = new GameObject("RightColumn", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            rightColGo.transform.SetParent(card, false);
+            var rightColRt = rightColGo.GetComponent<RectTransform>();
+            rightColRt.anchorMin = new Vector2(0f, 0f);
+            rightColRt.anchorMax = new Vector2(1f, 1f);
+            rightColRt.offsetMin = new Vector2(580f, 80f);
+            rightColRt.offsetMax = new Vector2(-24f, -88f);
+            var rightVlg = rightColGo.GetComponent<VerticalLayoutGroup>();
+            rightVlg.spacing = 7f;
+            rightVlg.childControlWidth = true;
+            rightVlg.childControlHeight = false;
+            rightVlg.childForceExpandWidth = true;
+            rightVlg.childForceExpandHeight = false;
+
+            _helpRightHeadingText = CreateTmpLabel("RightHeading", rightColRt, "주사위 5종 & ★3–5 스킬", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiBoldFont, null);
+            SetLayoutSize(_helpRightHeadingText.gameObject, 536f, 24f);
+
+            for (int i = 0; i < 5; i++)
+            {
+                TowerType tType = (TowerType)i;
+                Color accent = GameSpriteCatalog.GetTowerAccentColor(tType);
+                Color roleChipCol = Color.Lerp(accent, new Color(0.06f, 0.11f, 0.10f, 1f), 0.30f);
+
+                RectTransform dCard = CreateFramedPanel($"DiceGuide_{tType}", rightColRt, TableBorder, TableRowAlt, 1.5f, false, out UnityEngine.UI.Image dFill);
+                SetLayoutSize(dCard.gameObject, 536f, 64f);
+                dCard.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                dFill.raycastTarget = false;
+
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                iconGo.transform.SetParent(dCard, false);
+                var iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = new Vector2(0f, 0.5f);
+                iconRt.anchorMax = new Vector2(0f, 0.5f);
+                iconRt.pivot = new Vector2(0f, 0.5f);
+                iconRt.anchoredPosition = new Vector2(12f, 0f);
+                iconRt.sizeDelta = new Vector2(44f, 44f);
+                var iconImg = iconGo.GetComponent<UnityEngine.UI.Image>();
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+                if (_catalog != null) iconImg.sprite = _catalog.GetTowerSprite(tType);
+
+                _helpDiceNames[i] = CreateTmpLabel("DiceName", dCard, tType.ToString(), 15.5f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+                _helpDiceNames[i].rectTransform.anchorMin = new Vector2(0f, 1f);
+                _helpDiceNames[i].rectTransform.anchorMax = new Vector2(1f, 1f);
+                _helpDiceNames[i].rectTransform.offsetMin = new Vector2(68f, -32f);
+                _helpDiceNames[i].rectTransform.offsetMax = new Vector2(-116f, -6f);
+
+                RectTransform roleBadge = CreatePanel("RoleChip", dCard, _cleanCapsule, roleChipCol);
+                roleBadge.anchorMin = new Vector2(1f, 1f);
+                roleBadge.anchorMax = new Vector2(1f, 1f);
+                roleBadge.pivot = new Vector2(1f, 1f);
+                roleBadge.anchoredPosition = new Vector2(-12f, -8f);
+                roleBadge.sizeDelta = new Vector2(96f, 22f);
+                roleBadge.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                _helpDiceRoles[i] = CreateTmpLabel("RoleText", roleBadge, "ROLE", 11f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+                StretchFull(_helpDiceRoles[i].rectTransform);
+
+                _helpDiceDescs[i] = CreateTmpLabel("DiceDesc", dCard, "Role summary", 13f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
+                _helpDiceDescs[i].enableAutoSizing = true;
+                _helpDiceDescs[i].fontSizeMin = 10.5f;
+                _helpDiceDescs[i].fontSizeMax = 13f;
+                _helpDiceDescs[i].rectTransform.anchorMin = new Vector2(0f, 0f);
+                _helpDiceDescs[i].rectTransform.anchorMax = new Vector2(1f, 1f);
+                _helpDiceDescs[i].rectTransform.offsetMin = new Vector2(68f, 6f);
+                _helpDiceDescs[i].rectTransform.offsetMax = new Vector2(-12f, -32f);
+            }
+
+            RectTransform tipsBox = CreateFramedPanel("StrategyTipsBox", rightColRt, DockBorder, DockFill, 2f, false, out UnityEngine.UI.Image tipsFill);
+            SetLayoutSize(tipsBox.gameObject, 536f, 114f);
+            tipsBox.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            tipsFill.raycastTarget = false;
+
+            _helpTipsTitleText = CreateTmpLabel("TipsTitle", tipsBox, "웨이브 & 완벽 방어 팁", 15f, TextAlignmentOptions.MidlineLeft, AccentGold, _uiBoldFont, null);
+            _helpTipsTitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _helpTipsTitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _helpTipsTitleText.rectTransform.offsetMin = new Vector2(16f, -34f);
+            _helpTipsTitleText.rectTransform.offsetMax = new Vector2(-16f, -10f);
+
+            _helpTipsDescText = CreateTmpLabel("TipsDesc", tipsBox, "Wave tips", 12.5f, TextAlignmentOptions.TopLeft, new Color(0.86f, 0.92f, 0.90f, 1f), _uiSemiFont, null);
+            _helpTipsDescText.textWrappingMode = TextWrappingModes.Normal;
+            _helpTipsDescText.lineSpacing = 2f;
+            _helpTipsDescText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _helpTipsDescText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _helpTipsDescText.rectTransform.offsetMin = new Vector2(16f, 10f);
+            _helpTipsDescText.rectTransform.offsetMax = new Vector2(-16f, -36f);
+
+            // Footer Bar
+            RectTransform footDiv = CreatePanel("FooterDivider", card, _fallbackFlat, TableBorder);
+            footDiv.anchorMin = new Vector2(0f, 0f);
+            footDiv.anchorMax = new Vector2(1f, 0f);
+            footDiv.offsetMin = new Vector2(24f, 73f);
+            footDiv.offsetMax = new Vector2(-24f, 74f);
+            footDiv.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            var footRow = new GameObject("HelpFooter", typeof(RectTransform));
+            footRow.transform.SetParent(card, false);
+            var footRt = footRow.GetComponent<RectTransform>();
+            footRt.anchorMin = new Vector2(0f, 0f);
+            footRt.anchorMax = new Vector2(1f, 0f);
+            footRt.offsetMin = new Vector2(24f, 14f);
+            footRt.offsetMax = new Vector2(-24f, 68f);
+
+            _helpFooterTipText = CreateTmpLabel("FooterTip", footRt, "Tip", 13.5f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
+            _helpFooterTipText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _helpFooterTipText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _helpFooterTipText.rectTransform.offsetMin = Vector2.zero;
+            _helpFooterTipText.rectTransform.offsetMax = new Vector2(-190f, 0f);
+
+            UnityEngine.UI.Button closeBotBtn = CreateArcadeButton("CloseBottomBtn", footRt, "확인", 17f, AccentEmerald, 172f, 44f,
+                HideHelpOverlay, false, out _, out _helpCloseBottomText);
+            var closeBotRt = closeBotBtn.GetComponent<RectTransform>();
+            closeBotRt.anchorMin = new Vector2(1f, 0.5f);
+            closeBotRt.anchorMax = new Vector2(1f, 0.5f);
+            closeBotRt.pivot = new Vector2(1f, 0.5f);
+            closeBotRt.anchoredPosition = Vector2.zero;
+
+            _helpOverlay.SetActive(false);
+        }
+
+        private void ApplyHelpLocalizedTexts(bool ko)
+        {
+            if (_helpOverlay == null) return;
+
+            if (_helpKickerText != null) _helpKickerText.text = ko ? "게임 가이드" : "GAME GUIDE";
+            if (_helpTitleText != null) _helpTitleText.text = ko ? "주사위 머지 디펜스 도움말" : "DICE POP DEFENSE GUIDE";
+            if (_helpCloseTopText != null) _helpCloseTopText.text = ko ? "✕ 닫기" : "✕ CLOSE";
+            if (_helpCloseBottomText != null) _helpCloseBottomText.text = ko ? "확인" : "GOT IT!";
+            if (_helpLeftHeadingText != null) _helpLeftHeadingText.text = ko ? "조작 & 핵심 규칙" : "CONTROLS & CORE RULES";
+            if (_helpRightHeadingText != null) _helpRightHeadingText.text = ko ? "주사위 5종 & ★3–5 스킬" : "5 DICE & ★3–5 SKILLS";
+
+            string[] badgesKo = { "소환 · 합성", "★ 명당 버프", "준비 · 출격", "강화 · 타깃" };
+            string[] badgesEn = { "ROLL & MERGE", "★ PRIME", "PREP & WAVE", "UPGRADE" };
+
+            string[] titlesKo =
+            {
+                "타워 소환 & 주사위 합성",
+                "황금 ★명당 & 명당 셔플",
+                "웨이브 간 자리 이동 (2회) & 시작",
+                "하단 타워 강화 & 공격 대상"
+            };
+            string[] titlesEn =
+            {
+                "Summon Towers & Dice Merge",
+                "Golden ★Prime Slots & Reroll",
+                "2 Prep Moves Per Wave & Launch",
+                "Tower Power-Ups & Targeting"
+            };
+
+            string[] descsKo =
+            {
+                "빈 칸에 1성 타워를 무작위 소환합니다. 같은 종류·별 개수를 드래그해 합성하면 ★3/4/5 스킬이 해금되고 ★7 전설까지 진화합니다. (조커는 같은 별 타워로 복제!)",
+                "황금 ★명당 위의 타워는 공격력 +15%, 공속 +15%, 사거리 +10%를 받습니다! 시작 시 1곳, 10웨이브마다 +1곳씩 추가되며 [명당 셔플]로 위치를 다시 뽑을 수 있습니다.",
+                "웨이브를 클리어할 때마다 준비 단계가 열리고 자리 이동 2회가 충전됩니다. [W# 시작]을 누르면 배치가 잠기고 전투가 시작됩니다. (W1은 타워 소환 전용)",
+                "하단 카드 클릭 시 해당 타워 전체를 LV.5 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
+            };
+            string[] descsEn =
+            {
+                "Summon a random 1-Pip tower onto an open slot. Drag matching type & star towers to merge up to ★7, unlocking active skills at ★3/4/5. (Drag Joker onto any matching star to copy!)",
+                "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
+                "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
+                "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.5 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
+            };
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (_helpActionBadges[i] != null) _helpActionBadges[i].text = ko ? badgesKo[i] : badgesEn[i];
+                if (_helpActionTitles[i] != null) _helpActionTitles[i].text = ko ? titlesKo[i] : titlesEn[i];
+                if (_helpActionDescs[i] != null) _helpActionDescs[i].text = ko ? descsKo[i] : descsEn[i];
+            }
+
+            string[] diceDescsKo =
+            {
+                "★3 삼중 연사 · ★4 관통 저격 · ★5 화살비 — 단일 지속 딜러",
+                "★3 집속 지뢰 · ★4 장갑 분쇄 · ★5 메가 핵폭탄 — 납/방패 특화",
+                "★3 서리 파동 · ★4 절대 동결 · ★5 눈보라 폭풍 — 광역 감속 제어",
+                "★3 갈래 전격 · ★4 과충전 · ★5 뇌우 강림 — 다수 연쇄 감전",
+                "합성 시 같은 별 타워 복제 · ★3 행운 코인 · ★5 잭팟 오라(SP+버프)"
+            };
+            string[] diceDescsEn =
+            {
+                "★3 Triple Volley · ★4 Piercing Crit · ★5 Arrow Rain — Rapid single-target DPS",
+                "★3 Cluster Mine · ★4 Armor Breaker · ★5 Mega Nuke — Splash & Lead/Shield counter",
+                "★3 Frost Nova · ★4 Deep Freeze · ★5 Blizzard Storm — Area chill & crowd control",
+                "★3 Forked Arc · ★4 Overcharge · ★5 Thunderstorm — Multi-target chain bolts",
+                "Copies matching-star tower on merge · ★3 Lucky Coin · ★5 Jackpot Aura (SP + SPD)"
+            };
+
+            for (int i = 0; i < 5; i++)
+            {
+                TowerType t = (TowerType)i;
+                if (_helpDiceNames[i] != null) _helpDiceNames[i].text = GameLocalization.GetTowerTitle(t);
+                if (_helpDiceRoles[i] != null) _helpDiceRoles[i].text = GameLocalization.GetTowerRoleTag(t);
+                if (_helpDiceDescs[i] != null) _helpDiceDescs[i].text = ko ? diceDescsKo[i] : diceDescsEn[i];
+            }
+
+            if (_helpTipsTitleText != null) _helpTipsTitleText.text = ko ? "웨이브 & 완벽 방어 공략 팁" : "WAVES & PERFECT DEFENSE TIPS";
+            if (_helpTipsDescText != null)
+            {
+                _helpTipsDescText.text = ko
+                    ? "• 매 10웨이브마다 보스가 등장하며, 클리어 시 새 ★명당이 1곳 추가됩니다.\n• 라이프 손실 없이 막으면 ★완벽 방어 보너스 & 연속 방어 기록이 쌓입니다.\n• W50 캠페인 클리어 후 극한 [도전 +10W (W51–60)] 및 무한 랭킹에 도전하세요!"
+                    : "• A Boss arrives every 10 waves; clearing it adds +1 golden ★Prime slot.\n• Clear waves with 0 leaks to build ★Perfect Defense streaks!\n• Beat Wave 50 to unlock extreme [CHALLENGE +10W] & Endless rankings.";
+            }
+            if (_helpFooterTipText != null)
+            {
+                _helpFooterTipText.text = ko
+                    ? "팁: 하단 각 주사위 카드의 (?) 버튼이나 길게 누르기로 상세 수치와 쿨다운을 볼 수 있습니다."
+                    : "Tip: Tap (?) or long-press any dice card in the dock for exact LV stats & skill cooldowns.";
+            }
         }
 
         private TMP_InputField CreateNicknameInput(RectTransform parent, float w, float h)
@@ -3237,8 +3460,7 @@ namespace MergeDefence.Gameplay.UI
             if (!string.IsNullOrEmpty(label))
             {
                 TMP_FontAsset font = useDisplayFont ? _displayFont : _uiBoldFont;
-                Material mat = useDisplayFont ? _displayOutlineMat : _uiBoldOutlineMat;
-                labelTxt = CreateTmpLabel("Label", faceRt, label, fontSize, TextAlignmentOptions.Midline, Color.white, font, mat);
+                labelTxt = CreateTmpLabel("Label", faceRt, label, fontSize, TextAlignmentOptions.Midline, Color.white, font, null);
                 StretchFull(labelTxt.rectTransform);
                 labelTxt.rectTransform.offsetMin = new Vector2(6f, 2f);
                 labelTxt.rectTransform.offsetMax = new Vector2(-6f, -2f);

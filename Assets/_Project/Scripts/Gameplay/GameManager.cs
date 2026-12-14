@@ -65,6 +65,7 @@ namespace MergeDefence.Gameplay
         public float RunPlayTimeSeconds { get; private set; }
         public int LivesLostThisWave => _livesLostThisWave;
         public int PerfectWaveStreak { get; private set; }
+        public bool IsHelpPaused { get; set; }
         public GameSpriteCatalog SpriteCatalog => spriteCatalog;
 
         public event Action OnStateChanged;
@@ -161,6 +162,11 @@ namespace MergeDefence.Gameplay
             }
 
             if (Economy == null || Board == null)
+            {
+                return;
+            }
+
+            if (IsHelpPaused)
             {
                 return;
             }
@@ -281,6 +287,7 @@ namespace MergeDefence.Gameplay
             _livesLostThisWave = 0;
             PerfectWaveStreak = 0;
             _celebratedFirstStar3 = false;
+            IsHelpPaused = false;
             Phase = GamePhase.Prep;
 
             OnToast?.Invoke(
@@ -301,6 +308,7 @@ namespace MergeDefence.Gameplay
             ClearTowerViews();
             _spawnStreams.Clear();
 
+            IsHelpPaused = false;
             Phase = GamePhase.Title;
             NotifyStateChanged();
         }
