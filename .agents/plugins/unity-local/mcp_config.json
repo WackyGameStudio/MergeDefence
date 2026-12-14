@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "unity": {
+      "command": "C:\\Users\\wackyky\\AppData\\Local\\Unity\\bin\\unity.exe",
+      "args": [
+        "mcp",
+        "--tool-groups",
+        "--project-path",
+        "D:\\GameDev\\MergeDefence"
+      ]
+    }
+  }
+}
