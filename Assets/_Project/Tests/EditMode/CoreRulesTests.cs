@@ -53,7 +53,7 @@ namespace MergeDefence.Tests.EditMode
             Assert.IsTrue(board.TrySummonRandom(eco, out _, out TowerUnit first));
             Assert.AreEqual(1, first.Pip);
             Assert.AreEqual(90, eco.Sp);
-            Assert.AreEqual(20, eco.GetSummonCost());
+            Assert.AreEqual(EconomyState.BaseSummonCost + EconomyState.SummonCostStep, eco.GetSummonCost());
 
             eco.AddSp(2000);
             Assert.AreEqual(100, eco.GetPowerUpCost(TowerType.Dart));

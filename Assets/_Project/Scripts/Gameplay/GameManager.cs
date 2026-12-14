@@ -797,8 +797,8 @@ namespace MergeDefence.Gameplay
                     ? GameLocalization.L($"★ 완벽 방어 · {PerfectWaveStreak}연속!", $"★ PERFECT DEFENSE · {PerfectWaveStreak} STREAK!")
                     : GameLocalization.L("★ 완벽 방어!", "★ PERFECT DEFENSE!");
                 Color accent = (PerfectWaveStreak >= 3 || cleared.IsBossWave)
-                    ? new Color(0.95f, 0.76f, 0.22f, 1f)
-                    : new Color(0.20f, 0.84f, 0.48f, 1f);
+                    ? new Color(1.0f, 0.86f, 0.28f, 1f)
+                    : new Color(1.0f, 0.80f, 0.20f, 1f);
                 OnMilestoneBanner?.Invoke(new AchievementBannerData(
                     badge,
                     GameLocalization.L($"웨이브 {clearedWave} 완벽 클리어!", $"WAVE {clearedWave} PERFECT CLEAR!"),
@@ -810,12 +810,12 @@ namespace MergeDefence.Gameplay
             {
                 PerfectWaveStreak = 0;
                 _audioManager?.PlayWaveClearLeaked();
-                _vfxSpawner?.SpawnExplosionRing(new Vector3(0f, GridMapDefinition.BoardCenterY, 0f), 1.9f, new Color(0.95f, 0.56f, 0.24f, 0.62f));
+                _vfxSpawner?.SpawnExplosionRing(new Vector3(0f, GridMapDefinition.BoardCenterY, 0f), 1.9f, new Color(0.98f, 0.46f, 0.26f, 0.62f));
                 OnMilestoneBanner?.Invoke(new AchievementBannerData(
                     GameLocalization.L($"아쉬워요 · ♥ -{leakedCount}", $"CLOSE CALL · ♥ -{leakedCount}"),
                     GameLocalization.L($"웨이브 {clearedWave} 클리어", $"WAVE {clearedWave} CLEARED"),
                     GameLocalization.L($"+{cleared.ClearBonusSp} SP  ·  자리 이동 {EconomyState.FreeRelocatesPerPrep}회  ·  다음엔 무피해 도전!", $"+{cleared.ClearBonusSp} SP  ·  {EconomyState.FreeRelocatesPerPrep} MOVES  ·  AIM FOR NO LEAKS!"),
-                    new Color(0.95f, 0.56f, 0.24f, 1f),
+                    new Color(0.98f, 0.46f, 0.26f, 1f),
                     2.25f));
             }
 

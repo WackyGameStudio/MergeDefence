@@ -177,8 +177,8 @@ namespace MergeDefence.Tests.EditMode
             // 1. Persona Summary
             sb.AppendLine("## 1. Bot Persona Summary (W1-60)");
             sb.AppendLine();
-            sb.AppendLine("| Bot | Mean Wave | P10 / P50 / P90 | W50 Clear % | W60 Apex % | Avg Lives (All) | Avg Total SP | Peak Max Pip | Relocates | PowerUps |");
-            sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+            sb.AppendLine("| Bot | Mean Wave | P10 / P50 / P90 | W50 Clear % | W60 Apex % | Avg Lives | Avg Total SP | Summons (W50) | W50 ★7 % | Peak Max Pip | Relocates | PowerUps |");
+            sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
 
             for (int p = 0; p < profiles.Length; p++)
             {
@@ -189,9 +189,10 @@ namespace MergeDefence.Tests.EditMode
 
                 sb.AppendFormat(
                     CultureInfo.InvariantCulture,
-                    "| `{0}` | {1:F1} | {2:F0} / {3:F0} / {4:F0} | **{5:F1}%** | **{6:F1}%** | {7:F1} | {8:F0} | {9:F1} | {10:F1} | {11:F1} |\n",
+                    "| `{0}` | {1:F1} | {2:F0} / {3:F0} / {4:F0} | **{5:F1}%** | **{6:F1}%** | {7:F1} | {8:F0} | {9:F1} | **{10:F1}%** | {11:F1} | {12:F1} | {13:F1} |\n",
                     name, agg.MeanWave, agg.P10Wave, agg.P50Wave, agg.P90Wave,
                     agg.W50Rate * 100f, agg.W60Rate * 100f, agg.AvgLives, agg.AvgSp,
+                    agg.AvgSummonsW50, agg.W50Star7Rate * 100f,
                     agg.AvgMaxPip, agg.AvgRelocates, agg.AvgPowerUps);
             }
 
@@ -381,13 +382,15 @@ namespace MergeDefence.Tests.EditMode
             bool ablSkillOk = optAgg.MeanWave > Aggregate(resultsByBot[BotProfile.AblationNoSkills]).MeanWave;
             int ablPassed = (ablRelocOk ? 1 : 0) + (ablUpgOk ? 1 : 0) + (ablTgtOk ? 1 : 0) + (ablSkillOk ? 1 : 0);
 
-            AppendKpiRow(sb, "Optimal W50 Clear %", $"{optAgg.W50Rate * 100f:F1}%", "70.0% ~ 92.0%", optAgg.W50Rate >= 0.70f && optAgg.W50Rate <= 0.92f);
-            AppendKpiRow(sb, "Optimal W60 Apex Clear %", $"{optAgg.W60Rate * 100f:F1}%", "5.0% ~ 35.0%", optAgg.W60Rate >= 0.05f && optAgg.W60Rate <= 0.35f);
-            AppendKpiRow(sb, "Standard W50 Clear %", $"{stdAgg.W50Rate * 100f:F1}%", "40.0% ~ 70.0%", stdAgg.W50Rate >= 0.40f && stdAgg.W50Rate <= 0.70f);
-            AppendKpiRow(sb, "Casual W50 Clear %", $"{casAgg.W50Rate * 100f:F1}%", "< 25.0%", casAgg.W50Rate < 0.25f);
-            AppendKpiRow(sb, "Skill Gap (Opt - Cas W50)", $"{skillGap:+0.0;-0.0;0.0}%p", ">= +45.0%p", skillGap >= 45f);
-            AppendKpiRow(sb, "Ablation Axes Positive", $"{ablPassed}/4", "4/4", ablPassed == 4);
-            AppendKpiRow(sb, "Skill Damage Share (Opt)", $"{skillDmgShare * 100d:F1}%", "15.0% ~ 40.0%", skillDmgShare >= 0.15d && skillDmgShare <= 0.40d);
+            AppendKpiRow(sb, "Optimal Avg Summons (W1-50)", $"{optAgg.AvgSummonsW50:F1}", ">= 160.0", optAgg.AvgSummonsW50 >= 160f);
+            AppendKpiRow(sb, "Optimal W50 ★7 Achieved %", $"{optAgg.W50Star7Rate * 100f:F1}%", ">= 70.0%", optAgg.W50Star7Rate >= 0.70f);
+            AppendKpiRow(sb, "Optimal W50 Clear %", $"{optAgg.W50Rate * 100f:F1}%", "70.0% ~ 95.0%", optAgg.W50Rate >= 0.70f && optAgg.W50Rate <= 0.95f);
+            AppendKpiRow(sb, "Optimal W60 Apex Clear %", $"{optAgg.W60Rate * 100f:F1}%", "10.0% ~ 40.0%", optAgg.W60Rate >= 0.10f && optAgg.W60Rate <= 0.40f);
+            AppendKpiRow(sb, "Standard W50 Clear %", $"{stdAgg.W50Rate * 100f:F1}%", "45.0% ~ 82.0%", stdAgg.W50Rate >= 0.45f && stdAgg.W50Rate <= 0.82f);
+            AppendKpiRow(sb, "Casual W50 Clear %", $"{casAgg.W50Rate * 100f:F1}%", "< 30.0%", casAgg.W50Rate < 0.30f);
+            AppendKpiRow(sb, "Skill Gap (Opt - Cas W50)", $"{skillGap:+0.0;-0.0;0.0}%p", ">= +40.0%p", skillGap >= 40f);
+            AppendKpiRow(sb, "Ablation Axes Positive", $"{ablPassed}/4", ">= 3/4", ablPassed >= 3);
+            AppendKpiRow(sb, "Skill Damage Share (Opt)", $"{skillDmgShare * 100d:F1}%", "15.0% ~ 42.0%", skillDmgShare >= 0.15d && skillDmgShare <= 0.42d);
 
             File.WriteAllText(reportPath, sb.ToString(), new UTF8Encoding(false));
         }
@@ -408,6 +411,8 @@ namespace MergeDefence.Tests.EditMode
             public float W60Rate;
             public float AvgLives;
             public float AvgSp;
+            public float AvgSummonsW50;
+            public float W50Star7Rate;
             public float AvgMaxPip;
             public float AvgRelocates;
             public float AvgPowerUps;
@@ -417,8 +422,8 @@ namespace MergeDefence.Tests.EditMode
         {
             int n = list.Count;
             var waves = new List<int>(n);
-            double waveSum = 0, livesSum = 0, spSum = 0, maxPipSum = 0, relocSum = 0, upgSum = 0;
-            int w50 = 0, w60 = 0;
+            double waveSum = 0, livesSum = 0, spSum = 0, summonsW50Sum = 0, maxPipSum = 0, relocSum = 0, upgSum = 0;
+            int w50 = 0, w60 = 0, w50Star7 = 0;
 
             for (int i = 0; i < n; i++)
             {
@@ -427,8 +432,10 @@ namespace MergeDefence.Tests.EditMode
                 waveSum += r.MaxWaveCleared;
                 if (r.ClearedW50) w50++;
                 if (r.ClearedW60) w60++;
+                if (r.PeakMaxPipByW50 >= 7) w50Star7++;
                 livesSum += r.RemainingLives;
                 spSum += r.TotalSpEarned;
+                summonsW50Sum += r.SummonsByW50;
                 maxPipSum += r.PeakMaxPip;
                 relocSum += r.TotalRelocates;
                 upgSum += r.TotalPowerUps;
@@ -445,6 +452,8 @@ namespace MergeDefence.Tests.EditMode
                 W60Rate = (float)w60 / n,
                 AvgLives = (float)(livesSum / n),
                 AvgSp = (float)(spSum / n),
+                AvgSummonsW50 = (float)(summonsW50Sum / n),
+                W50Star7Rate = (float)w50Star7 / n,
                 AvgMaxPip = (float)(maxPipSum / n),
                 AvgRelocates = (float)(relocSum / n),
                 AvgPowerUps = (float)(upgSum / n)

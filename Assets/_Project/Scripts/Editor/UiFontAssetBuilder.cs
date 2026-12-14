@@ -32,85 +32,75 @@ namespace MergeDefence.Editor
             string symbolChars = "\u2605\u2606\u2665\u2666\u25B6\u25C0\u25CF\u2022\u00B7\u2192\u2460\u2461\u2462\u2463\u2464\u2713\u2715";
             string krPrewarm =
                 "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
-                "\uAC8C\uC784\uC2DC\uC791\uC6E8\uC774\uBE0C\uC900\uBE44\uC804\uD22C\uBCF4\uC2A4\uD0C0\uC6CC\uC18C\uD658\uD569\uC131\uC7AC\uBC30\uCE58\uBA85\uB2F9\uC154\uD50C\uC5C5\uADF8\uB808\uB4DC" +
-                "\uC21C\uC704\uB9AC\uB354\uBCF4\uB2C9\uB124\uC784\uB4F1\uB85D\uB2E4\uC2DC\uD558\uAE30\uBB34\uD55C\uB3C4\uC804\uC2B9\uD328\uD2B8\uD3ED\uD0C4\uC5BC\uC74C\uBC88\uAC1C\uC870\uCEE4" +
-                "\uC120\uB450\uCD5C\uAC15\uADFC\uC811\uC7A0\uAE40\uC644\uB8CC\uB300\uB8CC\uC774\uB3D9\uBC29\uC5B4\uD55C\uB85C\uBE44\uC911\uAD6C\uBA85\uCE6D\uC810\uC218\uD50C\uB808\uC5B4\uBAA8\uB4DC" +
+                "게임시작웨이브준비전투보스타워소환합성재배치명당셔플업그레이드" +
+                "순위리더보드닉네임등록다시하기무한도전승패트폭탄얼음번개조커" +
+                "선두최강근접잠금완료대로이동방어한로비중구명칭점수플레이어모드" +
+                "도움말완벽아쉬워요공격강화최고전설에이펙스캠페인확인닫기스킬해금연속충전보너스현상금격파" +
+                "가이드조작핵심규칙주사위버프타깃공략팁지속딜러광역감속제어연쇄감전복제행운코인잭팟오라" +
                 "\u2605\u2665\u25B6\u00B7";
 
             TMP_FontAsset symbols = CreateAndSaveFontAsset(
                 $"{RawDir}/NotoSansSymbols2-Regular.ttf",
                 $"{OutDir}/Font_Fallback_Symbols_SDF.asset",
-                72,
-                8,
+                64,
+                7,
+                1024,
                 symbolChars,
                 null);
 
             TMP_FontAsset krDisplay = CreateAndSaveFontAsset(
                 $"{RawDir}/Jua-Regular.ttf",
                 $"{OutDir}/Font_Fallback_KR_SDF.asset",
-                72,
-                8,
+                56,
+                6,
+                2048,
                 krPrewarm,
                 null);
-
-            TMP_FontAsset krBold = CreateAndSaveFontAsset(
-                $"{RawDir}/GothicA1-Bold.ttf",
-                $"{OutDir}/Font_Fallback_KR_Bold_SDF.asset",
-                72,
-                8,
-                krPrewarm,
-                null);
-
-            TMP_FontAsset krSemi = CreateAndSaveFontAsset(
-                $"{RawDir}/GothicA1-SemiBold.ttf",
-                $"{OutDir}/Font_Fallback_KR_Semi_SDF.asset",
-                72,
-                8,
-                krPrewarm,
-                null);
-
-            var uiSemiFallbacks = new List<TMP_FontAsset>();
-            if (symbols != null) uiSemiFallbacks.Add(symbols);
-            if (krSemi != null) uiSemiFallbacks.Add(krSemi);
-            else if (krDisplay != null) uiSemiFallbacks.Add(krDisplay);
-
-            TMP_FontAsset uiSemi = CreateAndSaveFontAsset(
-                $"{RawDir}/Poppins-SemiBold.ttf",
-                $"{OutDir}/Font_UiSemi_SDF.asset",
-                80,
-                9,
-                asciiChars,
-                uiSemiFallbacks);
 
             var uiBoldFallbacks = new List<TMP_FontAsset>();
             if (symbols != null) uiBoldFallbacks.Add(symbols);
-            if (krBold != null) uiBoldFallbacks.Add(krBold);
-            else if (krDisplay != null) uiBoldFallbacks.Add(krDisplay);
 
             TMP_FontAsset uiBold = CreateAndSaveFontAsset(
-                $"{RawDir}/Poppins-Bold.ttf",
+                $"{RawDir}/Jua-Regular.ttf",
                 $"{OutDir}/Font_UiBold_SDF.asset",
-                80,
-                9,
-                asciiChars,
+                56,
+                6,
+                2048,
+                asciiChars + krPrewarm,
                 uiBoldFallbacks);
 
+            var uiSemiFallbacks = new List<TMP_FontAsset>();
+            if (symbols != null) uiSemiFallbacks.Add(symbols);
+            if (krDisplay != null) uiSemiFallbacks.Add(krDisplay);
+
+            string semiSourcePath = File.Exists($"{RawDir}/NanumSquareRoundB.ttf")
+                ? $"{RawDir}/NanumSquareRoundB.ttf"
+                : $"{RawDir}/Jua-Regular.ttf";
+            CreateAndSaveFontAsset(
+                semiSourcePath,
+                $"{OutDir}/Font_UiSemi_SDF.asset",
+                56,
+                6,
+                2048,
+                asciiChars + krPrewarm,
+                uiSemiFallbacks);
+
             var displayFallbacks = new List<TMP_FontAsset>();
-            if (uiBold != null) displayFallbacks.Add(uiBold);
             if (symbols != null) displayFallbacks.Add(symbols);
             if (krDisplay != null) displayFallbacks.Add(krDisplay);
 
             CreateAndSaveFontAsset(
                 $"{RawDir}/LilitaOne-Regular.ttf",
                 $"{OutDir}/Font_Display_SDF.asset",
-                90,
-                9,
+                76,
+                8,
+                1024,
                 BuildAsciiPrintable(),
                 displayFallbacks);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[UiFontAssetBuilder] Built 7 TMP SDF font assets under " + OutDir);
+            Debug.Log("[UiFontAssetBuilder] Built casual rounded TMP SDF font assets under " + OutDir);
         }
 
         private static string BuildAsciiPrintable()
@@ -128,6 +118,7 @@ namespace MergeDefence.Editor
             string outAssetPath,
             int pointSize,
             int padding,
+            int atlasSize,
             string prewarmChars,
             List<TMP_FontAsset> fallbacks)
         {
@@ -148,8 +139,8 @@ namespace MergeDefence.Editor
                 pointSize,
                 padding,
                 GlyphRenderMode.SDFAA,
-                1024,
-                1024,
+                atlasSize,
+                atlasSize,
                 AtlasPopulationMode.Dynamic,
                 true);
 
@@ -177,12 +168,20 @@ namespace MergeDefence.Editor
 
             AssetDatabase.CreateAsset(asset, outAssetPath);
 
-            if (asset.atlasTexture != null)
+            if (asset.atlasTextures != null)
             {
-                asset.atlasTexture.name = assetBaseName + " Atlas";
-                AssetDatabase.AddObjectToAsset(asset.atlasTexture, asset);
+                for (int i = 0; i < asset.atlasTextures.Length; i++)
+                {
+                    Texture2D tex = asset.atlasTextures[i];
+                    if (tex == null) continue;
+                    tex.name = i == 0 ? (assetBaseName + " Atlas") : $"{assetBaseName} Atlas {i}";
+                    if (!AssetDatabase.Contains(tex))
+                    {
+                        AssetDatabase.AddObjectToAsset(tex, asset);
+                    }
+                }
             }
-            if (asset.material != null)
+            if (asset.material != null && !AssetDatabase.Contains(asset.material))
             {
                 asset.material.name = assetBaseName + " Material";
                 AssetDatabase.AddObjectToAsset(asset.material, asset);

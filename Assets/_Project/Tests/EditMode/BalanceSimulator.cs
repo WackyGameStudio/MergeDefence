@@ -154,6 +154,8 @@ namespace MergeDefence.Tests.EditMode
         public int TotalRelocates;
         public int TotalPowerUps;
         public int PeakMaxPip;
+        public int PeakMaxPipByW50;
+        public int SummonsByW50;
         public int PeakPrimePips;
         public readonly float[] DamageByTower = new float[5];
         public float SkillDamageTotal;
@@ -233,7 +235,6 @@ namespace MergeDefence.Tests.EditMode
         private readonly float[] _wpY;
         private readonly float[] _slotX = new float[GridMapDefinition.SlotCount];
         private readonly float[] _slotY = new float[GridMapDefinition.SlotCount];
-        private readonly bool[] _slotIsPrime = new bool[GridMapDefinition.SlotCount];
 
         // Reusable simulation buffers (reset per match)
         private readonly List<SimBalloon> _balloons = new List<SimBalloon>(256);
@@ -270,7 +271,6 @@ namespace MergeDefence.Tests.EditMode
                 (float sx, float sy) = GridMapDefinition.CellToWorld(c);
                 _slotX[s] = sx;
                 _slotY[s] = sy;
-                _slotIsPrime[s] = GridMapDefinition.IsPrimeSlot(c);
             }
         }
 
@@ -295,6 +295,11 @@ namespace MergeDefence.Tests.EditMode
 
             for (int w = 1; w <= targetWave; w++)
             {
+                if (w >= 10 && w % 10 == 0)
+                {
+                    _board.TryAddRandomPrimeSlot(out _);
+                }
+
                 _economy.ResetPrepPhaseCounters();
                 ExecutePrepDecisions(bot, w, decisionRng);
                 ApplyBotTargeting(bot, w);
@@ -312,6 +317,12 @@ namespace MergeDefence.Tests.EditMode
                 WaveDefinition def = WaveDatabase.GetWave(w);
                 AddSp(def.ClearBonusSp);
 
+                if (w == WaveDatabase.TotalCampaignWaves)
+                {
+                    _result.PeakMaxPipByW50 = _result.PeakMaxPip;
+                    _result.SummonsByW50 = _result.TotalSummons;
+                }
+
                 if (w % 10 == 0)
                 {
                     int cpIdx = w / 10;
@@ -320,6 +331,12 @@ namespace MergeDefence.Tests.EditMode
                         _result.Checkpoints[cpIdx] = CaptureCheckpoint();
                     }
                 }
+            }
+
+            if (_result.MaxWaveCleared < WaveDatabase.TotalCampaignWaves)
+            {
+                _result.PeakMaxPipByW50 = _result.PeakMaxPip;
+                _result.SummonsByW50 = _result.TotalSummons;
             }
 
             _result.RemainingLives = _economy.Lives;
@@ -351,7 +368,7 @@ namespace MergeDefence.Tests.EditMode
 
         private void ExecuteEconomyAndMergeLoop(BotConfig bot, int wave, GamePhase phase, Random rng)
         {
-            for (int guard = 0; guard < 32; guard++)
+            for (int guard = 0; guard < 128; guard++)
             {
                 bool didAnything = false;
 
@@ -432,28 +449,32 @@ namespace MergeDefence.Tests.EditMode
                         }
                     }
 
-                    // Non-tight board: preserve early DPS count until at least 8 towers unless merging low pips (1-2) to free room or hit 3-pip skill unlock
-                    if (!boardTight && occupied < 9 && a.Pip >= 3 && !canJoker)
+                    // Non-tight board: preserve early DPS count until at least 10 towers unless merging low pips (1-2) or consolidating 14+ towers
+                    bool shouldConsolidate = boardTight || occupied >= 14;
+                    if (!shouldConsolidate && occupied < 10 && a.Pip >= 3 && !canJoker)
                     {
                         continue;
                     }
 
                     float score = 0f;
                     // Prefer keeping destination in a Prime Slot
-                    if (_slotIsPrime[to]) score += 40f;
-                    else if (_slotIsPrime[from]) score -= 20f;
+                    if (_board.IsPrimeSlot(to)) score += 40f;
+                    else if (_board.IsPrimeSlot(from)) score -= 20f;
 
                     // Prefer merging into stronger DPS/utility when using Joker
                     if (canJoker && bot.SmartJokerMerge)
                     {
                         int lv = _economy.GetPowerUpLevel(b.Type);
                         score += lv * 18f + GetCarryPriority(b.Type, wave) * 15f;
+                        if (a.Pip >= 4) score += 38f;
                     }
 
-                    // Reaching 3/4/5 pips unlocks skills!
-                    if (a.Pip == 2 || a.Pip == 3 || a.Pip == 4) score += 28f;
-                    // Lower pips merge cleanly first to keep high-pip board presence
-                    score -= a.Pip * 4f;
+                    // Reaching 3/4/5 skills and climbing to 6/7 Legend unlocks huge power spikes
+                    if (a.Pip >= 2 && a.Pip <= 4) score += 28f;
+                    if (a.Pip == 4) score += 32f;
+                    else if (a.Pip == 5) score += 36f;
+                    else if (a.Pip == 6) score += 45f;
+                    score -= a.Pip * 2f;
 
                     if (score > bestScore)
                     {
@@ -474,6 +495,9 @@ namespace MergeDefence.Tests.EditMode
 
         private bool TryBotUpgrade(BotConfig bot, int wave)
         {
+            // Wave 1 is summon-only (upgrades unlock at Wave 2)
+            if (wave <= 1) return false;
+
             // Keep modest summon buffer in early waves unless board is developed
             int minSummonReserve = _board.OccupiedCount < 7 ? _economy.GetSummonCost() : 0;
 
@@ -530,7 +554,7 @@ namespace MergeDefence.Tests.EditMode
                     {
                         count++;
                         if (u.Pip > maxTypePip) maxTypePip = u.Pip;
-                        float primeBonus = _slotIsPrime[s] ? 1.30f : 1.0f;
+                        float primeBonus = _board.IsPrimeSlot(s) ? 1.30f : 1.0f;
                         boardDpsWeight += (float)Math.Pow(u.Pip, 1.75) * primeBonus;
                     }
                 }
@@ -592,6 +616,7 @@ namespace MergeDefence.Tests.EditMode
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 int relocCost = _economy.GetNextRelocateCost();
+                if (relocCost < 0) break;
                 if (relocCost > 0)
                 {
                     if (!bot.AllowPaidRelocate || wave < 12 || relocCost > 20 || _economy.Sp < relocCost + 140)
@@ -604,7 +629,7 @@ namespace MergeDefence.Tests.EditMode
                 float bestOuterValue = 0f;
                 for (int s = 0; s < GridMapDefinition.SlotCount; s++)
                 {
-                    if (_slotIsPrime[s]) continue;
+                    if (_board.IsPrimeSlot(s)) continue;
                     TowerUnit u = _board.GetSlot(s);
                     if (u == null) continue;
 
@@ -618,14 +643,14 @@ namespace MergeDefence.Tests.EditMode
 
                 if (bestOuterSlot < 0 || (relocCost > 0 && bestOuterValue < 55f)) break;
 
-                // Prefer empty central prime slots (1,2,4,5), else empty any prime slot
+                // Prefer empty central prime slots (2..5), else empty any prime slot
                 int targetPrimeSlot = -1;
                 for (int s = 0; s < GridMapDefinition.SlotCount; s++)
                 {
-                    if (_slotIsPrime[s] && _board.GetSlot(s) == null)
+                    if (_board.IsPrimeSlot(s) && _board.GetSlot(s) == null)
                     {
                         targetPrimeSlot = s;
-                        if (s == 1 || s == 2 || s == 4 || s == 5) break;
+                        if (s >= 2 && s <= 5) break;
                     }
                 }
 
@@ -635,7 +660,7 @@ namespace MergeDefence.Tests.EditMode
                     float weakestPrimeValue = float.MaxValue;
                     for (int s = 0; s < GridMapDefinition.SlotCount; s++)
                     {
-                        if (!_slotIsPrime[s]) continue;
+                        if (!_board.IsPrimeSlot(s)) continue;
                         TowerUnit occ = _board.GetSlot(s);
                         if (occ == null) continue;
                         float occVal = ComputeTowerSlotValue(occ);
@@ -688,7 +713,7 @@ namespace MergeDefence.Tests.EditMode
                         u.Targeting = (u.Pip >= 4 && wave >= 15) ? TargetingMode.Strong : TargetingMode.First;
                         break;
                     case TowerType.Ice:
-                        u.Targeting = _slotIsPrime[s] ? TargetingMode.Close : TargetingMode.First;
+                        u.Targeting = _board.IsPrimeSlot(s) ? TargetingMode.Close : TargetingMode.First;
                         break;
                     case TowerType.Lightning:
                         u.Targeting = TargetingMode.First;
@@ -936,10 +961,11 @@ namespace MergeDefence.Tests.EditMode
                     }
                 }
 
-                float speedFactor = 1f + st.SpeedBuffBonus;
+                bool isPrime = _board.IsPrimeSlot(s);
+                float speedFactor = 1f + (isPrime ? TowerStatsTable.PrimeAttackSpeedBonus : 0f) + st.SpeedBuffBonus;
                 int lv = _economy.GetPowerUpLevel(unit.Type);
-                float range = TowerStatsTable.GetRange(unit.Type, lv);
-                float baseDmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip);
+                float range = TowerStatsTable.GetRange(unit.Type, lv, isPrime);
+                float baseDmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip, isPrime);
                 float ox = _slotX[s];
                 float oy = _slotY[s];
 
@@ -1551,7 +1577,7 @@ namespace MergeDefence.Tests.EditMode
                 TowerUnit u = _board.GetSlot(s);
                 if (u == null) continue;
                 if (u.Pip > _result.PeakMaxPip) _result.PeakMaxPip = u.Pip;
-                if (_slotIsPrime[s]) primePips += u.Pip;
+                if (_board.IsPrimeSlot(s)) primePips += u.Pip;
             }
             if (primePips > _result.PeakPrimePips) _result.PeakPrimePips = primePips;
         }

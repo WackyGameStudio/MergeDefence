@@ -447,7 +447,7 @@ namespace MergeDefence.Gameplay.UI
                 {
                     _bannerQueue.Enqueue(data);
                 }
-                _milestoneDuration = Mathf.Min(_milestoneDuration, Mathf.Max(_milestoneElapsed + 0.35f, 1.55f));
+                _milestoneDuration = Mathf.Min(_milestoneDuration, Mathf.Max(_milestoneElapsed + 0.28f, 1.15f));
                 return;
             }
             DisplayMilestoneBanner(data);
@@ -458,22 +458,25 @@ namespace MergeDefence.Gameplay.UI
             if (_milestoneObj == null) return;
 
             Color accent = data.Accent;
-            if (_milestoneBorderImg != null) _milestoneBorderImg.color = accent;
-            if (_milestoneTopAccentBar != null) _milestoneTopAccentBar.color = accent;
-            if (_milestoneBottomAccentBar != null) _milestoneBottomAccentBar.color = new Color(accent.r, accent.g, accent.b, 0.55f);
-            if (_milestoneBadgeBg != null) _milestoneBadgeBg.color = Color.Lerp(accent, new Color(0.05f, 0.10f, 0.09f, 1f), 0.34f);
+            if (_milestoneTopAccentBar != null) _milestoneTopAccentBar.color = new Color(accent.r, accent.g, accent.b, 0.95f);
+            if (_milestoneBottomAccentBar != null) _milestoneBottomAccentBar.color = new Color(accent.r, accent.g, accent.b, 0.72f);
+            if (_milestoneBadgeBg != null)
+            {
+                Color badgeCol = Color.Lerp(accent, new Color(0.06f, 0.09f, 0.11f, 1f), 0.30f);
+                _milestoneBadgeBg.color = new Color(badgeCol.r, badgeCol.g, badgeCol.b, 0.90f);
+            }
             if (_milestoneBadgeText != null) _milestoneBadgeText.text = string.IsNullOrEmpty(data.Badge) ? "★" : data.Badge;
 
             _milestoneTitleText.text = data.Title;
-            _milestoneTitleText.color = Color.Lerp(accent, Color.white, 0.35f);
+            _milestoneTitleText.color = Color.Lerp(accent, Color.white, 0.62f);
             if (_milestoneTitleRt != null) _milestoneTitleRt.localScale = Vector3.one;
             _milestoneSubText.text = data.Subtitle;
 
             _milestoneElapsed = 0f;
-            _milestoneDuration = Mathf.Max(1.4f, data.Duration);
+            _milestoneDuration = Mathf.Clamp(data.Duration * 0.78f, 1.25f, 1.80f);
             _milestoneObj.SetActive(true);
-            _milestoneRt.anchoredPosition = new Vector2(0f, 12f);
-            _milestoneRt.localScale = new Vector3(0.64f, 0.64f, 1f);
+            _milestoneRt.anchoredPosition = new Vector2(0f, 52f);
+            _milestoneRt.localScale = new Vector3(0.72f, 0.72f, 1f);
             _milestoneCg.alpha = 0f;
         }
 
@@ -503,32 +506,33 @@ namespace MergeDefence.Gameplay.UI
                 return;
             }
 
-            float inDur = 0.28f;
-            float outDur = 0.26f;
+            const float maxAlpha = 0.95f;
+            float inDur = 0.22f;
+            float outDur = 0.22f;
             float outStart = _milestoneDuration - outDur;
             if (_milestoneElapsed < inDur)
             {
                 float p = _milestoneElapsed / inDur;
-                float s = Mathf.LerpUnclamped(0.64f, 1.0f, Ease.OutBack(p));
+                float s = Mathf.LerpUnclamped(0.72f, 1.0f, Ease.OutBack(p));
                 _milestoneRt.localScale = new Vector3(s, s, 1f);
-                _milestoneCg.alpha = Ease.OutCubic(p);
-                _milestoneRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(12f, 36f, Ease.OutCubic(p)));
+                _milestoneCg.alpha = maxAlpha * Ease.OutCubic(p);
+                _milestoneRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(52f, 74f, Ease.OutCubic(p)));
                 if (_milestoneTitleRt != null) _milestoneTitleRt.localScale = Vector3.one;
             }
             else if (_milestoneElapsed >= outStart)
             {
                 float p = (_milestoneElapsed - outStart) / outDur;
-                float s = Mathf.Lerp(1.0f, 0.94f, p);
+                float s = Mathf.Lerp(1.0f, 0.95f, p);
                 _milestoneRt.localScale = new Vector3(s, s, 1f);
-                _milestoneCg.alpha = 1f - p;
-                _milestoneRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(36f, 58f, p));
+                _milestoneCg.alpha = maxAlpha * (1f - p);
+                _milestoneRt.anchoredPosition = new Vector2(0f, Mathf.Lerp(74f, 94f, p));
                 if (_milestoneTitleRt != null) _milestoneTitleRt.localScale = Vector3.one;
             }
             else
             {
                 _milestoneRt.localScale = Vector3.one;
-                _milestoneCg.alpha = 1f;
-                _milestoneRt.anchoredPosition = new Vector2(0f, 36f);
+                _milestoneCg.alpha = maxAlpha;
+                _milestoneRt.anchoredPosition = new Vector2(0f, 74f);
                 if (_milestoneTitleRt != null)
                 {
                     float pulse = 1f + 0.016f * Mathf.Sin((_milestoneElapsed - inDur) * 5.5f);
@@ -2101,90 +2105,82 @@ namespace MergeDefence.Gameplay.UI
             var rt = rootGo.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, 36f);
-            rt.sizeDelta = new Vector2(700f, 174f);
+            rt.anchoredPosition = new Vector2(0f, 74f);
+            rt.sizeDelta = new Vector2(640f, 148f);
 
             _milestoneRt = rt;
             _milestoneCg = rootGo.GetComponent<CanvasGroup>();
             _milestoneCg.blocksRaycasts = false;
             _milestoneCg.interactable = false;
 
-            RectTransform shadowRt = CreatePanel("CardShadow", rt, _cleanRounded, new Color(0.01f, 0.03f, 0.025f, 0.54f));
+            RectTransform shadowRt = CreatePanel("CardShadow", rt, _cleanRounded, new Color(0.01f, 0.03f, 0.025f, 0.22f));
             shadowRt.anchorMin = Vector2.zero;
             shadowRt.anchorMax = Vector2.one;
-            shadowRt.offsetMin = new Vector2(0f, -10f);
-            shadowRt.offsetMax = new Vector2(0f, -10f);
+            shadowRt.offsetMin = new Vector2(0f, -8f);
+            shadowRt.offsetMax = new Vector2(0f, -8f);
             shadowRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-            RectTransform frameRt = CreateFramedPanel(
-                "BannerFrame",
-                rt,
-                AccentGold,
-                new Color(0.078f, 0.138f, 0.128f, 0.96f),
-                3.5f,
-                false,
-                out UnityEngine.UI.Image fillImg);
+            RectTransform frameRt = CreatePanel("BannerBg", rt, _cleanRounded, new Color(0.055f, 0.088f, 0.105f, 0.68f));
             StretchFull(frameRt);
-            _milestoneBorderImg = frameRt.GetComponent<UnityEngine.UI.Image>();
-            _milestoneBorderImg.raycastTarget = false;
-            fillImg.raycastTarget = false;
+            _milestoneBorderImg = null;
+            frameRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
             RectTransform topBar = CreatePanel("TopAccentBar", frameRt, _fallbackFlat, AccentGold);
             topBar.anchorMin = new Vector2(0f, 1f);
             topBar.anchorMax = new Vector2(1f, 1f);
-            topBar.offsetMin = new Vector2(5f, -10f);
-            topBar.offsetMax = new Vector2(-5f, -4f);
+            topBar.offsetMin = new Vector2(10f, -10f);
+            topBar.offsetMax = new Vector2(-10f, -4f);
             _milestoneTopAccentBar = topBar.GetComponent<UnityEngine.UI.Image>();
             _milestoneTopAccentBar.raycastTarget = false;
 
-            RectTransform botBar = CreatePanel("BottomAccentBar", frameRt, _fallbackFlat, new Color(AccentGold.r, AccentGold.g, AccentGold.b, 0.55f));
+            RectTransform botBar = CreatePanel("BottomAccentBar", frameRt, _fallbackFlat, new Color(AccentGold.r, AccentGold.g, AccentGold.b, 0.72f));
             botBar.anchorMin = new Vector2(0f, 0f);
             botBar.anchorMax = new Vector2(1f, 0f);
-            botBar.offsetMin = new Vector2(36f, 4f);
-            botBar.offsetMax = new Vector2(-36f, 7f);
+            botBar.offsetMin = new Vector2(28f, 4f);
+            botBar.offsetMax = new Vector2(-28f, 7f);
             _milestoneBottomAccentBar = botBar.GetComponent<UnityEngine.UI.Image>();
             _milestoneBottomAccentBar.raycastTarget = false;
 
             RectTransform badgeRt = CreatePanel("BadgePill", frameRt, _cleanCapsule, AccentGold);
             badgeRt.anchorMin = new Vector2(0.5f, 1f);
             badgeRt.anchorMax = new Vector2(0.5f, 1f);
-            badgeRt.anchoredPosition = new Vector2(0f, -34f);
-            badgeRt.sizeDelta = new Vector2(350f, 30f);
+            badgeRt.anchoredPosition = new Vector2(0f, -28f);
+            badgeRt.sizeDelta = new Vector2(320f, 26f);
             _milestoneBadgeBg = badgeRt.GetComponent<UnityEngine.UI.Image>();
             _milestoneBadgeBg.raycastTarget = false;
 
-            _milestoneBadgeText = CreateTmpLabel("BadgeText", badgeRt, "★ PERFECT DEFENSE", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+            _milestoneBadgeText = CreateTmpLabel("BadgeText", badgeRt, "★ PERFECT DEFENSE", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
             _milestoneBadgeText.enableAutoSizing = true;
-            _milestoneBadgeText.fontSizeMin = 12f;
-            _milestoneBadgeText.fontSizeMax = 15f;
+            _milestoneBadgeText.fontSizeMin = 11.5f;
+            _milestoneBadgeText.fontSizeMax = 14f;
             StretchFull(_milestoneBadgeText.rectTransform);
             _milestoneBadgeText.rectTransform.offsetMin = new Vector2(12f, 0f);
             _milestoneBadgeText.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
-            _milestoneTitleText = CreateTmpLabel("Title", frameRt, "WAVE 1 PERFECT CLEAR!", 40f, TextAlignmentOptions.Midline, AccentGold, _displayFont, null);
+            _milestoneTitleText = CreateTmpLabel("Title", frameRt, "WAVE 1 PERFECT CLEAR!", 36f, TextAlignmentOptions.Midline, AccentGold, _displayFont, null);
             _milestoneTitleText.enableAutoSizing = true;
-            _milestoneTitleText.fontSizeMin = 24f;
-            _milestoneTitleText.fontSizeMax = 42f;
+            _milestoneTitleText.fontSizeMin = 22f;
+            _milestoneTitleText.fontSizeMax = 38f;
             _milestoneTitleRt = _milestoneTitleText.rectTransform;
             _milestoneTitleRt.anchorMin = new Vector2(0f, 0.34f);
             _milestoneTitleRt.anchorMax = new Vector2(1f, 0.72f);
-            _milestoneTitleRt.offsetMin = new Vector2(24f, 0f);
-            _milestoneTitleRt.offsetMax = new Vector2(-24f, 0f);
+            _milestoneTitleRt.offsetMin = new Vector2(20f, 0f);
+            _milestoneTitleRt.offsetMax = new Vector2(-20f, 0f);
 
-            RectTransform subStrip = CreatePanel("SubStrip", frameRt, _cleanCapsule, WellFill);
+            RectTransform subStrip = CreatePanel("SubStrip", frameRt, _cleanCapsule, new Color(0.035f, 0.058f, 0.072f, 0.58f));
             subStrip.anchorMin = new Vector2(0.5f, 0f);
             subStrip.anchorMax = new Vector2(0.5f, 0f);
-            subStrip.anchoredPosition = new Vector2(0f, 32f);
-            subStrip.sizeDelta = new Vector2(636f, 36f);
+            subStrip.anchoredPosition = new Vector2(0f, 26f);
+            subStrip.sizeDelta = new Vector2(580f, 32f);
             subStrip.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-            _milestoneSubText = CreateTmpLabel("Sub", subStrip, "+20 SP  ·  2 MOVES READY", 17f, TextAlignmentOptions.Midline, new Color(0.94f, 0.96f, 0.94f, 1f), _uiBoldFont, null);
+            _milestoneSubText = CreateTmpLabel("Sub", subStrip, "+20 SP  ·  2 MOVES READY", 15.5f, TextAlignmentOptions.Midline, new Color(0.95f, 0.97f, 0.95f, 1f), _uiBoldFont, null);
             _milestoneSubText.enableAutoSizing = true;
-            _milestoneSubText.fontSizeMin = 12f;
-            _milestoneSubText.fontSizeMax = 18f;
+            _milestoneSubText.fontSizeMin = 11.5f;
+            _milestoneSubText.fontSizeMax = 16.5f;
             StretchFull(_milestoneSubText.rectTransform);
-            _milestoneSubText.rectTransform.offsetMin = new Vector2(16f, 0f);
-            _milestoneSubText.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            _milestoneSubText.rectTransform.offsetMin = new Vector2(14f, 0f);
+            _milestoneSubText.rectTransform.offsetMax = new Vector2(-14f, 0f);
 
             _milestoneObj = rootGo;
             _milestoneObj.SetActive(false);

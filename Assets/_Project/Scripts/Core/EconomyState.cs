@@ -10,7 +10,7 @@ namespace MergeDefence.Core
         public const int StartingSp = 100;
         public const int StartingLives = 20;
         public const int BaseSummonCost = 10;
-        public const int SummonCostStep = 10;
+        public const int SummonCostStep = 4;
         public const int MaxPowerUpLevel = 5;
         public const int FreeRelocatesPerPrep = 2;
         public const int RelocateBaseCost = 20;
