@@ -1964,7 +1964,7 @@ namespace MergeDefence.Gameplay.UI
 
             _summonJuice = _summonBtn.GetComponent<CasualButtonJuice>();
             _summonJuice?.ConfigureHoldRepeat(
-                3.0f,
+                1.0f,
                 0.1f,
                 CanSummonNow,
                 () =>
@@ -3289,14 +3289,14 @@ namespace MergeDefence.Gameplay.UI
 
             string[] descsKo =
             {
-                "빈 칸에 1성 타워를 무작위 소환합니다(3초간 꾹 누르면 0.1초마다 연속 소환!). 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
+                "빈 칸에 1성 타워를 무작위 소환합니다(1초간 꾹 누르면 0.1초마다 연속 소환!). 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
                 "황금 ★명당 위의 타워는 공격력 +15%, 공속 +15%, 사거리 +10%를 받습니다! 시작 시 1곳, 10웨이브마다 +1곳씩 추가되며 [명당 셔플]로 위치를 다시 뽑을 수 있습니다.",
                 "웨이브를 클리어할 때마다 준비 단계가 열리고 자리 이동 2회가 충전됩니다. [W# 시작]을 누르면 배치가 잠기고 전투가 시작됩니다. (W1은 타워 소환 전용)",
                 "하단 카드 클릭 시 해당 타워 전체를 LV.10 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
             };
             string[] descsEn =
             {
-                "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 3s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
+                "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 1s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
                 "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
                 "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
