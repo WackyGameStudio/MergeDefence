@@ -4,11 +4,11 @@ using System.Collections.Generic;
 namespace MergeDefence.Core
 {
     /// <summary>
-    /// Manages the 16 grid tower slots, random 1-pip summon, merge, Joker copy, relocation, and shuffle.
+    /// Manages the 41 grid tower slots, random 1-pip summon, merge, Joker copy, relocation, and shuffle.
     /// </summary>
     public sealed class BoardState
     {
-        public const int SlotCount = 16;
+        public const int SlotCount = 41;
         public const int MaxPip = 7;
         private const int TowerTypeCount = 5;
 

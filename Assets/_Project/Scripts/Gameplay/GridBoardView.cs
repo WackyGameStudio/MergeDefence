@@ -9,15 +9,13 @@ namespace MergeDefence.Gameplay
         private static readonly GridCoord[] DecorBushCells = new GridCoord[]
         {
             new GridCoord(0, 5),
-            new GridCoord(2, 5),
-            new GridCoord(10, 5),
-            new GridCoord(11, 5),
+            new GridCoord(0, 3),
+            new GridCoord(0, 1),
             new GridCoord(0, 0),
-            new GridCoord(1, 0),
-            new GridCoord(10, 0),
-            new GridCoord(11, 0),
-            new GridCoord(0, 2),
-            new GridCoord(11, 3)
+            new GridCoord(11, 5),
+            new GridCoord(11, 4),
+            new GridCoord(11, 2),
+            new GridCoord(11, 0)
         };
 
         private static Sprite _solidSprite;
@@ -35,7 +33,7 @@ namespace MergeDefence.Gameplay
         private Transform _boardContainer;
         private readonly SpriteRenderer[] _slotHighlights = new SpriteRenderer[GridMapDefinition.SlotCount];
         private readonly List<SpriteRenderer> _primeSheens = new List<SpriteRenderer>(8);
-        private readonly List<Transform> _bushTransforms = new List<Transform>(10);
+        private readonly List<Transform> _bushTransforms = new List<Transform>(8);
         private readonly List<SpriteRenderer> _pathChevrons = new List<SpriteRenderer>(8);
         private readonly List<MoteDot> _motes = new List<MoteDot>(16);
         private readonly Dictionary<int, Sprite> _pathSpritesByKey = new Dictionary<int, Sprite>(16);

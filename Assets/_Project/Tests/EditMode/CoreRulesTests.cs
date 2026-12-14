@@ -13,12 +13,17 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(12, GridMapDefinition.Width);
             Assert.AreEqual(6, GridMapDefinition.Height);
             Assert.AreEqual(21, GridMapDefinition.PathCells.Count);
-            Assert.AreEqual(16, GridMapDefinition.SlotCount);
+            Assert.AreEqual(41, GridMapDefinition.SlotCount);
+            Assert.AreEqual(BoardState.SlotCount, GridMapDefinition.SlotCount);
 
+            var pathSet = new HashSet<GridCoord>(GridMapDefinition.PathCells);
+            var uniqueSlots = new HashSet<GridCoord>();
             int primeCount = 0;
             for (int i = 0; i < GridMapDefinition.SlotCount; i++)
             {
                 GridCoord c = GridMapDefinition.GetSlotCoord(i);
+                Assert.IsTrue(uniqueSlots.Add(c), $"Duplicate slot coordinate: {c}");
+                Assert.IsFalse(pathSet.Contains(c), $"Slot coordinate overlaps path: {c}");
                 Assert.AreEqual(TileType.TowerSlot, GridMapDefinition.GetTile(c.X, c.Y));
                 Assert.AreEqual(i, GridMapDefinition.GetSlotIndex(c));
                 if (GridMapDefinition.IsPrimeSlot(c))

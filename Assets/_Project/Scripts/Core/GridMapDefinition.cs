@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MergeDefence.Core
 {
     /// <summary>
-    /// Fixed 12x6 grid map definition ("Meadow S-Bend") with 21 path cells and 16 tower slots.
+    /// Fixed 12x6 grid map definition ("Meadow S-Bend") with 21 path cells and 41 tower slots (8 Prime + 33 Outer).
     /// </summary>
     public static class GridMapDefinition
     {
@@ -40,14 +40,45 @@ namespace MergeDefence.Core
 
         private static readonly GridCoord[] OuterSlotCoords = new GridCoord[]
         {
-            new GridCoord(1, 3),
-            new GridCoord(2, 2),
+            // y = 5 (top border, 10)
+            new GridCoord(1, 5),
+            new GridCoord(2, 5),
+            new GridCoord(3, 5),
             new GridCoord(4, 5),
+            new GridCoord(5, 5),
+            new GridCoord(6, 5),
             new GridCoord(7, 5),
-            new GridCoord(4, 0),
-            new GridCoord(7, 0),
+            new GridCoord(8, 5),
+            new GridCoord(9, 5),
+            new GridCoord(10, 5),
+            // y = 4 (3)
+            new GridCoord(4, 4),
+            new GridCoord(5, 4),
+            new GridCoord(10, 4),
+            // y = 3 (3)
+            new GridCoord(1, 3),
+            new GridCoord(2, 3),
             new GridCoord(10, 3),
-            new GridCoord(10, 2)
+            // y = 2 (3)
+            new GridCoord(1, 2),
+            new GridCoord(2, 2),
+            new GridCoord(10, 2),
+            // y = 1 (4)
+            new GridCoord(1, 1),
+            new GridCoord(2, 1),
+            new GridCoord(7, 1),
+            new GridCoord(8, 1),
+            // y = 0 (bottom border, 10)
+            new GridCoord(1, 0),
+            new GridCoord(2, 0),
+            new GridCoord(3, 0),
+            new GridCoord(4, 0),
+            new GridCoord(5, 0),
+            new GridCoord(6, 0),
+            new GridCoord(7, 0),
+            new GridCoord(8, 0),
+            new GridCoord(9, 0),
+            new GridCoord(10, 0)
         };
 
         private static readonly GridCoord[] AllSlotCoords;
@@ -59,7 +90,7 @@ namespace MergeDefence.Core
         static GridMapDefinition()
         {
             GridTiles = new TileType[Width, Height];
-            SlotIndexByCoord = new Dictionary<GridCoord, int>(16);
+            SlotIndexByCoord = new Dictionary<GridCoord, int>(41);
             PrimeSlotSet = new HashSet<GridCoord>(PrimeSlotCoords);
 
             var pathList = new List<GridCoord>(24);
@@ -86,7 +117,7 @@ namespace MergeDefence.Core
             }
             OrderedPathCoords = pathList.ToArray();
 
-            var slotList = new List<GridCoord>(16);
+            var slotList = new List<GridCoord>(41);
             slotList.AddRange(PrimeSlotCoords);
             slotList.AddRange(OuterSlotCoords);
             AllSlotCoords = slotList.ToArray();

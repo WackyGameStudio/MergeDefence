@@ -1528,8 +1528,8 @@ namespace MergeDefence.Gameplay.UI
                             GameLocalization.L("준비 전용", "PREP ONLY"),
                             AccentTeal,
                             GameLocalization.L(
-                                "보드의 모든 타워를 16개 슬롯에 무작위 재배치합니다. 비용은 매 웨이브 후 15 SP로 초기화됩니다!",
-                                "Randomly shuffles all towers across the 16 grid slots. Cost resets to 15 SP after each wave!"));
+                                $"보드의 모든 타워를 {GridMapDefinition.SlotCount}개 슬롯에 무작위 재배치합니다. 비용은 매 웨이브 후 15 SP로 초기화됩니다!",
+                                $"Randomly shuffles all towers across the {GridMapDefinition.SlotCount} grid slots. Cost resets to 15 SP after each wave!"));
                     else if (!_pinnedTooltipTower.HasValue)
                         HideTooltip();
                 });
