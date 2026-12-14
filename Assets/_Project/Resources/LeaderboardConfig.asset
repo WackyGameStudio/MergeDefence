@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: beca1913ff3a0834c8716b7245f336ff, type: 3}
   m_Name: LeaderboardConfig
   m_EditorClassIdentifier: MergeDefence.Gameplay::MergeDefence.Gameplay.Leaderboard.LeaderboardConfig
-  webAppUrl: 
+  webAppUrl: https://script.google.com/macros/s/AKfycbzaJXN-E7HzM2jSg8nYpnJHm0iZSyeYwgiKZ6Vu77ccVshap43u8VHpMQSOJy0FZLLzwg/exec
   appKey: DICEPOP_V1
   topLimit: 20
   requestTimeoutSeconds: 8
