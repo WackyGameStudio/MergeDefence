@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9018891ed0094574fb78336893aaff5e, type: 3}
+  m_Name: GameSpriteCatalog
+  m_EditorClassIdentifier: MergeDefence.Gameplay::MergeDefence.Gameplay.GameSpriteCatalog
+  TowerDart: {fileID: 21300000, guid: 597444266ad206645972bfc5a5fbc6e0, type: 3}
+  TowerBomb: {fileID: 21300000, guid: 136110dfec00d904eaba7e1f82c642b5, type: 3}
+  TowerIce: {fileID: 21300000, guid: 117a3c5d2feb58147a1c01f0652a3084, type: 3}
+  TowerLightning: {fileID: 21300000, guid: a8a9def12f32c394387bc3bda1f298a6, type: 3}
+  TowerJoker: {fileID: 21300000, guid: d2f4ae8b1b19ac744af72d79639a07ef, type: 3}
+  PipDot: {fileID: 21300000, guid: 0407a11de9846734ba632e3226477abc, type: 3}
+  PipStar: {fileID: 21300000, guid: 14f1aaa7124029146992a80dedb1def7, type: 3}
+  BalloonBasic: {fileID: 21300000, guid: 12bf799f9653c7541920a0d98b7a0043, type: 3}
+  BalloonCeramic: {fileID: 21300000, guid: b4047a2db89a26142b94dbe6b39af746, type: 3}
+  BossMoab: {fileID: 21300000, guid: 361dd9087cd0586488c3e1e37159fcd4, type: 3}
+  TileGrass: {fileID: 21300000, guid: b677b963feb0e954ea4ae308a29f59b8, type: 3}
+  TileGrassAlt: {fileID: 21300000, guid: 065c93e63f6b64a44ad426c1da404116, type: 3}
+  TilePath: {fileID: 21300000, guid: 276019f622369b74fa3ae16f94a491d0, type: 3}
+  TileSlot: {fileID: 21300000, guid: 91e550f153de74945a74aefacc77b5d8, type: 3}
+  TileSlotPrime: {fileID: 21300000, guid: c2f1b0144d3c49141a3ff2874a075867, type: 3}
+  SlotHighlight: {fileID: 21300000, guid: 3831c738ed34bc24fa28c2f67adb1e04, type: 3}
+  RangeCircle: {fileID: 21300000, guid: d444fb585b2de4d459790cd0270d41b1, type: 3}
+  DecorBush: {fileID: 21300000, guid: c73e11e2dcdad3141a77d8bca2f40207, type: 3}
+  ProjDart: {fileID: 21300000, guid: 184a697471a98834f989ccf7d6208a19, type: 3}
+  ProjBomb: {fileID: 21300000, guid: 03f57496b920ec840a347fecc569a20a, type: 3}
+  ProjIce: {fileID: 21300000, guid: 973c7e4e90434de48a53ccddf8484108, type: 3}
+  ProjLightning: {fileID: 21300000, guid: fdf21741699c3df488c6efae6797852d, type: 3}
+  ProjJoker: {fileID: 21300000, guid: 24f8f86aff4e86148b6855cefe20a329, type: 3}

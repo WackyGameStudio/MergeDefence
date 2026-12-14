@@ -2,7 +2,12 @@
   "name": "MergeDefence.Editor",
   "rootNamespace": "MergeDefence.Editor",
   "references": [
-    "MergeDefence.Core"
+    "MergeDefence.Core",
+    "MergeDefence.Gameplay",
+    "Unity.InputSystem",
+    "UnityEngine.UI",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Universal.2D.Runtime"
   ],
   "includePlatforms": [
     "Editor"

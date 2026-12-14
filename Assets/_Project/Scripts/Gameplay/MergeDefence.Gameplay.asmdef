@@ -1,0 +1,18 @@
+{
+  "name": "MergeDefence.Gameplay",
+  "rootNamespace": "MergeDefence.Gameplay",
+  "references": [
+    "MergeDefence.Core",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

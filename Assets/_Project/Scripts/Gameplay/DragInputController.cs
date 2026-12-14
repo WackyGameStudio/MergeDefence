@@ -1,0 +1,235 @@
+using MergeDefence.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace MergeDefence.Gameplay
+{
+    public sealed class DragInputController : MonoBehaviour
+    {
+        private static readonly Color MergeHighlightColor = new Color(0.992f, 0.878f, 0.278f, 1f);
+        private static readonly Color JokerHighlightColor = new Color(0.753f, 0.518f, 0.988f, 1f);
+        private static readonly Color RelocateValidColor = new Color(0.220f, 0.741f, 0.973f, 1f);
+        private static readonly Color RelocateInvalidColor = new Color(0.973f, 0.443f, 0.443f, 0.75f);
+
+        private GameManager _game;
+        private GridBoardView _boardView;
+        private Camera _cam;
+
+        private int _dragFromSlot = -1;
+        private TowerEntityView _draggedTower;
+        private Vector3 _dragStartWorld;
+        private bool _movedDuringDrag;
+        private int _inspectedSlot = -1;
+
+        public void Initialize(GameManager game, GridBoardView boardView, Camera cam)
+        {
+            _game = game;
+            _boardView = boardView;
+            _cam = cam;
+        }
+
+        public void CancelDrag()
+        {
+            if (_draggedTower != null)
+            {
+                _draggedTower.SetDragging(false);
+                _draggedTower.transform.position = _boardView.GetSlotWorldPosition(_dragFromSlot);
+            }
+            _dragFromSlot = -1;
+            _draggedTower = null;
+            _movedDuringDrag = false;
+            if (_boardView != null)
+            {
+                _boardView.ClearAllHighlights();
+                _boardView.HideRange();
+            }
+            _inspectedSlot = -1;
+        }
+
+        private void Update()
+        {
+            if (_game == null || _boardView == null) return;
+            if (_game.Phase != GamePhase.Prep && _game.Phase != GamePhase.Combat)
+            {
+                if (_dragFromSlot >= 0) CancelDrag();
+                return;
+            }
+
+            Pointer pointer = Pointer.current;
+            if (pointer == null) return;
+
+            if (_cam == null) _cam = Camera.main;
+            if (_cam == null) return;
+
+            Vector2 screenPos = pointer.position.ReadValue();
+            Vector3 worldPos = _cam.ScreenToWorldPoint(new Vector3(screenPos.x, screenPos.y, 0f));
+            worldPos.z = 0f;
+
+            if (pointer.press.wasPressedThisFrame)
+            {
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                {
+                    return;
+                }
+
+                if (TryGetSlotAtWorld(worldPos, out int slotIdx))
+                {
+                    TowerEntityView view = _game.GetTowerView(slotIdx);
+                    if (view != null)
+                    {
+                        BeginDrag(slotIdx, view, worldPos);
+                    }
+                    else
+                    {
+                        ClearInspection();
+                    }
+                }
+                else
+                {
+                    ClearInspection();
+                }
+            }
+            else if (_dragFromSlot >= 0 && pointer.press.isPressed)
+            {
+                if (_draggedTower != null)
+                {
+                    _draggedTower.transform.position = worldPos;
+                    if ((worldPos - _dragStartWorld).sqrMagnitude > 0.03f)
+                    {
+                        _movedDuringDrag = true;
+                    }
+
+                    Vector3 previewPos = _boardView.GetSlotWorldPosition(_dragFromSlot);
+                    if (TryGetSlotAtWorld(worldPos, out int hoverSlot))
+                    {
+                        DragEvaluation eval = _game.Board.EvaluateDrag(_dragFromSlot, hoverSlot, _game.Phase, _game.Economy);
+                        if (eval.IsAllowed)
+                        {
+                            previewPos = _boardView.GetSlotWorldPosition(hoverSlot);
+                        }
+                    }
+
+                    float range = TowerStatsTable.GetRange(
+                        _draggedTower.Unit.Type,
+                        _game.Economy.GetPowerUpLevel(_draggedTower.Unit.Type));
+                    _boardView.ShowRange(previewPos, range, GameSpriteCatalog.GetTowerAccentColor(_draggedTower.Unit.Type));
+                }
+            }
+            else if (_dragFromSlot >= 0 && pointer.press.wasReleasedThisFrame)
+            {
+                FinishDrag(worldPos);
+            }
+        }
+
+        private void BeginDrag(int slotIdx, TowerEntityView view, Vector3 worldPos)
+        {
+            _dragFromSlot = slotIdx;
+            _draggedTower = view;
+            _dragStartWorld = worldPos;
+            _movedDuringDrag = false;
+
+            view.SetDragging(true);
+            RefreshHighlights();
+
+            float range = TowerStatsTable.GetRange(view.Unit.Type, _game.Economy.GetPowerUpLevel(view.Unit.Type));
+            _boardView.ShowRange(_boardView.GetSlotWorldPosition(slotIdx), range, GameSpriteCatalog.GetTowerAccentColor(view.Unit.Type));
+        }
+
+        private void FinishDrag(Vector3 worldPos)
+        {
+            int fromSlot = _dragFromSlot;
+            TowerEntityView dragged = _draggedTower;
+            bool wasMoved = _movedDuringDrag;
+
+            _dragFromSlot = -1;
+            _draggedTower = null;
+            _movedDuringDrag = false;
+            _boardView.ClearAllHighlights();
+
+            if (dragged != null)
+            {
+                dragged.SetDragging(false);
+            }
+
+            if (!wasMoved)
+            {
+                if (dragged != null)
+                {
+                    dragged.transform.position = _boardView.GetSlotWorldPosition(fromSlot);
+                }
+                if (_inspectedSlot == fromSlot)
+                {
+                    ClearInspection();
+                }
+                else
+                {
+                    _inspectedSlot = fromSlot;
+                    if (dragged != null)
+                    {
+                        float range = TowerStatsTable.GetRange(dragged.Unit.Type, _game.Economy.GetPowerUpLevel(dragged.Unit.Type));
+                        _boardView.ShowRange(_boardView.GetSlotWorldPosition(fromSlot), range, GameSpriteCatalog.GetTowerAccentColor(dragged.Unit.Type));
+                    }
+                }
+                return;
+            }
+
+            _boardView.HideRange();
+            _inspectedSlot = -1;
+
+            if (TryGetSlotAtWorld(worldPos, out int toSlot) && toSlot != fromSlot)
+            {
+                if (_game.TryExecuteDrag(fromSlot, toSlot))
+                {
+                    return;
+                }
+            }
+
+            // Snap back if invalid drop
+            if (dragged != null)
+            {
+                dragged.transform.position = _boardView.GetSlotWorldPosition(fromSlot);
+            }
+        }
+
+        private void RefreshHighlights()
+        {
+            _boardView.ClearAllHighlights();
+            for (int i = 0; i < BoardState.SlotCount; i++)
+            {
+                if (i == _dragFromSlot) continue;
+                DragEvaluation eval = _game.Board.EvaluateDrag(_dragFromSlot, i, _game.Phase, _game.Economy);
+                switch (eval.Action)
+                {
+                    case DragActionType.StandardMerge:
+                        _boardView.SetSlotHighlight(i, MergeHighlightColor);
+                        break;
+                    case DragActionType.JokerCopy:
+                        _boardView.SetSlotHighlight(i, JokerHighlightColor);
+                        break;
+                    case DragActionType.RelocateMove:
+                    case DragActionType.RelocateSwap:
+                        _boardView.SetSlotHighlight(i, eval.CanAfford ? RelocateValidColor : RelocateInvalidColor);
+                        break;
+                }
+            }
+        }
+
+        private void ClearInspection()
+        {
+            _inspectedSlot = -1;
+            _boardView.HideRange();
+        }
+
+        private static bool TryGetSlotAtWorld(Vector3 worldPos, out int slotIndex)
+        {
+            slotIndex = -1;
+            if (!GridMapDefinition.TryWorldToCell(worldPos.x, worldPos.y, out GridCoord coord))
+            {
+                return false;
+            }
+            slotIndex = GridMapDefinition.GetSlotIndex(coord);
+            return slotIndex >= 0;
+        }
+    }
+}
