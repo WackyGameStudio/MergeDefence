@@ -11,8 +11,16 @@ namespace MergeDefence.Core
         public const float PrimeAttackSpeedBonus = 0.15f;
         public const float PrimeRangeMultiplier = 1.10f;
 
-        private static readonly float[] LevelDamageMult = { 1.00f, 1.25f, 1.75f, 2.75f, 4.75f };
-        private static readonly float[] LevelSpeedMult = { 1.00f, 1.06f, 1.15f, 1.30f, 1.52f };
+        private static readonly float[] LevelDamageMult =
+        {
+            1.00f, 1.15f, 1.33f, 1.55f, 1.82f,
+            2.14f, 2.52f, 2.98f, 3.54f, 4.20f
+        };
+        private static readonly float[] LevelSpeedMult =
+        {
+            1.00f, 1.04f, 1.08f, 1.12f, 1.17f,
+            1.22f, 1.27f, 1.33f, 1.39f, 1.45f
+        };
 
         public static float GetLevelPowerMultiplier(int powerUpLevel)
         {
@@ -116,11 +124,11 @@ namespace MergeDefence.Core
             int lv = Math.Max(1, powerUpLevel);
             if (type == TowerType.Bomb)
             {
-                return 1.4f + 0.12f * (lv - 1);
+                return 1.40f + 0.055f * (lv - 1);
             }
             if (type == TowerType.Ice)
             {
-                return 1.5f + 0.08f * (lv - 1);
+                return 1.50f + 0.04f * (lv - 1);
             }
             return 0f;
         }
@@ -128,14 +136,14 @@ namespace MergeDefence.Core
         public static float GetSlowFactor(int powerUpLevel, bool isBoss)
         {
             int lv = Math.Max(1, powerUpLevel);
-            float factor = Math.Min(0.57f, 0.35f + 0.055f * (lv - 1));
+            float factor = Math.Min(0.55f, 0.34f + 0.024f * (lv - 1));
             return isBoss ? factor * 0.5f : factor;
         }
 
         public static float GetSlowFactor(int powerUpLevel, BalloonTier tier)
         {
             int lv = Math.Max(1, powerUpLevel);
-            float factor = Math.Min(0.57f, 0.35f + 0.055f * (lv - 1));
+            float factor = Math.Min(0.55f, 0.34f + 0.024f * (lv - 1));
             float resist = BalloonLayerLogic.GetSlowResistance(tier);
             return factor * (1f - resist);
         }
@@ -143,13 +151,13 @@ namespace MergeDefence.Core
         public static float GetSlowDuration(int powerUpLevel)
         {
             int lv = Math.Max(1, powerUpLevel);
-            return 2.2f + 0.3f * (lv - 1);
+            return 2.1f + 0.14f * (lv - 1);
         }
 
         public static int GetChainTargets(int powerUpLevel)
         {
             int lv = Math.Max(1, powerUpLevel);
-            return Math.Min(7, 3 + (lv - 1));
+            return Math.Min(7, 3 + (lv - 1) / 2);
         }
 
         public static float GetChainRadius()

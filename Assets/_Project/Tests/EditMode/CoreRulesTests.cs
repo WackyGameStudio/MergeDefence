@@ -55,19 +55,26 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(90, eco.Sp);
             Assert.AreEqual(EconomyState.BaseSummonCost + EconomyState.SummonCostStep, eco.GetSummonCost());
 
-            eco.AddSp(2000);
-            Assert.AreEqual(100, eco.GetPowerUpCost(TowerType.Dart));
-            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
-            Assert.AreEqual(2, eco.GetPowerUpLevel(TowerType.Dart));
-            Assert.AreEqual(200, eco.GetPowerUpCost(TowerType.Dart));
-            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
-            Assert.AreEqual(400, eco.GetPowerUpCost(TowerType.Dart));
-            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
-            Assert.AreEqual(700, eco.GetPowerUpCost(TowerType.Dart));
-            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
-            Assert.AreEqual(5, eco.GetPowerUpLevel(TowerType.Dart));
+            eco.AddSp(20000);
+            int[] expectedCosts = { 100, 180, 280, 420, 600, 850, 1150, 1550, 2100 };
+            for (int step = 0; step < expectedCosts.Length; step++)
+            {
+                Assert.AreEqual(expectedCosts[step], eco.GetPowerUpCost(TowerType.Dart));
+                Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
+                Assert.AreEqual(step + 2, eco.GetPowerUpLevel(TowerType.Dart));
+            }
+            Assert.AreEqual(EconomyState.MaxPowerUpLevel, eco.GetPowerUpLevel(TowerType.Dart));
             Assert.AreEqual(-1, eco.GetPowerUpCost(TowerType.Dart));
             Assert.IsFalse(eco.TryPowerUp(TowerType.Dart));
+
+            float prevPow = 0f;
+            for (int lv = 1; lv <= EconomyState.MaxPowerUpLevel; lv++)
+            {
+                float pow = TowerStatsTable.GetLevelPowerMultiplier(lv);
+                Assert.Greater(pow, prevPow);
+                prevPow = pow;
+            }
+            Assert.Less(TowerStatsTable.GetLevelPowerMultiplier(EconomyState.MaxPowerUpLevel), 6.5f);
 
             Assert.AreEqual(2, eco.FreeRelocatesRemaining);
             Assert.AreEqual(0, eco.GetNextRelocateCost());

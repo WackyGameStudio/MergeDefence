@@ -372,6 +372,32 @@ namespace MergeDefence.Tests.EditMode
             {
                 bool didAnything = false;
 
+                if (wave >= 4 && _board.OccupiedCount >= 10 && TrySelectDesiredUpgrade(bot, wave, out TowerType upgType, out int upgCost))
+                {
+                    if (_economy.Sp >= upgCost)
+                    {
+                        if (_economy.TryPowerUp(upgType))
+                        {
+                            _result.TotalPowerUps++;
+                            didAnything = true;
+                            continue;
+                        }
+                    }
+                    else if (bot.Profile != BotProfile.Casual
+                        && upgCost <= _economy.GetSummonCost() * 3
+                        && _board.OccupiedCount >= 12)
+                    {
+                        // Save SP for higher-tier upgrades while still merging existing towers
+                        if (TryBotMerge(bot, wave, phase, rng))
+                        {
+                            _result.TotalMerges++;
+                            didAnything = true;
+                            continue;
+                        }
+                        break;
+                    }
+                }
+
                 // 1. Summon when affordable and open slot meets strategy
                 int emptySlots = GridMapDefinition.SlotCount - _board.OccupiedCount;
                 if (emptySlots > 0 && _economy.Sp >= _economy.GetSummonCost())
@@ -493,6 +519,19 @@ namespace MergeDefence.Tests.EditMode
             return false;
         }
 
+        private bool TrySelectDesiredUpgrade(BotConfig bot, int wave, out TowerType desiredType, out int desiredCost)
+        {
+            desiredType = TowerType.Dart;
+            desiredCost = int.MaxValue;
+            if (wave <= 1) return false;
+
+            int maxDesiredLv = bot.Profile == BotProfile.Casual
+                ? Math.Min(EconomyState.MaxPowerUpLevel, 1 + (wave / 7))
+                : Math.Min(EconomyState.MaxPowerUpLevel, 2 + (wave / 5));
+
+            return TryPickBestUpgrade(bot, wave, maxDesiredLv, 0, ignoreAffordability: true, out desiredType, out desiredCost);
+        }
+
         private bool TryBotUpgrade(BotConfig bot, int wave)
         {
             // Wave 1 is summon-only (upgrades unlock at Wave 2)
@@ -500,6 +539,24 @@ namespace MergeDefence.Tests.EditMode
 
             // Keep modest summon buffer in early waves unless board is developed
             int minSummonReserve = _board.OccupiedCount < 7 ? _economy.GetSummonCost() : 0;
+            if (TryPickBestUpgrade(bot, wave, EconomyState.MaxPowerUpLevel, minSummonReserve, ignoreAffordability: false, out TowerType bestType, out int _))
+            {
+                return _economy.TryPowerUp(bestType);
+            }
+            return false;
+        }
+
+        private bool TryPickBestUpgrade(
+            BotConfig bot,
+            int wave,
+            int maxDesiredLv,
+            int minSummonReserve,
+            bool ignoreAffordability,
+            out TowerType pickedType,
+            out int pickedCost)
+        {
+            pickedType = TowerType.Dart;
+            pickedCost = int.MaxValue;
 
             if (!bot.FocusUpgrades)
             {
@@ -512,9 +569,10 @@ namespace MergeDefence.Tests.EditMode
                 {
                     TowerType type = (TowerType)t;
                     int lv = _economy.GetPowerUpLevel(type);
-                    if (lv >= EconomyState.MaxPowerUpLevel) continue;
+                    if (lv >= maxDesiredLv || lv >= EconomyState.MaxPowerUpLevel) continue;
                     int cost = _economy.GetPowerUpCost(type);
-                    if (_economy.Sp - cost < minSummonReserve) continue;
+                    if (cost < 0) continue;
+                    if (!ignoreAffordability && _economy.Sp - cost < minSummonReserve) continue;
 
                     if (lv < lowestLv || (lv == lowestLv && cost < lowestCost))
                     {
@@ -526,23 +584,49 @@ namespace MergeDefence.Tests.EditMode
 
                 if (cheapestType.HasValue)
                 {
-                    return _economy.TryPowerUp(cheapestType.Value);
+                    pickedType = cheapestType.Value;
+                    pickedCost = lowestCost;
+                    return true;
                 }
                 return false;
             }
 
             // Focused Upgrade Strategy: compute true marginal DPS+utility value per SP on board
             TowerType? bestType = null;
+            int bestCost = int.MaxValue;
             float bestValuePerSp = 0f;
+
+            bool anyCombatAvailable = false;
+            for (int c = 0; c < 4; c++)
+            {
+                TowerType combatType = (TowerType)c;
+                int clv = _economy.GetPowerUpLevel(combatType);
+                if (clv >= maxDesiredLv || clv >= EconomyState.MaxPowerUpLevel) continue;
+                int ccost = _economy.GetPowerUpCost(combatType);
+                if (ccost < 0) continue;
+                if (!ignoreAffordability && _economy.Sp - ccost < minSummonReserve) continue;
+                for (int s = 0; s < GridMapDefinition.SlotCount; s++)
+                {
+                    TowerUnit u = _board.GetSlot(s);
+                    if (u != null && u.Type == combatType)
+                    {
+                        anyCombatAvailable = true;
+                        break;
+                    }
+                }
+                if (anyCombatAvailable) break;
+            }
 
             for (int t = 0; t < 5; t++)
             {
                 TowerType type = (TowerType)t;
+                if (type == TowerType.Joker && anyCombatAvailable) continue;
                 int lv = _economy.GetPowerUpLevel(type);
-                if (lv >= EconomyState.MaxPowerUpLevel) continue;
+                if (lv >= maxDesiredLv || lv >= EconomyState.MaxPowerUpLevel) continue;
 
                 int cost = _economy.GetPowerUpCost(type);
-                if (_economy.Sp - cost < minSummonReserve) continue;
+                if (cost < 0) continue;
+                if (!ignoreAffordability && _economy.Sp - cost < minSummonReserve) continue;
 
                 float boardDpsWeight = 0f;
                 int count = 0;
@@ -571,12 +655,15 @@ namespace MergeDefence.Tests.EditMode
                 {
                     bestValuePerSp = valuePerSp;
                     bestType = type;
+                    bestCost = cost;
                 }
             }
 
             if (bestType.HasValue)
             {
-                return _economy.TryPowerUp(bestType.Value);
+                pickedType = bestType.Value;
+                pickedCost = bestCost;
+                return true;
             }
 
             return false;
@@ -593,12 +680,12 @@ namespace MergeDefence.Tests.EditMode
             if (type == TowerType.Ice)
             {
                 // Ice gains stronger slow factor & splash radius for team-wide CC
-                return basePow * (1f + 0.14f * (lv - 1));
+                return basePow * (1f + 0.06f * (lv - 1));
             }
             if (type == TowerType.Bomb)
             {
                 // Bomb gains larger blast radius per level
-                return basePow * (1f + 0.12f * (lv - 1));
+                return basePow * (1f + 0.05f * (lv - 1));
             }
             return basePow;
         }

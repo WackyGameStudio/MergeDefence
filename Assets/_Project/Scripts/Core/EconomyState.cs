@@ -11,14 +11,17 @@ namespace MergeDefence.Core
         public const int StartingLives = 20;
         public const int BaseSummonCost = 10;
         public const int SummonCostStep = 4;
-        public const int MaxPowerUpLevel = 5;
+        public const int MaxPowerUpLevel = 10;
         public const int FreeRelocatesPerPrep = 2;
         public const int RelocateBaseCost = 20;
         public const int RelocateCostStep = 20;
         public const int ShuffleBaseCost = 15;
         public const int ShuffleCostStep = 10;
 
-        private static readonly int[] PowerUpCosts = new int[] { 100, 200, 400, 700 };
+        private static readonly int[] PowerUpCosts = new int[]
+        {
+            100, 180, 280, 420, 600, 850, 1150, 1550, 2100
+        };
 
         private readonly int[] _powerUpLevels;
 

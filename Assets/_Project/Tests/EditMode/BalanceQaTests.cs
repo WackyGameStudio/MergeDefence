@@ -383,12 +383,12 @@ namespace MergeDefence.Tests.EditMode
             int ablPassed = (ablRelocOk ? 1 : 0) + (ablUpgOk ? 1 : 0) + (ablTgtOk ? 1 : 0) + (ablSkillOk ? 1 : 0);
 
             AppendKpiRow(sb, "Optimal Avg Summons (W1-50)", $"{optAgg.AvgSummonsW50:F1}", ">= 160.0", optAgg.AvgSummonsW50 >= 160f);
-            AppendKpiRow(sb, "Optimal W50 ★7 Achieved %", $"{optAgg.W50Star7Rate * 100f:F1}%", ">= 70.0%", optAgg.W50Star7Rate >= 0.70f);
-            AppendKpiRow(sb, "Optimal W50 Clear %", $"{optAgg.W50Rate * 100f:F1}%", "70.0% ~ 95.0%", optAgg.W50Rate >= 0.70f && optAgg.W50Rate <= 0.95f);
-            AppendKpiRow(sb, "Optimal W60 Apex Clear %", $"{optAgg.W60Rate * 100f:F1}%", "10.0% ~ 40.0%", optAgg.W60Rate >= 0.10f && optAgg.W60Rate <= 0.40f);
-            AppendKpiRow(sb, "Standard W50 Clear %", $"{stdAgg.W50Rate * 100f:F1}%", "45.0% ~ 82.0%", stdAgg.W50Rate >= 0.45f && stdAgg.W50Rate <= 0.82f);
-            AppendKpiRow(sb, "Casual W50 Clear %", $"{casAgg.W50Rate * 100f:F1}%", "< 30.0%", casAgg.W50Rate < 0.30f);
-            AppendKpiRow(sb, "Skill Gap (Opt - Cas W50)", $"{skillGap:+0.0;-0.0;0.0}%p", ">= +40.0%p", skillGap >= 40f);
+            AppendKpiRow(sb, "Optimal W50 ★7 Achieved %", $"{optAgg.W50Star7Rate * 100f:F1}%", ">= 65.0%", optAgg.W50Star7Rate >= 0.65f);
+            AppendKpiRow(sb, "Optimal W50 Clear %", $"{optAgg.W50Rate * 100f:F1}%", "50.0% ~ 72.0%", optAgg.W50Rate >= 0.50f && optAgg.W50Rate <= 0.72f);
+            AppendKpiRow(sb, "Optimal W60 Apex Clear %", $"{optAgg.W60Rate * 100f:F1}%", "5.0% ~ 22.0%", optAgg.W60Rate >= 0.05f && optAgg.W60Rate <= 0.22f);
+            AppendKpiRow(sb, "Standard W50 Clear %", $"{stdAgg.W50Rate * 100f:F1}%", "30.0% ~ 55.0%", stdAgg.W50Rate >= 0.30f && stdAgg.W50Rate <= 0.55f);
+            AppendKpiRow(sb, "Casual W50 Clear %", $"{casAgg.W50Rate * 100f:F1}%", "< 15.0%", casAgg.W50Rate < 0.15f);
+            AppendKpiRow(sb, "Skill Gap (Opt - Cas W50)", $"{skillGap:+0.0;-0.0;0.0}%p", ">= +35.0%p", skillGap >= 35f);
             AppendKpiRow(sb, "Ablation Axes Positive", $"{ablPassed}/4", ">= 3/4", ablPassed >= 3);
             AppendKpiRow(sb, "Skill Damage Share (Opt)", $"{skillDmgShare * 100d:F1}%", "15.0% ~ 42.0%", skillDmgShare >= 0.15d && skillDmgShare <= 0.42d);
 

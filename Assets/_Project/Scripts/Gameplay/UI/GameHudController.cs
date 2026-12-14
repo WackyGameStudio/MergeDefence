@@ -122,7 +122,7 @@ namespace MergeDefence.Gameplay.UI
         private readonly UnityEngine.UI.Button[] _powerBtns = new UnityEngine.UI.Button[5];
         private readonly UnityEngine.UI.Image[] _powerCardBorders = new UnityEngine.UI.Image[5];
         private readonly UnityEngine.UI.Image[] _powerCardFills = new UnityEngine.UI.Image[5];
-        private readonly UnityEngine.UI.Image[,] _powerLvBars = new UnityEngine.UI.Image[5, 5];
+        private readonly UnityEngine.UI.Image[,] _powerLvBars = new UnityEngine.UI.Image[5, EconomyState.MaxPowerUpLevel];
         private readonly TextMeshProUGUI[] _powerNameTexts = new TextMeshProUGUI[5];
         private readonly TextMeshProUGUI[] _powerLvTexts = new TextMeshProUGUI[5];
         private readonly TextMeshProUGUI[] _powerCostTexts = new TextMeshProUGUI[5];
@@ -142,6 +142,9 @@ namespace MergeDefence.Gameplay.UI
         private UnityEngine.UI.Image _summonBtnFace;
         private TextMeshProUGUI _summonTitleText;
         private TextMeshProUGUI _summonCostText;
+        private RectTransform _summonHoldFillRt;
+        private UnityEngine.UI.Image _summonHoldFillImg;
+        private CasualButtonJuice _summonJuice;
 
         private UnityEngine.UI.Button _autoMergeBtn;
         private UnityEngine.UI.Image _autoMergeBtnFace;
@@ -1049,8 +1052,8 @@ namespace MergeDefence.Gameplay.UI
                 int cost = eco.GetPowerUpCost(t);
                 Color accent = GameSpriteCatalog.GetTowerAccentColor(t);
 
-                _powerLvTexts[i].text = $"LV.{lv}";
-                for (int d = 0; d < 5; d++)
+                _powerLvTexts[i].text = $"LV.{lv}/{EconomyState.MaxPowerUpLevel}";
+                for (int d = 0; d < EconomyState.MaxPowerUpLevel; d++)
                 {
                     _powerLvBars[i, d].color = d < lv ? accent : new Color(0.165f, 0.267f, 0.243f, 1f);
                 }
@@ -1133,6 +1136,10 @@ namespace MergeDefence.Gameplay.UI
             SetArcadeButtonColor(_summonBtnFace, canSummon
                 ? AccentCaramelBtn
                 : new Color(0.365f, 0.282f, 0.145f, 1f));
+            if (!canSummon)
+            {
+                _summonJuice?.ResetHoldState();
+            }
 
             int autoPairs = gameManager.Board.CountAutoMergePairs(2);
             bool canAutoMerge = inMatch && autoPairs > 0;
@@ -1834,18 +1841,18 @@ namespace MergeDefence.Gameplay.UI
                 barsRt.offsetMin = new Vector2(90f, -68f);
                 barsRt.offsetMax = new Vector2(-10f, -58f);
                 var dhlg = barsRow.GetComponent<HorizontalLayoutGroup>();
-                dhlg.spacing = 3f;
+                dhlg.spacing = 1.5f;
                 dhlg.childAlignment = TextAnchor.MiddleLeft;
                 dhlg.childControlWidth = false;
                 dhlg.childControlHeight = false;
                 dhlg.childForceExpandWidth = false;
                 dhlg.childForceExpandHeight = false;
 
-                for (int d = 0; d < 5; d++)
+                for (int d = 0; d < EconomyState.MaxPowerUpLevel; d++)
                 {
                     var segGo = new GameObject($"Bar_{d}", typeof(RectTransform), typeof(UnityEngine.UI.Image));
                     segGo.transform.SetParent(barsRt, false);
-                    SetLayoutSize(segGo, 18f, 6f);
+                    SetLayoutSize(segGo, 9f, 6f);
                     var bImg = segGo.GetComponent<UnityEngine.UI.Image>();
                     bImg.sprite = _cleanCapsule;
                     bImg.type = UnityEngine.UI.Image.Type.Simple;
@@ -1939,6 +1946,34 @@ namespace MergeDefence.Gameplay.UI
             // 3. Hero Summon Arcade Button (204x116)
             _summonBtn = CreateArcadeButton("SummonBtn", bar, string.Empty, 26f, AccentCaramelBtn, 204f, 116f,
                 () => gameManager?.TrySummon(), true, out _summonBtnFace, out _);
+
+            RectTransform holdMaskRt = CreatePanel("HoldFillMask", _summonBtnFace.transform, _cleanRounded, Color.white);
+            StretchFull(holdMaskRt);
+            holdMaskRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            var holdMask = holdMaskRt.gameObject.AddComponent<UnityEngine.UI.Mask>();
+            holdMask.showMaskGraphic = false;
+
+            _summonHoldFillRt = CreatePanel("HoldFill", holdMaskRt, _fallbackFlat, new Color(0.54f, 0.57f, 0.60f, 0.52f));
+            _summonHoldFillRt.anchorMin = Vector2.zero;
+            _summonHoldFillRt.anchorMax = new Vector2(0f, 1f);
+            _summonHoldFillRt.offsetMin = Vector2.zero;
+            _summonHoldFillRt.offsetMax = Vector2.zero;
+            _summonHoldFillImg = _summonHoldFillRt.GetComponent<UnityEngine.UI.Image>();
+            _summonHoldFillImg.raycastTarget = false;
+            _summonHoldFillRt.gameObject.SetActive(false);
+
+            _summonJuice = _summonBtn.GetComponent<CasualButtonJuice>();
+            _summonJuice?.ConfigureHoldRepeat(
+                3.0f,
+                0.1f,
+                CanSummonNow,
+                () =>
+                {
+                    if (gameManager == null || !CanSummonNow()) return false;
+                    bool ok = gameManager.TrySummon();
+                    return ok && CanSummonNow();
+                },
+                SetSummonHoldVisual);
 
             _summonTitleText = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 26f, TextAlignmentOptions.Midline, Color.white, _displayFont, null);
             _summonTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
@@ -3254,17 +3289,17 @@ namespace MergeDefence.Gameplay.UI
 
             string[] descsKo =
             {
-                "빈 칸에 1성 타워를 무작위 소환합니다. 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
+                "빈 칸에 1성 타워를 무작위 소환합니다(3초간 꾹 누르면 0.1초마다 연속 소환!). 같은 종류·별 개수를 드래그해 합성하거나 [자동 합성]으로 ★3 아래(★1·★2)를 한 번에 합치세요! ★3/4/5 스킬 해금, ★7 전설 진화, 조커는 같은 별 복제!",
                 "황금 ★명당 위의 타워는 공격력 +15%, 공속 +15%, 사거리 +10%를 받습니다! 시작 시 1곳, 10웨이브마다 +1곳씩 추가되며 [명당 셔플]로 위치를 다시 뽑을 수 있습니다.",
                 "웨이브를 클리어할 때마다 준비 단계가 열리고 자리 이동 2회가 충전됩니다. [W# 시작]을 누르면 배치가 잠기고 전투가 시작됩니다. (W1은 타워 소환 전용)",
-                "하단 카드 클릭 시 해당 타워 전체를 LV.5 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
+                "하단 카드 클릭 시 해당 타워 전체를 LV.10 MAX까지 강화합니다(W2 해금). 보드 타워 클릭 시 선두 · 최강 · 근접 공격 대상을 바꿀 수 있습니다."
             };
             string[] descsEn =
             {
-                "Summon a random 1-Pip tower onto an open slot. Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
+                "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 3s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge all ★1–2 pairs below ★3 at once! (Joker copies matching stars)",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
                 "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
-                "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.5 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
+                "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
             };
 
             for (int i = 0; i < 4; i++)
@@ -3386,6 +3421,40 @@ namespace MergeDefence.Gameplay.UI
                         AccentGold);
                     gameManager?.ReturnToLeaderboardTitle();
                 });
+        }
+
+        private bool CanSummonNow()
+        {
+            return gameManager != null
+                && gameManager.Board != null
+                && gameManager.Economy != null
+                && (gameManager.Phase == GamePhase.Prep || gameManager.Phase == GamePhase.Combat)
+                && gameManager.Board.HasEmptySlot
+                && gameManager.Economy.Sp >= gameManager.Economy.GetSummonCost();
+        }
+
+        public void SetSummonHoldVisual(float progress, bool isRepeating)
+        {
+            if (_summonHoldFillRt == null || _summonHoldFillImg == null) return;
+            float clamped = Mathf.Clamp01(progress);
+            if (clamped <= 0.001f)
+            {
+                if (_summonHoldFillRt.gameObject.activeSelf)
+                {
+                    _summonHoldFillRt.gameObject.SetActive(false);
+                }
+                _summonHoldFillRt.anchorMax = new Vector2(0f, 1f);
+                return;
+            }
+
+            if (!_summonHoldFillRt.gameObject.activeSelf)
+            {
+                _summonHoldFillRt.gameObject.SetActive(true);
+            }
+            _summonHoldFillRt.anchorMax = new Vector2(clamped, 1f);
+            _summonHoldFillImg.color = isRepeating
+                ? new Color(0.66f, 0.70f, 0.72f, 0.58f)
+                : new Color(0.54f, 0.57f, 0.60f, 0.52f);
         }
 
         private RectTransform CreatePanel(string objName, Transform parent, Sprite sprite, Color color)
