@@ -46,7 +46,7 @@ namespace MergeDefence.Editor
             cam.orthographic = true;
             cam.orthographicSize = 5.4f;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.302f, 0.620f, 0.227f, 1f); // #4D9E3A
+            cam.backgroundColor = new Color(0.086f, 0.145f, 0.137f, 1f); // #162523
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>();
             camGo.AddComponent<CameraShake2D>();

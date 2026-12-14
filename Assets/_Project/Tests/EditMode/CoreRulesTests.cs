@@ -334,5 +334,49 @@ namespace MergeDefence.Tests.EditMode
             LeaderboardScoreCalculator.SortEntries(list);
             Assert.AreEqual(1, LeaderboardScoreCalculator.FindRank(list, "me"));
         }
+
+        [Test]
+        public void Localization_SwitchesBetweenKoreanAndEnglish_AndCoversAllTowersAndSkills()
+        {
+            GameLanguage original = GameLocalization.Current;
+            try
+            {
+                int eventCount = 0;
+                void Handler(GameLanguage _) => eventCount++;
+                GameLocalization.OnLanguageChanged += Handler;
+
+                GameLocalization.SetLanguage(GameLanguage.Korean);
+                Assert.AreEqual(GameLanguage.Korean, GameLocalization.Current);
+                Assert.AreEqual("한국어", GameLocalization.L("한국어", "English"));
+
+                foreach (TowerType t in Enum.GetValues(typeof(TowerType)))
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetTowerName(t)));
+                    Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetTowerTitle(t)));
+                    Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetTowerRoleTag(t)));
+                    for (int s = 0; s < TowerSkillDatabase.SkillSlotsPerTower; s++)
+                    {
+                        Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetSkillName(t, s)));
+                        Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetSkillDescription(t, s)));
+                    }
+                }
+                Assert.AreEqual("에이펙스", GameLocalization.GetModeBadgeLabel("APEX"));
+                Assert.AreEqual("ZOMG 타이탄", GameLocalization.GetBossName(BalloonTier.Zomg));
+
+                GameLocalization.ToggleLanguage();
+                Assert.AreEqual(GameLanguage.English, GameLocalization.Current);
+                Assert.AreEqual("English", GameLocalization.L("한국어", "English"));
+                Assert.AreEqual("APEX", GameLocalization.GetModeBadgeLabel("APEX"));
+                Assert.AreEqual("ZOMG TITAN", GameLocalization.GetBossName(BalloonTier.Zomg));
+                Assert.AreEqual("FIRST", GameLocalization.GetTargetingName(TargetingMode.First));
+                Assert.GreaterOrEqual(eventCount, 1);
+
+                GameLocalization.OnLanguageChanged -= Handler;
+            }
+            finally
+            {
+                GameLocalization.SetLanguage(original);
+            }
+        }
     }
 }

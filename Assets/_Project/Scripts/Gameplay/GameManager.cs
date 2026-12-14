@@ -249,7 +249,9 @@ namespace MergeDefence.Gameplay
             RunPlayTimeSeconds = 0f;
             Phase = GamePhase.Prep;
 
-            OnToast?.Invoke("SUMMON TOWERS & PRESS START W1!", new Color(0.98f, 0.85f, 0.25f, 1f));
+            OnToast?.Invoke(
+                GameLocalization.L("타워를 소환하고 W1 시작을 누르세요!", "SUMMON TOWERS & PRESS START W1!"),
+                new Color(0.95f, 0.76f, 0.24f, 1f));
             NotifyStateChanged();
         }
 
@@ -293,13 +295,20 @@ namespace MergeDefence.Gameplay
                 _audioManager?.PlayBossWarning();
                 _audioManager?.SetBossMusicActive(true);
                 _cameraShake?.Shake(0.14f, 0.28f);
-                OnToast?.Invoke($"BOSS INCOMING! WAVE {CurrentWave}", new Color(0.95f, 0.30f, 0.30f, 1f));
-                OnMilestoneBanner?.Invoke($"BOSS WAVE {CurrentWave}!", "HOLD THE PRIME CORNERS!", new Color(0.95f, 0.28f, 0.32f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L($"보스 출현! 웨이브 {CurrentWave}", $"BOSS INCOMING! WAVE {CurrentWave}"),
+                    new Color(0.95f, 0.30f, 0.30f, 1f));
+                OnMilestoneBanner?.Invoke(
+                    GameLocalization.L($"보스 웨이브 {CurrentWave}!", $"BOSS WAVE {CurrentWave}!"),
+                    GameLocalization.L("명당(★) 코너를 사수하세요!", "HOLD THE PRIME CORNERS!"),
+                    new Color(0.95f, 0.28f, 0.32f, 1f));
             }
             else
             {
                 _audioManager?.SetBossMusicActive(false);
-                OnToast?.Invoke($"WAVE {CurrentWave} STARTED!", new Color(0.35f, 0.85f, 1f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L($"웨이브 {CurrentWave} 시작!", $"WAVE {CurrentWave} STARTED!"),
+                    new Color(0.35f, 0.85f, 1f, 1f));
             }
             NotifyStateChanged();
         }
@@ -311,8 +320,13 @@ namespace MergeDefence.Gameplay
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
-            OnToast?.Invoke("APEX CHALLENGE W51-60! EXTREME DIFFICULTY", new Color(1.0f, 0.45f, 0.22f, 1f));
-            OnMilestoneBanner?.Invoke("APEX CHALLENGE!", "WAVES 51 - 60 UNLOCKED", new Color(0.98f, 0.52f, 0.16f, 1f));
+            OnToast?.Invoke(
+                GameLocalization.L("에이펙스 챌린지 W51-60! 극한 난이도", "APEX CHALLENGE W51-60! EXTREME DIFFICULTY"),
+                new Color(1.0f, 0.45f, 0.22f, 1f));
+            OnMilestoneBanner?.Invoke(
+                GameLocalization.L("에이펙스 챌린지!", "APEX CHALLENGE!"),
+                GameLocalization.L("웨이브 51 - 60 해금", "WAVES 51 - 60 UNLOCKED"),
+                new Color(0.98f, 0.52f, 0.16f, 1f));
             NotifyStateChanged();
         }
 
@@ -324,7 +338,9 @@ namespace MergeDefence.Gameplay
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
-            OnToast?.Invoke("ENDLESS MODE! RELOCATE & PREPARE", new Color(0.75f, 0.52f, 0.99f, 1f));
+            OnToast?.Invoke(
+                GameLocalization.L("무한 모드! 타워를 재배치하세요", "ENDLESS MODE! RELOCATE & PREPARE"),
+                new Color(0.75f, 0.52f, 0.99f, 1f));
             NotifyStateChanged();
         }
 
@@ -339,7 +355,11 @@ namespace MergeDefence.Gameplay
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return false;
             if (!Board.TrySummonRandom(Economy, out int slotIndex, out TowerUnit unit))
             {
-                OnToast?.Invoke(Board.HasEmptySlot ? "NOT ENOUGH SP!" : "BOARD FULL! MERGE TOWERS!", new Color(0.98f, 0.45f, 0.45f, 1f));
+                OnToast?.Invoke(
+                    Board.HasEmptySlot
+                        ? GameLocalization.L("SP가 부족합니다!", "NOT ENOUGH SP!")
+                        : GameLocalization.L("보드가 가득 찼습니다! 타워를 합성하세요!", "BOARD FULL! MERGE TOWERS!"),
+                    new Color(0.98f, 0.45f, 0.45f, 1f));
                 return false;
             }
 
@@ -357,12 +377,18 @@ namespace MergeDefence.Gameplay
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return false;
             if (!Economy.TryPowerUp(type))
             {
-                OnToast?.Invoke("NOT ENOUGH SP OR MAX LV!", new Color(0.98f, 0.45f, 0.45f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L("SP 부족 또는 최대 레벨입니다!", "NOT ENOUGH SP OR MAX LV!"),
+                    new Color(0.98f, 0.45f, 0.45f, 1f));
                 return false;
             }
 
             _audioManager?.PlayMerge();
-            OnToast?.Invoke($"{type.ToString().ToUpper()} UPGRADED TO LV.{Economy.GetPowerUpLevel(type)}!", GameSpriteCatalog.GetTowerAccentColor(type));
+            OnToast?.Invoke(
+                GameLocalization.L(
+                    $"{GameLocalization.GetTowerName(type)} LV.{Economy.GetPowerUpLevel(type)} 강화!",
+                    $"{type.ToString().ToUpper()} UPGRADED TO LV.{Economy.GetPowerUpLevel(type)}!"),
+                GameSpriteCatalog.GetTowerAccentColor(type));
             OnStateChanged?.Invoke();
             return true;
         }
@@ -372,13 +398,17 @@ namespace MergeDefence.Gameplay
             if (Phase != GamePhase.Prep) return false;
             if (!Board.TryShuffleBoard(Phase, Economy))
             {
-                OnToast?.Invoke("NEED 2+ TOWERS & SP TO SHUFFLE!", new Color(0.98f, 0.45f, 0.45f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L("셔플에는 타워 2개 이상과 SP가 필요합니다!", "NEED 2+ TOWERS & SP TO SHUFFLE!"),
+                    new Color(0.98f, 0.45f, 0.45f, 1f));
                 return false;
             }
 
             SyncAllTowerViews(playPop: true);
             _audioManager?.PlayShuffle();
-            OnToast?.Invoke("BOARD SHUFFLED!", new Color(0.22f, 0.74f, 0.97f, 1f));
+            OnToast?.Invoke(
+                GameLocalization.L("보드 셔플 완료!", "BOARD SHUFFLED!"),
+                new Color(0.22f, 0.74f, 0.97f, 1f));
             OnStateChanged?.Invoke();
             return true;
         }
@@ -409,19 +439,28 @@ namespace MergeDefence.Gameplay
             {
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.99f, 0.88f, 0.28f, 1f), 0.90f);
                 _audioManager?.PlayMerge();
-                string pipLabel = affected.Pip == 7 ? "★7" : $"{affected.Pip}-PIP";
-                OnToast?.Invoke($"MERGED! {affected.Type.ToString().ToUpper()} {pipLabel}", new Color(0.99f, 0.88f, 0.28f, 1f));
+                string pipLabel = affected.Pip == 7 ? "★7" : (GameLocalization.IsKorean ? $"★{affected.Pip}" : $"{affected.Pip}-PIP");
+                string towerName = GameLocalization.GetTowerName(affected.Type);
+                OnToast?.Invoke(
+                    GameLocalization.L($"합성 성공! {towerName} {pipLabel}", $"MERGED! {towerName} {pipLabel}"),
+                    new Color(0.99f, 0.88f, 0.28f, 1f));
                 if (affected.Pip >= 5)
                 {
                     _vfxSpawner?.SpawnConfettiBurst(fxPos, 18);
-                    OnMilestoneBanner?.Invoke($"{pipLabel} {affected.Type.ToString().ToUpper()}!", "ULTIMATE SKILL UNLOCKED!", GameSpriteCatalog.GetTowerAccentColor(affected.Type));
+                    OnMilestoneBanner?.Invoke(
+                        $"{pipLabel} {towerName}!",
+                        GameLocalization.L("궁극 스킬 해금!", "ULTIMATE SKILL UNLOCKED!"),
+                        GameSpriteCatalog.GetTowerAccentColor(affected.Type));
                 }
             }
             else if (action == DragActionType.JokerCopy)
             {
                 _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.75f, 0.52f, 0.99f, 1f), 0.85f);
                 _audioManager?.PlayJokerCopy();
-                OnToast?.Invoke($"JOKER COPIED {affected.Type.ToString().ToUpper()}!", new Color(0.75f, 0.52f, 0.99f, 1f));
+                string copiedName = GameLocalization.GetTowerName(affected.Type);
+                OnToast?.Invoke(
+                    GameLocalization.L($"조커가 {copiedName} 복제!", $"JOKER COPIED {copiedName}!"),
+                    new Color(0.75f, 0.52f, 0.99f, 1f));
             }
             else
             {
@@ -480,7 +519,9 @@ namespace MergeDefence.Gameplay
                 Phase = GamePhase.Victory;
                 _audioManager?.PlayVictory();
                 _vfxSpawner?.SpawnConfettiBurst(Vector3.zero, 42);
-                OnToast?.Invoke($"CAMPAIGN CLEARED! +{cleared.ClearBonusSp} SP", new Color(0.22f, 0.88f, 0.45f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L($"캠페인 클리어! +{cleared.ClearBonusSp} SP", $"CAMPAIGN CLEARED! +{cleared.ClearBonusSp} SP"),
+                    new Color(0.22f, 0.88f, 0.45f, 1f));
                 NotifyStateChanged();
                 return;
             }
@@ -490,7 +531,9 @@ namespace MergeDefence.Gameplay
                 Phase = GamePhase.Victory;
                 _audioManager?.PlayVictory();
                 _vfxSpawner?.SpawnConfettiBurst(Vector3.zero, 52);
-                OnToast?.Invoke($"APEX 60W CLEARED! +{cleared.ClearBonusSp} SP", new Color(1.0f, 0.78f, 0.22f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L($"에이펙스 60W 클리어! +{cleared.ClearBonusSp} SP", $"APEX 60W CLEARED! +{cleared.ClearBonusSp} SP"),
+                    new Color(1.0f, 0.78f, 0.22f, 1f));
                 NotifyStateChanged();
                 return;
             }
@@ -499,7 +542,9 @@ namespace MergeDefence.Gameplay
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
             _audioManager?.PlayMerge();
-            OnToast?.Invoke($"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY", new Color(0.22f, 0.88f, 0.45f, 1f));
+            OnToast?.Invoke(
+                GameLocalization.L($"웨이브 클리어! +{cleared.ClearBonusSp} SP · 무료 이동 1회 충전", $"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY"),
+                new Color(0.22f, 0.88f, 0.45f, 1f));
             NotifyStateChanged();
         }
 
@@ -519,8 +564,15 @@ namespace MergeDefence.Gameplay
                 TriggerHitStop(0.055f);
                 _vfxSpawner?.SpawnConfettiBurst(worldPos, 24);
                 _audioManager?.SetBossMusicActive(false);
-                _floatingTexts?.SpawnWorldText(worldPos, $"BOSS +{spEarned} SP!", new Color(0.99f, 0.86f, 0.25f, 1f), 30);
-                OnMilestoneBanner?.Invoke("BOSS DEFEATED!", $"+{spEarned} SP BONUS", new Color(0.99f, 0.80f, 0.20f, 1f));
+                _floatingTexts?.SpawnWorldText(
+                    worldPos,
+                    GameLocalization.L($"보스 격파 +{spEarned} SP!", $"BOSS +{spEarned} SP!"),
+                    new Color(0.99f, 0.86f, 0.25f, 1f),
+                    30);
+                OnMilestoneBanner?.Invoke(
+                    GameLocalization.L("보스 격파!", "BOSS DEFEATED!"),
+                    GameLocalization.L($"+{spEarned} SP 보너스", $"+{spEarned} SP BONUS"),
+                    new Color(0.99f, 0.80f, 0.20f, 1f));
             }
             else if (spEarned >= 3)
             {
@@ -539,7 +591,9 @@ namespace MergeDefence.Gameplay
                 _audioManager?.SetBossMusicActive(false);
                 _audioManager?.PlayGameOver();
                 Phase = GamePhase.GameOver;
-                OnToast?.Invoke("GAME OVER!", new Color(0.95f, 0.27f, 0.27f, 1f));
+                OnToast?.Invoke(
+                    GameLocalization.L("게임 오버!", "GAME OVER!"),
+                    new Color(0.95f, 0.27f, 0.27f, 1f));
             }
             OnStateChanged?.Invoke();
         }

@@ -451,7 +451,7 @@ namespace MergeDefence.Gameplay
             PlayAttackRecoil();
             vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
             audio?.PlaySummon();
-            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            NotifyLocalizedSkill(skillHost, TowerType.Dart, slotIdx, def, accent);
             return true;
         }
 
@@ -497,7 +497,7 @@ namespace MergeDefence.Gameplay
 
             PlayAttackRecoil();
             vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
-            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            NotifyLocalizedSkill(skillHost, TowerType.Bomb, slotIdx, def, accent);
             return true;
         }
 
@@ -554,7 +554,7 @@ namespace MergeDefence.Gameplay
 
             PlayAttackRecoil();
             audio?.PlayIce();
-            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            NotifyLocalizedSkill(skillHost, TowerType.Ice, slotIdx, def, accent);
             return true;
         }
 
@@ -603,7 +603,7 @@ namespace MergeDefence.Gameplay
             }
 
             PlayAttackRecoil();
-            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            NotifyLocalizedSkill(skillHost, TowerType.Lightning, slotIdx, def, accent);
             return true;
         }
 
@@ -624,7 +624,10 @@ namespace MergeDefence.Gameplay
             {
                 if (balloons.ActiveCount == 0) return false;
                 int bonus = TowerSkillDatabase.JokerLuckyCoinBaseSp + (lv - 1) * TowerSkillDatabase.JokerLuckyCoinSpPerLv;
-                skillHost?.GrantSkillBonusSp(transform.position, bonus, $"LUCKY +{bonus} SP!");
+                skillHost?.GrantSkillBonusSp(
+                    transform.position,
+                    bonus,
+                    GameLocalization.L($"행운 +{bonus} SP!", $"LUCKY +{bonus} SP!"));
                 vfx?.SpawnPopBurst(transform.position, new Color(0.99f, 0.86f, 0.25f, 1f), 0.75f);
                 audio?.PlayJokerCopy();
             }
@@ -657,19 +660,35 @@ namespace MergeDefence.Gameplay
                     FireLightningChain(t, baseDamage * TowerSkillDatabase.JokerWildLightningDmgMult, 5, balloons, vfx);
                     audio?.PlayLightning();
                 }
-                skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+                NotifyLocalizedSkill(skillHost, TowerType.Joker, slotIdx, def, accent);
             }
             else // Jackpot Aura
             {
                 if (balloons.ActiveCount == 0) return false;
                 skillHost?.BuffNearbyTowers(transform.position, 2.75f, 0.50f, 4.5f);
-                skillHost?.GrantSkillBonusSp(transform.position, TowerSkillDatabase.JokerJackpotAuraSp, $"JACKPOT +{TowerSkillDatabase.JokerJackpotAuraSp} SP!");
+                skillHost?.GrantSkillBonusSp(
+                    transform.position,
+                    TowerSkillDatabase.JokerJackpotAuraSp,
+                    GameLocalization.L($"잭팟 +{TowerSkillDatabase.JokerJackpotAuraSp} SP!", $"JACKPOT +{TowerSkillDatabase.JokerJackpotAuraSp} SP!"));
                 vfx?.SpawnExplosionRing(transform.position, 2.75f, new Color(0.85f, 0.55f, 0.99f, 0.85f));
                 audio?.PlayJokerCopy();
             }
 
             PlayAttackRecoil();
             return true;
+        }
+
+        private void NotifyLocalizedSkill(
+            ITowerSkillHost skillHost,
+            TowerType type,
+            int slotIdx,
+            TowerSkillDefinition def,
+            Color accent)
+        {
+            string label = GameLocalization.IsKorean
+                ? GameLocalization.GetSkillName(type, slotIdx) + "!"
+                : def.Name.ToUpper() + "!";
+            skillHost?.NotifySkillTriggered(transform.position, label, accent);
         }
 
         private void FireLightningChain(
