@@ -115,6 +115,27 @@
 
 ---
 
+## 2.3 Act 6: Apex Challenge (Wave 51 ~ 60)
+
+- **해금 조건**: Wave 50 캠페인 승리(`CAMPAIGN VICTORY!`) 팝업에서 **`CHALLENGE +10W`** 선택 시 진입 (`W51 ~ W60`, 총 60웨이브 클리어 시 `APEX VICTORY!`, 이후 `W61+` Endless 진입 가능).
+- **난이도 철학**: 단순 행운(소환/머지)만으로는 통과가 어렵고, **최적의 운 + 5대 비-RNG 전략 축**(프라임 코너 배치, 집중 업그레이드, 역할별 타겟팅, 스마트 조커 복제, 3~5성 스킬 시너지)을 모두 활용해야 `W60` 최종 보스(BFB×2 + Twin ZOMG 22,000 HP + OMEGA ZOMG 35,000 HP)를 돌파하도록 설계.
+
+## 3.5 Paired-Seed Skill-vs-Luck Decomposition
+
+- **7종 페어드 시드 봇** (동일 `seed`를 `BoardState(new Random(seed))`에 전달하여 RNG 시퀀스를 완전히 고정하고 플레이어 판단력만 비교):
+  1. `Casual`: 랜덤 배치, 균등 업그레이드, 전원 First 타겟, 보수적 머지.
+  2. `Standard`: 일반 숙련 유저 기준(적절한 코너 배치, 보스/카운터 위주 업그레이드, 기본 역할 타겟팅).
+  3. `Optimal`: 5대 비-RNG 전략 전부 적용(프라임 슬롯 재배치, 5~7핍/메인 딜러 집중 강화, 역할별 First/Strong/Close, 스마트 Joker 복제).
+  4. `Ablation_NoRelocate`: `Optimal`에서 프라임 코너 재배치만 비활성화 → **배치 기여도** 측정.
+  5. `Ablation_SpreadUpgrade`: `Optimal`에서 집중 업그레이드를 균등 업그레이드로 대체 → **업그레이드 집중 기여도** 측정.
+  6. `Ablation_AllFirst`: `Optimal`에서 역할별 타겟팅(`Strong`/`Close`)을 `First`로 고정 → **타겟팅 기여도** 측정.
+  7. `Ablation_NoSkills`: `Optimal`에서 3/4/5성 스킬 발동을 비활성화 → **고성급 스킬 기여도** 측정.
+- **KPI 게이트 목표**:
+  - `Optimal` W50 클리어율 `70% ~ 92%`
+  - `Optimal` W60(Apex) 클리어율 `5% ~ 35%` (최상위 빌드 전용)
+  - `Casual` W50 클리어율 `< 25%` (`Optimal - Casual` 전략 격차 `>= +45%p`)
+  - 각 Ablation 봇 대비 `Optimal`의 명확한 양(+)의 클리어 웨이브/승률 우위 확보
+
 ## 4. 구현 실행 로드맵
 
 1. **Phase A — 13종 적 다양화 + 웨이브 50 확장 + 신규 아트 6종**

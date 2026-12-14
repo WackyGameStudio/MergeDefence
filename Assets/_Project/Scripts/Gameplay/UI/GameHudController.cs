@@ -94,6 +94,7 @@ namespace MergeDefence.Gameplay.UI
         private Text _resultTitleText;
         private Text _resultDescText;
         private GameObject _endlessBtnObj;
+        private Text _endlessBtnText;
 
         public void SetGameManager(GameManager gm)
         {
@@ -264,15 +265,29 @@ namespace MergeDefence.Gameplay.UI
             if (isResult)
             {
                 bool win = phase == GamePhase.Victory;
-                _resultTitleText.text = win ? "VICTORY!" : "GAME OVER";
-                _resultTitleText.color = win ? new Color(0.13f, 0.72f, 0.35f, 1f) : new Color(0.90f, 0.22f, 0.25f, 1f);
-                _resultDescText.text = win
-                    ? $"ALL {WaveDatabase.TotalCampaignWaves} WAVES CLEARED! CONTINUE IN ENDLESS?"
-                    : $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave}";
+                if (win)
+                {
+                    bool firstCampaignWin = !gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves;
+                    _resultTitleText.text = firstCampaignWin ? "CAMPAIGN VICTORY!" : "APEX VICTORY!";
+                    _resultTitleText.color = firstCampaignWin ? new Color(0.13f, 0.72f, 0.35f, 1f) : new Color(0.95f, 0.62f, 0.08f, 1f);
+                    _resultDescText.text = firstCampaignWin
+                        ? $"ALL {WaveDatabase.TotalCampaignWaves} WAVES CLEARED! TRY EXTREME +10 WAVES (51-60)?"
+                        : $"ALL {WaveDatabase.TotalChallengeWaves} WAVES CONQUERED! ENTER ENDLESS W61+?";
+                    if (_endlessBtnText != null)
+                        _endlessBtnText.text = firstCampaignWin ? "CHALLENGE +10W" : "ENDLESS W61+";
+                }
+                else
+                {
+                    _resultTitleText.text = "GAME OVER";
+                    _resultTitleText.color = new Color(0.90f, 0.22f, 0.25f, 1f);
+                    _resultDescText.text = $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave}";
+                }
                 _endlessBtnObj.SetActive(win);
             }
 
-            string waveCap = gameManager.IsEndless ? "INF" : WaveDatabase.TotalCampaignWaves.ToString();
+            string waveCap = gameManager.IsEndless
+                ? "INF"
+                : (gameManager.IsChallengeMode ? WaveDatabase.TotalChallengeWaves.ToString() : WaveDatabase.TotalCampaignWaves.ToString());
             _waveText.text = $"WAVE {gameManager.CurrentWave}/{waveCap}";
             _livesText.text = eco.Lives.ToString();
             _spText.text = eco.Sp.ToString();
@@ -1195,8 +1210,16 @@ namespace MergeDefence.Gameplay.UI
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
 
-            Button endlessBtn = CreateGlossyButton("EndlessBtn", rowRt, "ENDLESS MODE", 25, new Color(0.66f, 0.34f, 0.96f, 1f), 275f, 94f, () => gameManager?.ContinueEndlessMode());
+            Button endlessBtn = CreateGlossyButton("EndlessBtn", rowRt, "CHALLENGE +10W", 24, new Color(0.66f, 0.34f, 0.96f, 1f), 285f, 94f, () =>
+            {
+                if (gameManager == null) return;
+                if (!gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves)
+                    gameManager.StartChallenge10Waves();
+                else
+                    gameManager.ContinueEndlessMode();
+            });
             _endlessBtnObj = endlessBtn.gameObject;
+            _endlessBtnText = endlessBtn.GetComponentInChildren<Text>();
 
             CreateGlossyButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 27, new Color(0.16f, 0.78f, 0.38f, 1f), 275f, 94f, () => gameManager?.StartNewGame());
         }

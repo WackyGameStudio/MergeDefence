@@ -34,6 +34,7 @@ namespace MergeDefence.Gameplay
         public BoardState Board { get; private set; }
         public GamePhase Phase { get; private set; } = GamePhase.Title;
         public int CurrentWave { get; private set; } = 1;
+        public bool IsChallengeMode { get; private set; }
         public bool IsEndless { get; private set; }
         public int GameSpeed { get; private set; } = 1;
         public GameSpriteCatalog SpriteCatalog => spriteCatalog;
@@ -197,6 +198,7 @@ namespace MergeDefence.Gameplay
             Economy = new EconomyState();
             Board = new BoardState();
             CurrentWave = 1;
+            IsChallengeMode = false;
             IsEndless = false;
             GameSpeed = 1;
             Phase = GamePhase.Prep;
@@ -239,10 +241,22 @@ namespace MergeDefence.Gameplay
             OnStateChanged?.Invoke();
         }
 
+        public void StartChallenge10Waves()
+        {
+            if (Phase != GamePhase.Victory || IsEndless || IsChallengeMode) return;
+            IsChallengeMode = true;
+            CurrentWave++;
+            Economy.ResetPrepPhaseCounters();
+            Phase = GamePhase.Prep;
+            OnToast?.Invoke("APEX CHALLENGE W51-60! EXTREME DIFFICULTY", new Color(1.0f, 0.45f, 0.22f, 1f));
+            OnStateChanged?.Invoke();
+        }
+
         public void ContinueEndlessMode()
         {
             if (Phase != GamePhase.Victory) return;
             IsEndless = true;
+            IsChallengeMode = false;
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
@@ -387,11 +401,20 @@ namespace MergeDefence.Gameplay
             WaveDefinition cleared = WaveDatabase.GetWave(CurrentWave);
             Economy.AddSp(cleared.ClearBonusSp);
 
-            if (!IsEndless && CurrentWave >= WaveDatabase.TotalCampaignWaves)
+            if (!IsEndless && !IsChallengeMode && CurrentWave >= WaveDatabase.TotalCampaignWaves)
             {
                 Phase = GamePhase.Victory;
                 _audioManager?.PlayVictory();
-                OnToast?.Invoke($"VICTORY! +{cleared.ClearBonusSp} SP", new Color(0.22f, 0.88f, 0.45f, 1f));
+                OnToast?.Invoke($"CAMPAIGN CLEARED! +{cleared.ClearBonusSp} SP", new Color(0.22f, 0.88f, 0.45f, 1f));
+                OnStateChanged?.Invoke();
+                return;
+            }
+
+            if (!IsEndless && IsChallengeMode && CurrentWave >= WaveDatabase.TotalChallengeWaves)
+            {
+                Phase = GamePhase.Victory;
+                _audioManager?.PlayVictory();
+                OnToast?.Invoke($"APEX 60W CLEARED! +{cleared.ClearBonusSp} SP", new Color(1.0f, 0.78f, 0.22f, 1f));
                 OnStateChanged?.Invoke();
                 return;
             }

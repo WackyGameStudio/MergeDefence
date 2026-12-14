@@ -54,6 +54,7 @@ namespace MergeDefence.Core
     public static class WaveDatabase
     {
         public const int TotalCampaignWaves = 50;
+        public const int TotalChallengeWaves = 60;
 
         private static readonly WaveDefinition[] CampaignWaves = new WaveDefinition[]
         {
@@ -240,44 +241,99 @@ namespace MergeDefence.Core
                 new WaveSpawnEntry(BalloonTier.Shielded, 28, 0.26f),
                 new WaveSpawnEntry(BalloonTier.Turbo, 32, 0.24f, 0.5f),
                 new WaveSpawnEntry(BalloonTier.Bfb, 2, 4.5f, 2.2f, 3400f, 3, 500),
-                new WaveSpawnEntry(BalloonTier.Zomg, 1, 1.0f, 4.5f, 14000f, 2, 1200))
+                new WaveSpawnEntry(BalloonTier.Zomg, 1, 1.0f, 4.5f, 14000f, 2, 1200)),
+
+            // Act 6: Apex Challenge (Wave 51 - 60)
+            new WaveDefinition(51, false, 650,
+                new WaveSpawnEntry(BalloonTier.Lead, 22, 0.26f),
+                new WaveSpawnEntry(BalloonTier.Regrow, 22, 0.25f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 26, 0.24f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 30, 0.22f, 1.2f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 2, 3.6f, 2.2f, 3600f, 3, 500)),
+            new WaveDefinition(52, false, 700,
+                new WaveSpawnEntry(BalloonTier.Ceramic, 28, 0.22f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 30, 0.22f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 36, 0.20f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 2, 3.2f, 2.0f, 3800f, 3, 500)),
+            new WaveDefinition(53, false, 740,
+                new WaveSpawnEntry(BalloonTier.Lead, 26, 0.23f),
+                new WaveSpawnEntry(BalloonTier.Regrow, 28, 0.22f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 32, 0.22f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 38, 0.19f, 1.0f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 3, 3.4f, 2.0f, 3900f, 3, 500)),
+            new WaveDefinition(54, false, 780,
+                new WaveSpawnEntry(BalloonTier.Shielded, 36, 0.20f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 42, 0.18f, 0.5f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 3, 3.0f, 1.8f, 4100f, 3, 500)),
+            new WaveDefinition(55, true, 1200,
+                new WaveSpawnEntry(BalloonTier.Shielded, 34, 0.21f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 38, 0.19f, 0.5f),
+                new WaveSpawnEntry(BalloonTier.Zomg, 2, 5.2f, 2.8f, 16000f, 2, 1200)),
+            new WaveDefinition(56, false, 840,
+                new WaveSpawnEntry(BalloonTier.Lead, 28, 0.21f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 38, 0.19f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 44, 0.17f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 4, 2.9f, 1.8f, 4200f, 3, 500)),
+            new WaveDefinition(57, false, 880,
+                new WaveSpawnEntry(BalloonTier.Regrow, 32, 0.20f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 40, 0.19f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 46, 0.17f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 2, 3.2f, 1.8f, 4300f, 3, 500),
+                new WaveSpawnEntry(BalloonTier.Zomg, 1, 1.0f, 3.6f, 18000f, 2, 1200)),
+            new WaveDefinition(58, false, 920,
+                new WaveSpawnEntry(BalloonTier.Lead, 32, 0.19f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 42, 0.18f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 50, 0.16f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 4, 2.6f, 1.6f, 4400f, 3, 500)),
+            new WaveDefinition(59, false, 980,
+                new WaveSpawnEntry(BalloonTier.Regrow, 34, 0.18f),
+                new WaveSpawnEntry(BalloonTier.Shielded, 44, 0.18f, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 52, 0.16f, 0.8f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 2, 2.8f, 1.6f, 4500f, 3, 500),
+                new WaveSpawnEntry(BalloonTier.Zomg, 2, 4.8f, 3.0f, 19000f, 2, 1200)),
+            new WaveDefinition(60, true, 2000,
+                new WaveSpawnEntry(BalloonTier.Shielded, 46, 0.18f),
+                new WaveSpawnEntry(BalloonTier.Turbo, 54, 0.16f, 0.5f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 2, 3.2f, 1.5f, 4200f, 3, 500),
+                new WaveSpawnEntry(BalloonTier.Zomg, 2, 4.6f, 2.8f, 22000f, 2, 1200),
+                new WaveSpawnEntry(BalloonTier.Zomg, 1, 1.0f, 7.5f, 35000f, 3, 2000))
         };
 
         public static WaveDefinition GetWave(int waveNumber)
         {
             int w = Math.Max(1, waveNumber);
-            if (w <= TotalCampaignWaves)
+            if (w <= TotalChallengeWaves)
             {
                 return CampaignWaves[w - 1];
             }
 
-            // Endless Mode scaling (Wave 51+)
-            int extra = w - TotalCampaignWaves;
+            // Endless Mode scaling (Wave 61+)
+            int extra = w - TotalChallengeWaves;
             bool isBoss = (w % 5) == 0;
-            int turboCount = 30 + extra * 4;
-            int shieldedCount = 26 + extra * 3;
-            float interval = Math.Max(0.14f, 0.24f - extra * 0.008f);
+            int turboCount = 46 + extra * 5;
+            int shieldedCount = 40 + extra * 4;
+            float interval = Math.Max(0.11f, 0.18f - extra * 0.006f);
 
             if (isBoss)
             {
-                int zomgCount = 1 + (extra / 10);
-                float zomgHp = 14000f + extra * 1600f;
+                int zomgCount = 2 + (extra / 5);
+                float zomgHp = 24000f + extra * 2800f;
                 return new WaveDefinition(
                     w,
                     true,
-                    700 + extra * 40,
+                    1200 + extra * 60,
                     new WaveSpawnEntry(BalloonTier.Shielded, shieldedCount, interval),
-                    new WaveSpawnEntry(BalloonTier.Turbo, turboCount, interval, 0.6f),
-                    new WaveSpawnEntry(BalloonTier.Zomg, zomgCount, 4.5f, 3.0f, zomgHp, 2, 1200));
+                    new WaveSpawnEntry(BalloonTier.Turbo, turboCount, interval, 0.5f),
+                    new WaveSpawnEntry(BalloonTier.Zomg, zomgCount, 4.0f, 2.5f, zomgHp, 2, 1200));
             }
 
             return new WaveDefinition(
                 w,
                 false,
-                500 + extra * 25,
+                850 + extra * 40,
                 new WaveSpawnEntry(BalloonTier.Shielded, shieldedCount, interval),
-                new WaveSpawnEntry(BalloonTier.Turbo, turboCount, interval, 0.5f),
-                new WaveSpawnEntry(BalloonTier.Bfb, 2 + (extra / 4), 3.2f, 2.0f, 3400f + extra * 250f, 3, 500));
+                new WaveSpawnEntry(BalloonTier.Turbo, turboCount, interval, 0.4f),
+                new WaveSpawnEntry(BalloonTier.Bfb, 4 + (extra / 3), 2.6f, 1.8f, 4500f + extra * 350f, 3, 500));
         }
     }
 }

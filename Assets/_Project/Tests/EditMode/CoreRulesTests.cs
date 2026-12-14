@@ -266,10 +266,11 @@ namespace MergeDefence.Tests.EditMode
         }
 
         [Test]
-        public void WaveDatabase_CoversAll50WavesAndEndlessScaling()
+        public void WaveDatabase_CoversAll60WavesAndEndlessScaling()
         {
             Assert.AreEqual(50, WaveDatabase.TotalCampaignWaves);
-            for (int w = 1; w <= 55; w++)
+            Assert.AreEqual(60, WaveDatabase.TotalChallengeWaves);
+            for (int w = 1; w <= 65; w++)
             {
                 WaveDefinition def = WaveDatabase.GetWave(w);
                 Assert.AreEqual(w, def.WaveNumber);
