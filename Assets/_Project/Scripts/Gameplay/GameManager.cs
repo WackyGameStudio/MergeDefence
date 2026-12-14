@@ -77,10 +77,12 @@ namespace MergeDefence.Gameplay
 
             Economy = new EconomyState();
             Board = new BoardState();
+            _boardView?.SyncPrimeSlots(Board);
 
             if (spriteCatalog != null)
             {
                 _boardView.Initialize(spriteCatalog);
+                _boardView.SyncPrimeSlots(Board);
                 _vfxSpawner.Initialize(spriteCatalog);
                 _balloonManager.Initialize(spriteCatalog, _vfxSpawner, HandleSpEarned, HandleLifeLeaked, HandlePoppedFeedback);
                 _projectileManager.Initialize(spriteCatalog, _balloonManager, _vfxSpawner, _audioManager, _cameraShake);
@@ -165,7 +167,7 @@ namespace MergeDefence.Gameplay
                 if (tv != null && tv.Unit != null)
                 {
                     int lv = Economy.GetPowerUpLevel(tv.Unit.Type);
-                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner, _audioManager, this);
+                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner, _audioManager, this, Board.IsPrimeSlot(i));
                 }
             }
 
@@ -239,6 +241,7 @@ namespace MergeDefence.Gameplay
             ResetHitStop();
             Economy = new EconomyState();
             Board = new BoardState();
+            _boardView?.SyncPrimeSlots(Board);
             CurrentWave = 1;
             IsChallengeMode = false;
             IsEndless = false;
@@ -320,6 +323,7 @@ namespace MergeDefence.Gameplay
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
+            TryAddWaveMilestonePrimeSlot();
             OnToast?.Invoke(
                 GameLocalization.L("에이펙스 챌린지 W51-60! 극한 난이도", "APEX CHALLENGE W51-60! EXTREME DIFFICULTY"),
                 new Color(1.0f, 0.45f, 0.22f, 1f));
@@ -338,6 +342,7 @@ namespace MergeDefence.Gameplay
             CurrentWave++;
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
+            TryAddWaveMilestonePrimeSlot();
             OnToast?.Invoke(
                 GameLocalization.L("무한 모드! 타워를 재배치하세요", "ENDLESS MODE! RELOCATE & PREPARE"),
                 new Color(0.75f, 0.52f, 0.99f, 1f));
@@ -396,21 +401,67 @@ namespace MergeDefence.Gameplay
         public bool TryShuffle()
         {
             if (Phase != GamePhase.Prep) return false;
-            if (!Board.TryShuffleBoard(Phase, Economy))
+            if (!Board.TryShufflePrimeSlots(Phase, Economy))
             {
                 OnToast?.Invoke(
-                    GameLocalization.L("셔플에는 타워 2개 이상과 SP가 필요합니다!", "NEED 2+ TOWERS & SP TO SHUFFLE!"),
+                    GameLocalization.L("명당 셔플에 SP가 부족합니다!", "NEED MORE SP FOR PRIME SHUFFLE!"),
                     new Color(0.98f, 0.45f, 0.45f, 1f));
                 return false;
             }
 
-            SyncAllTowerViews(playPop: true);
+            _boardView?.SyncPrimeSlots(Board);
+            SyncTowerPrimeVisuals();
+            if (_vfxSpawner != null && _boardView != null)
+            {
+                for (int i = 0; i < BoardState.SlotCount; i++)
+                {
+                    if (Board.IsPrimeSlot(i))
+                    {
+                        _vfxSpawner.SpawnPopBurst(_boardView.GetSlotWorldPosition(i), new Color(0.99f, 0.85f, 0.25f, 1f), 0.72f);
+                    }
+                }
+            }
             _audioManager?.PlayShuffle();
             OnToast?.Invoke(
-                GameLocalization.L("보드 셔플 완료!", "BOARD SHUFFLED!"),
-                new Color(0.22f, 0.74f, 0.97f, 1f));
+                GameLocalization.L($"명당(★) {Board.PrimeSlotCount}곳 위치 셔플!", $"SHUFFLED {Board.PrimeSlotCount} ★PRIME SLOTS!"),
+                new Color(0.96f, 0.78f, 0.24f, 1f));
             OnStateChanged?.Invoke();
             return true;
+        }
+
+        private void TryAddWaveMilestonePrimeSlot()
+        {
+            if (CurrentWave < 10 || CurrentWave % 10 != 0) return;
+            if (!Board.TryAddRandomPrimeSlot(out int newSlot)) return;
+
+            _boardView?.SyncPrimeSlots(Board);
+            SyncTowerPrimeVisuals();
+            if (_boardView != null)
+            {
+                Vector3 pos = _boardView.GetSlotWorldPosition(newSlot);
+                _vfxSpawner?.SpawnConfettiBurst(pos, 16);
+                _vfxSpawner?.SpawnPopBurst(pos, new Color(0.99f, 0.85f, 0.25f, 1f), 0.95f);
+                _floatingTexts?.SpawnWorldText(
+                    pos + new Vector3(0f, 0.35f, 0f),
+                    GameLocalization.L("★ 새 명당!", "★ NEW PRIME!"),
+                    new Color(0.99f, 0.86f, 0.25f, 1f),
+                    26);
+            }
+            OnToast?.Invoke(
+                GameLocalization.L($"W{CurrentWave} ★ 새 명당 출현! (총 {Board.PrimeSlotCount}칸)", $"W{CurrentWave} ★ NEW PRIME SLOT! ({Board.PrimeSlotCount} TOTAL)"),
+                new Color(0.98f, 0.80f, 0.24f, 1f));
+        }
+
+        private void SyncTowerPrimeVisuals()
+        {
+            for (int i = 0; i < _towerViews.Length; i++)
+            {
+                TowerEntityView tv = _towerViews[i];
+                if (tv != null)
+                {
+                    tv.SetPrimeBuffVisual(Board.IsPrimeSlot(i));
+                }
+            }
         }
 
         public bool TryExecuteDrag(int fromSlot, int toSlot)
@@ -545,6 +596,7 @@ namespace MergeDefence.Gameplay
             OnToast?.Invoke(
                 GameLocalization.L($"웨이브 클리어! +{cleared.ClearBonusSp} SP · 무료 이동 1회 충전", $"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY"),
                 new Color(0.22f, 0.88f, 0.45f, 1f));
+            TryAddWaveMilestonePrimeSlot();
             NotifyStateChanged();
         }
 
@@ -649,6 +701,7 @@ namespace MergeDefence.Gameplay
                 {
                     CreateTowerView(i, unit);
                 }
+                _towerViews[i]?.SetPrimeBuffVisual(Board.IsPrimeSlot(i));
             }
 
             foreach (KeyValuePair<int, TowerEntityView> kv in existingById)

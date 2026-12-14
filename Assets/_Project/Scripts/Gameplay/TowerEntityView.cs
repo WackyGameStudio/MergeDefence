@@ -41,11 +41,13 @@ namespace MergeDefence.Gameplay
         private SpriteRenderer _baseRenderer;
         private SpriteRenderer _shadowRenderer;
         private SpriteRenderer _buffAuraRenderer;
+        private SpriteRenderer _primeStarBadge;
         private float _cooldownTimer;
         private float _animTimer;
         private float _animDuration = 0.22f;
         private bool _animIsPopIn;
         private bool _isDragging;
+        private bool _isOnPrimeSlot;
         private int _lastPip = -1;
 
         private float _speedBuffBonus;
@@ -93,6 +95,19 @@ namespace MergeDefence.Gameplay
                 _buffAuraRenderer.enabled = false;
             }
 
+            if (_catalog != null && _catalog.PipStar != null)
+            {
+                var badgeGo = new GameObject("PrimeBuffBadge");
+                badgeGo.transform.SetParent(transform, false);
+                badgeGo.transform.localPosition = new Vector3(0.36f, 0.36f, 0f);
+                badgeGo.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
+                _primeStarBadge = badgeGo.AddComponent<SpriteRenderer>();
+                _primeStarBadge.sprite = _catalog.PipStar;
+                _primeStarBadge.color = new Color(0.969f, 0.820f, 0.329f, 1f);
+                _primeStarBadge.sortingOrder = 15;
+                _primeStarBadge.enabled = false;
+            }
+
             ResetSkillTimersForPip(unit != null ? unit.Pip : 1);
             RefreshVisual();
             PlayPopIn();
@@ -116,6 +131,19 @@ namespace MergeDefence.Gameplay
             if (playPop)
             {
                 PlayPopIn();
+            }
+        }
+
+        public void SetPrimeBuffVisual(bool isPrime)
+        {
+            _isOnPrimeSlot = isPrime;
+            if (_primeStarBadge != null)
+            {
+                _primeStarBadge.enabled = isPrime;
+            }
+            if (_buffAuraRenderer != null)
+            {
+                _buffAuraRenderer.enabled = _speedBuffTimer > 0f || _isOnPrimeSlot || (Unit != null && Unit.Pip >= 5);
             }
         }
 
@@ -200,7 +228,7 @@ namespace MergeDefence.Gameplay
 
             if (_buffAuraRenderer != null)
             {
-                _buffAuraRenderer.enabled = _speedBuffTimer > 0f || Unit.Pip >= 5;
+                _buffAuraRenderer.enabled = _speedBuffTimer > 0f || _isOnPrimeSlot || Unit.Pip >= 5;
             }
 
             RefreshSkillIndicatorDots();
@@ -319,7 +347,8 @@ namespace MergeDefence.Gameplay
             ProjectileManager projectiles,
             SimpleVfxSpawner vfx,
             AudioManager audio = null,
-            ITowerSkillHost skillHost = null)
+            ITowerSkillHost skillHost = null,
+            bool isPrimeSlot = false)
         {
             if (Unit == null || _isDragging || balloons == null) return;
 
@@ -330,13 +359,13 @@ namespace MergeDefence.Gameplay
                 {
                     _speedBuffTimer = 0f;
                     _speedBuffBonus = 0f;
-                    if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = Unit.Pip >= 5;
+                    if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = _isOnPrimeSlot || Unit.Pip >= 5;
                 }
             }
 
-            float speedFactor = 1f + _speedBuffBonus;
-            float range = TowerStatsTable.GetRange(Unit.Type, powerUpLevel);
-            float baseDamage = TowerStatsTable.GetDamage(Unit.Type, powerUpLevel, Unit.Pip);
+            float speedFactor = 1f + _speedBuffBonus + (isPrimeSlot ? TowerStatsTable.PrimeAttackSpeedBonus : 0f);
+            float range = TowerStatsTable.GetRange(Unit.Type, powerUpLevel, isPrimeSlot);
+            float baseDamage = TowerStatsTable.GetDamage(Unit.Type, powerUpLevel, Unit.Pip, isPrimeSlot);
 
             // 1. Tick unlocked 3/4/5-Pip Skills
             int unlockedSkills = TowerSkillDatabase.GetUnlockedSkillCount(Unit.Pip);

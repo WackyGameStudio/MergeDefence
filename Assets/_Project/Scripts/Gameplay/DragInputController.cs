@@ -51,7 +51,10 @@ namespace MergeDefence.Gameplay
             }
 
             _inspectedSlot = slotIndex;
-            float range = TowerStatsTable.GetRange(view.Unit.Type, _game.Economy.GetPowerUpLevel(view.Unit.Type));
+            float range = TowerStatsTable.GetRange(
+                view.Unit.Type,
+                _game.Economy.GetPowerUpLevel(view.Unit.Type),
+                _game.Board.IsPrimeSlot(slotIndex));
             _boardView.ShowRange(_boardView.GetSlotWorldPosition(slotIndex), range, GameSpriteCatalog.GetTowerAccentColor(view.Unit.Type));
             OnInspectedSlotChanged?.Invoke(_inspectedSlot);
         }
@@ -160,19 +163,22 @@ namespace MergeDefence.Gameplay
                         _movedDuringDrag = true;
                     }
 
+                    int previewSlot = _dragFromSlot;
                     Vector3 previewPos = _boardView.GetSlotWorldPosition(_dragFromSlot);
                     if (TryGetSlotAtWorld(worldPos, out int hoverSlot))
                     {
                         DragEvaluation eval = _game.Board.EvaluateDrag(_dragFromSlot, hoverSlot, _game.Phase, _game.Economy);
                         if (eval.IsAllowed)
                         {
+                            previewSlot = hoverSlot;
                             previewPos = _boardView.GetSlotWorldPosition(hoverSlot);
                         }
                     }
 
                     float range = TowerStatsTable.GetRange(
                         _draggedTower.Unit.Type,
-                        _game.Economy.GetPowerUpLevel(_draggedTower.Unit.Type));
+                        _game.Economy.GetPowerUpLevel(_draggedTower.Unit.Type),
+                        _game.Board.IsPrimeSlot(previewSlot));
                     _boardView.ShowRange(previewPos, range, GameSpriteCatalog.GetTowerAccentColor(_draggedTower.Unit.Type));
                 }
             }
@@ -194,7 +200,10 @@ namespace MergeDefence.Gameplay
             view.SetDragging(true);
             RefreshHighlights();
 
-            float range = TowerStatsTable.GetRange(view.Unit.Type, _game.Economy.GetPowerUpLevel(view.Unit.Type));
+            float range = TowerStatsTable.GetRange(
+                view.Unit.Type,
+                _game.Economy.GetPowerUpLevel(view.Unit.Type),
+                _game.Board.IsPrimeSlot(slotIdx));
             _boardView.ShowRange(_boardView.GetSlotWorldPosition(slotIdx), range, GameSpriteCatalog.GetTowerAccentColor(view.Unit.Type));
         }
 

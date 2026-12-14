@@ -7,6 +7,10 @@ namespace MergeDefence.Core
     /// </summary>
     public static class TowerStatsTable
     {
+        public const float PrimeDamageMultiplier = 1.15f;
+        public const float PrimeAttackSpeedBonus = 0.15f;
+        public const float PrimeRangeMultiplier = 1.10f;
+
         private static readonly float[] LevelDamageMult = { 1.00f, 1.25f, 1.75f, 2.75f, 4.75f };
         private static readonly float[] LevelSpeedMult = { 1.00f, 1.06f, 1.15f, 1.30f, 1.52f };
 
@@ -17,6 +21,11 @@ namespace MergeDefence.Core
         }
 
         public static float GetDamage(TowerType type, int powerUpLevel, int pip)
+        {
+            return GetDamage(type, powerUpLevel, pip, false);
+        }
+
+        public static float GetDamage(TowerType type, int powerUpLevel, int pip, bool isPrimeSlot)
         {
             int lv = Math.Max(1, powerUpLevel);
             int p = Math.Max(1, pip);
@@ -46,7 +55,8 @@ namespace MergeDefence.Core
                     break;
             }
 
-            return baseDmg * levelMult * pipBonus;
+            float primeMult = isPrimeSlot ? PrimeDamageMultiplier : 1f;
+            return baseDmg * levelMult * pipBonus * primeMult;
         }
 
         public static float GetCooldown(TowerType type, int powerUpLevel, int pip)
@@ -83,15 +93,22 @@ namespace MergeDefence.Core
 
         public static float GetRange(TowerType type, int powerUpLevel)
         {
+            return GetRange(type, powerUpLevel, false);
+        }
+
+        public static float GetRange(TowerType type, int powerUpLevel, bool isPrimeSlot)
+        {
+            float baseRange;
             switch (type)
             {
-                case TowerType.Dart: return 3.2f;
-                case TowerType.Bomb: return 2.8f;
-                case TowerType.Ice: return 2.7f;
-                case TowerType.Lightning: return 3.0f;
-                case TowerType.Joker: return 2.9f;
-                default: return 2.8f;
+                case TowerType.Dart: baseRange = 3.2f; break;
+                case TowerType.Bomb: baseRange = 2.8f; break;
+                case TowerType.Ice: baseRange = 2.7f; break;
+                case TowerType.Lightning: baseRange = 3.0f; break;
+                case TowerType.Joker: baseRange = 2.9f; break;
+                default: baseRange = 2.8f; break;
             }
+            return isPrimeSlot ? baseRange * PrimeRangeMultiplier : baseRange;
         }
 
         public static float GetSplashRadius(TowerType type, int powerUpLevel)

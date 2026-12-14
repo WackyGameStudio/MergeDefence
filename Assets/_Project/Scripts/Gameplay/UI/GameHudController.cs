@@ -593,12 +593,12 @@ namespace MergeDefence.Gameplay.UI
             {
                 case 0:
                     ShowActionTooltip(
-                        GameLocalization.L("보드 셔플", "BOARD SHUFFLE"),
+                        GameLocalization.L("명당 셔플", "PRIME SLOT REROLL"),
                         GameLocalization.L("준비 전용", "PREP ONLY"),
                         AccentTeal,
                         GameLocalization.L(
-                            $"보드의 모든 타워를 {GridMapDefinition.SlotCount}개 슬롯에 무작위 재배치합니다. 비용은 매 웨이브 후 15 SP로 초기화됩니다!",
-                            $"Randomly shuffles all towers across the {GridMapDefinition.SlotCount} grid slots. Cost resets to 15 SP after each wave!"));
+                            "활성화된 ★명당(공격+15%·공속+15%·사거리+10%)의 위치를 무작위 재추첨합니다! 시작 시 1곳, 10웨이브마다 +1곳씩 늘어나며 비용은 매 웨이브 15 SP로 초기화됩니다.",
+                            "Rerolls all active ★Prime slots (+15% DMG, +15% SPD, +10% RNG) to new grid positions! Start with 1 Prime slot and gain +1 every 10 waves. Cost resets to 15 SP each wave."));
                     break;
                 case 1:
                     ShowActionTooltip(
@@ -657,8 +657,8 @@ namespace MergeDefence.Gameplay.UI
 
             if (_shuffleTitleText != null)
             {
-                _shuffleTitleText.text = ko ? "셔플" : "SHUFFLE";
-                float titleW = ko ? 48f : 86f;
+                _shuffleTitleText.text = ko ? "명당 셔플" : "PRIME ROLL";
+                float titleW = ko ? 80f : 106f;
                 _shuffleTitleText.rectTransform.sizeDelta = new Vector2(titleW, 26f);
                 var le = _shuffleTitleText.GetComponent<LayoutElement>();
                 if (le != null)
@@ -693,7 +693,7 @@ namespace MergeDefence.Gameplay.UI
             if (_coreLoopTitles[0] != null) _coreLoopTitles[0].text = ko ? "1. 소환 & 머지" : "1. ROLL & MERGE";
             if (_coreLoopSubs[0] != null) _coreLoopSubs[0].text = ko ? "★3~7 스킬 해금 · 5종 주사위 진화" : "Unlock ★3–7 Skills across 5 dice";
             if (_coreLoopTitles[1] != null) _coreLoopTitles[1].text = ko ? "2. 명당 재배치" : "2. REPOSITION";
-            if (_coreLoopSubs[1] != null) _coreLoopSubs[1].text = ko ? "웨이브 준비 중 무료 이동 · 리롤 셔플" : "Free ★Prime placement · Board shuffle";
+            if (_coreLoopSubs[1] != null) _coreLoopSubs[1].text = ko ? "★명당(+15% 화력·사거리) · 10W마다 +1 · 셔플" : "★Prime (+15% DPS/SPD) · +1 every 10W · Reroll";
             if (_coreLoopTitles[2] != null) _coreLoopTitles[2].text = ko ? "3. W1–60 방어" : "3. DEFEND W1–60";
             if (_coreLoopSubs[2] != null) _coreLoopSubs[2].text = ko ? "보스 격파 · 랭킹 등록 도전" : "Defeat bosses & climb the board";
 
@@ -938,12 +938,13 @@ namespace MergeDefence.Gameplay.UI
             }
 
             int shuffleCost = eco.GetNextShuffleCost();
-            bool canShuffle = phase == GamePhase.Prep && gameManager.Board.OccupiedCount >= 2 && eco.Sp >= shuffleCost;
+            int primeCount = gameManager.Board.PrimeSlotCount;
+            bool canShuffle = phase == GamePhase.Prep && primeCount >= 1 && primeCount < BoardState.SlotCount && eco.Sp >= shuffleCost;
             _shuffleBtn.interactable = canShuffle;
             _shuffleCostText.text = $"{shuffleCost} SP";
             _shuffleCostText.color = canShuffle ? new Color(0.996f, 0.941f, 0.541f, 1f) : SlateMuted;
             _shuffleSubText.text = phase == GamePhase.Prep
-                ? (ko ? "보드 재배치" : "REROLL BOARD")
+                ? (ko ? $"★ 명당 {primeCount}곳 변경" : $"REROLL {primeCount} ★PRIME")
                 : (ko ? "준비 전용" : "PREP ONLY");
             _shuffleSubText.color = phase == GamePhase.Prep ? new Color(0.878f, 0.961f, 0.988f, 1f) : SlateMuted;
             SetArcadeButtonColor(_shuffleBtnFace, phase != GamePhase.Prep
@@ -999,14 +1000,19 @@ namespace MergeDefence.Gameplay.UI
                 _inspectorIcon.sprite = _catalog.GetTowerSprite(unit.Type);
             }
 
+            bool isPrime = gameManager.Board.IsPrimeSlot(slot);
             int lv = gameManager.Economy.GetPowerUpLevel(unit.Type);
-            float dmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip);
-            float rng = TowerStatsTable.GetRange(unit.Type, lv);
+            float dmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip, isPrime);
+            float rng = TowerStatsTable.GetRange(unit.Type, lv, isPrime);
             string towerName = GameLocalization.GetTowerName(unit.Type);
             string pipStr = unit.Pip >= 7 ? "★7" : (GameLocalization.IsKorean ? $"★{unit.Pip}" : $"{unit.Pip}-PIP");
+            string primeTag = isPrime
+                ? GameLocalization.L("  <color=#F6D052>★명당 (+15%)</color>", "  <color=#F6D052>★PRIME (+15%)</color>")
+                : string.Empty;
+            _inspectorInfoText.richText = true;
             _inspectorInfoText.text = GameLocalization.L(
-                $"{towerName} {pipStr}   ·   공격 {dmg:0.0}   ·   사거리 {rng:0.0}",
-                $"{towerName} {pipStr}   ·   DMG {dmg:0.0}   ·   RNG {rng:0.0}");
+                $"{towerName} {pipStr}   ·   공격 {dmg:0.0}   ·   사거리 {rng:0.0}{primeTag}",
+                $"{towerName} {pipStr}   ·   DMG {dmg:0.0}   ·   RNG {rng:0.0}{primeTag}");
 
             for (int i = 0; i < 3; i++)
             {

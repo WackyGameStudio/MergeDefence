@@ -147,12 +147,12 @@ namespace MergeDefence.Tests.EditMode
             board.SetSlotForTest(8, TowerType.Dart, 1);
             board.SetSlotForTest(9, TowerType.Bomb, 2);
 
-            // Combat phase blocks move, swap, and shuffle
+            // Combat phase blocks move, swap, and prime shuffle
             Assert.IsFalse(board.EvaluateDrag(8, 0, GamePhase.Combat, eco).IsAllowed);
             Assert.IsFalse(board.EvaluateDrag(8, 9, GamePhase.Combat, eco).IsAllowed);
-            Assert.IsFalse(board.TryShuffleBoard(GamePhase.Combat, eco));
+            Assert.IsFalse(board.TryShufflePrimeSlots(GamePhase.Combat, eco));
 
-            // Prep phase: 1st relocate is free (move to empty prime slot 0)
+            // Prep phase: 1st relocate is free (move to empty slot 0)
             Assert.IsTrue(board.TryExecuteDrag(8, 0, GamePhase.Prep, eco, out DragActionType moveAction, out _));
             Assert.AreEqual(DragActionType.RelocateMove, moveAction);
             Assert.IsNull(board.GetSlot(8));
@@ -169,22 +169,62 @@ namespace MergeDefence.Tests.EditMode
             // 3rd relocate costs 40 SP
             Assert.AreEqual(40, eco.GetNextRelocateCost());
 
-            // Shuffle in Prep costs 15 -> 25 and preserves exact tower IDs
-            var beforeIds = new HashSet<int> { board.GetSlot(0).Id, board.GetSlot(9).Id };
-            Assert.IsTrue(board.TryShuffleBoard(GamePhase.Prep, eco));
-            Assert.AreEqual(65, eco.Sp);
-            Assert.AreEqual(25, eco.GetNextShuffleCost());
-            Assert.AreEqual(2, board.OccupiedCount);
-
-            var afterIds = new HashSet<int>();
+            // Prime slot shuffle in Prep costs 15 -> 25, keeps towers in place, and moves Prime slot
+            int primeBefore = -1;
             for (int i = 0; i < BoardState.SlotCount; i++)
             {
-                if (board.GetSlot(i) != null)
-                {
-                    afterIds.Add(board.GetSlot(i).Id);
-                }
+                if (board.IsPrimeSlot(i)) { primeBefore = i; break; }
             }
-            Assert.IsTrue(beforeIds.SetEquals(afterIds));
+            Assert.GreaterOrEqual(primeBefore, 0);
+            int bombId = board.GetSlot(0).Id;
+            int dartId = board.GetSlot(9).Id;
+
+            Assert.IsTrue(board.TryShufflePrimeSlots(GamePhase.Prep, eco));
+            Assert.AreEqual(65, eco.Sp);
+            Assert.AreEqual(25, eco.GetNextShuffleCost());
+            Assert.AreEqual(1, board.PrimeSlotCount);
+            Assert.AreEqual(bombId, board.GetSlot(0).Id);
+            Assert.AreEqual(dartId, board.GetSlot(9).Id);
+
+            int primeAfter = -1;
+            for (int i = 0; i < BoardState.SlotCount; i++)
+            {
+                if (board.IsPrimeSlot(i)) { primeAfter = i; break; }
+            }
+            Assert.AreNotEqual(primeBefore, primeAfter);
+        }
+
+        [Test]
+        public void PrimeSlots_StartWithOne_GrowEvery10Waves_AndGrantCombatBuffs()
+        {
+            var board = new BoardState(new Random(123));
+            Assert.AreEqual(BoardState.InitialPrimeSlotCount, board.PrimeSlotCount);
+            Assert.AreEqual(1, board.PrimeSlotCount);
+
+            var seen = new HashSet<int>();
+            for (int i = 0; i < BoardState.SlotCount; i++)
+            {
+                if (board.IsPrimeSlot(i)) seen.Add(i);
+            }
+            Assert.AreEqual(1, seen.Count);
+
+            // Simulate +1 Prime slot added at Wave 10, 20, 30
+            for (int w = 1; w <= 3; w++)
+            {
+                Assert.IsTrue(board.TryAddRandomPrimeSlot(out int added));
+                Assert.IsTrue(seen.Add(added), "Added Prime slot must not duplicate an existing Prime slot");
+                Assert.IsTrue(board.IsPrimeSlot(added));
+                Assert.AreEqual(1 + w, board.PrimeSlotCount);
+            }
+
+            // Combat stat multipliers on Prime slots (+15% DMG, +10% RNG)
+            float baseDmg = TowerStatsTable.GetDamage(TowerType.Dart, 1, 3, false);
+            float primeDmg = TowerStatsTable.GetDamage(TowerType.Dart, 1, 3, true);
+            Assert.AreEqual(baseDmg * TowerStatsTable.PrimeDamageMultiplier, primeDmg, 0.0001f);
+
+            float baseRng = TowerStatsTable.GetRange(TowerType.Dart, 1, false);
+            float primeRng = TowerStatsTable.GetRange(TowerType.Dart, 1, true);
+            Assert.AreEqual(baseRng * TowerStatsTable.PrimeRangeMultiplier, primeRng, 0.0001f);
         }
 
         [Test]

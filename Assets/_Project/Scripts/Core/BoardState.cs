@@ -4,25 +4,84 @@ using System.Collections.Generic;
 namespace MergeDefence.Core
 {
     /// <summary>
-    /// Manages the 66 grid tower slots, random 1-pip summon, merge, Joker copy, relocation, and shuffle.
+    /// Manages the 66 grid tower slots, dynamic Prime slots, random 1-pip summon, merge, Joker copy, relocation, and Prime-slot shuffle.
     /// </summary>
     public sealed class BoardState
     {
         public const int SlotCount = 66;
+        public const int InitialPrimeSlotCount = 1;
         public const int MaxPip = 7;
         private const int TowerTypeCount = 5;
 
         private readonly TowerUnit[] _slots;
+        private readonly bool[] _primeSlots;
         private readonly Random _rng;
         private int _nextTowerId = 1;
+
+        public int PrimeSlotCount { get; private set; }
 
         public BoardState(Random rng = null)
         {
             _slots = new TowerUnit[SlotCount];
+            _primeSlots = new bool[SlotCount];
             _rng = rng ?? new Random();
+            InitializePrimeSlots(InitialPrimeSlotCount);
         }
 
         public TowerUnit[] Slots => _slots;
+
+        public bool IsPrimeSlot(int slotIndex)
+        {
+            return slotIndex >= 0 && slotIndex < SlotCount && _primeSlots[slotIndex];
+        }
+
+        public void ClearPrimeSlotsForTest()
+        {
+            Array.Clear(_primeSlots, 0, SlotCount);
+            PrimeSlotCount = 0;
+        }
+
+        public void SetPrimeSlotForTest(int slotIndex, bool isPrime)
+        {
+            if (slotIndex < 0 || slotIndex >= SlotCount) return;
+            if (_primeSlots[slotIndex] == isPrime) return;
+            _primeSlots[slotIndex] = isPrime;
+            PrimeSlotCount += isPrime ? 1 : -1;
+        }
+
+        public bool TryAddRandomPrimeSlot(out int addedSlotIndex)
+        {
+            addedSlotIndex = -1;
+            var candidates = new List<int>(SlotCount);
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (!_primeSlots[i])
+                {
+                    candidates.Add(i);
+                }
+            }
+
+            if (candidates.Count == 0)
+            {
+                return false;
+            }
+
+            addedSlotIndex = candidates[_rng.Next(candidates.Count)];
+            _primeSlots[addedSlotIndex] = true;
+            PrimeSlotCount++;
+            return true;
+        }
+
+        private void InitializePrimeSlots(int count)
+        {
+            Array.Clear(_primeSlots, 0, SlotCount);
+            PrimeSlotCount = 0;
+            int target = Math.Min(Math.Max(0, count), SlotCount);
+            for (int i = 0; i < target; i++)
+            {
+                TryAddRandomPrimeSlot(out _);
+            }
+        }
 
         public TowerUnit GetSlot(int slotIndex)
         {
@@ -220,9 +279,9 @@ namespace MergeDefence.Core
             }
         }
 
-        public bool TryShuffleBoard(GamePhase phase, EconomyState economy)
+        public bool TryShufflePrimeSlots(GamePhase phase, EconomyState economy)
         {
-            if (phase != GamePhase.Prep || economy == null || OccupiedCount < 2)
+            if (phase != GamePhase.Prep || economy == null || PrimeSlotCount < 1 || PrimeSlotCount >= SlotCount)
             {
                 return false;
             }
@@ -232,17 +291,7 @@ namespace MergeDefence.Core
                 return false;
             }
 
-            var originalIds = new int[SlotCount];
-            var units = new List<TowerUnit>(OccupiedCount);
-            for (int i = 0; i < SlotCount; i++)
-            {
-                if (_slots[i] != null)
-                {
-                    originalIds[i] = _slots[i].Id;
-                    units.Add(_slots[i]);
-                }
-            }
-
+            int targetCount = PrimeSlotCount;
             var indices = new int[SlotCount];
             for (int attempt = 0; attempt < 8; attempt++)
             {
@@ -251,7 +300,7 @@ namespace MergeDefence.Core
                     indices[i] = i;
                 }
 
-                // Fisher-Yates shuffle
+                // Fisher-Yates shuffle across all slot indices
                 for (int i = SlotCount - 1; i > 0; i--)
                 {
                     int j = _rng.Next(i + 1);
@@ -261,9 +310,9 @@ namespace MergeDefence.Core
                 }
 
                 bool changed = false;
-                for (int k = 0; k < units.Count; k++)
+                for (int k = 0; k < targetCount; k++)
                 {
-                    if (originalIds[indices[k]] != units[k].Id)
+                    if (!_primeSlots[indices[k]])
                     {
                         changed = true;
                         break;
@@ -272,11 +321,12 @@ namespace MergeDefence.Core
 
                 if (changed || attempt == 7)
                 {
-                    Array.Clear(_slots, 0, SlotCount);
-                    for (int k = 0; k < units.Count; k++)
+                    Array.Clear(_primeSlots, 0, SlotCount);
+                    for (int k = 0; k < targetCount; k++)
                     {
-                        _slots[indices[k]] = units[k];
+                        _primeSlots[indices[k]] = true;
                     }
+                    PrimeSlotCount = targetCount;
                     return true;
                 }
             }

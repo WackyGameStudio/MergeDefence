@@ -32,7 +32,9 @@ namespace MergeDefence.Gameplay
         private GameSpriteCatalog _catalog;
         private Transform _boardContainer;
         private readonly SpriteRenderer[] _slotHighlights = new SpriteRenderer[GridMapDefinition.SlotCount];
-        private readonly List<SpriteRenderer> _primeSheens = new List<SpriteRenderer>(8);
+        private readonly SpriteRenderer[] _slotPads = new SpriteRenderer[GridMapDefinition.SlotCount];
+        private readonly SpriteRenderer[] _slotPrimeStars = new SpriteRenderer[GridMapDefinition.SlotCount];
+        private readonly SpriteRenderer[] _slotPrimeSheens = new SpriteRenderer[GridMapDefinition.SlotCount];
         private readonly List<Transform> _bushTransforms = new List<Transform>(8);
         private readonly List<SpriteRenderer> _pathChevrons = new List<SpriteRenderer>(8);
         private readonly List<MoteDot> _motes = new List<MoteDot>(16);
@@ -102,41 +104,47 @@ namespace MergeDefence.Gameplay
                     }
                     else if (tileType == TileType.TowerSlot)
                     {
-                        bool isPrime = GridMapDefinition.IsPrimeSlot(coord);
-                        CreateTileSprite(
+                        int slotIdx = GridMapDefinition.GetSlotIndex(coord);
+                        SpriteRenderer pad = CreateTileSprite(
                             $"SlotPad_{x}_{y}",
-                            isPrime ? _slotPrimeSprite : _slotNormalSprite,
+                            _slotNormalSprite,
                             pos,
                             tileScale,
                             2,
                             Color.white);
 
-                        if (isPrime && _catalog.PipStar != null)
+                        SpriteRenderer primeStar = null;
+                        if (_catalog.PipStar != null)
                         {
-                            CreateTileSprite(
+                            primeStar = CreateTileSprite(
                                 $"PrimeStar_{x}_{y}",
                                 _catalog.PipStar,
                                 pos,
                                 tileScale * 0.34f,
                                 2,
                                 new Color(0.953f, 0.808f, 0.447f, 0.78f));
+                            primeStar.enabled = false;
                         }
 
-                        if (isPrime && _catalog.SlotHighlight != null)
+                        SpriteRenderer sheen = null;
+                        if (_catalog.SlotHighlight != null)
                         {
-                            SpriteRenderer sheen = CreateTileSprite(
+                            sheen = CreateTileSprite(
                                 $"PrimeSheen_{x}_{y}",
                                 _catalog.SlotHighlight,
                                 pos,
                                 tileScale * 0.96f,
                                 2,
                                 new Color(0.94f, 0.78f, 0.37f, 0.22f));
-                            _primeSheens.Add(sheen);
+                            sheen.enabled = false;
                         }
 
-                        int slotIdx = GridMapDefinition.GetSlotIndex(coord);
                         if (slotIdx >= 0 && slotIdx < _slotHighlights.Length)
                         {
+                            _slotPads[slotIdx] = pad;
+                            _slotPrimeStars[slotIdx] = primeStar;
+                            _slotPrimeSheens[slotIdx] = sheen;
+
                             SpriteRenderer hl = CreateTileSprite(
                                 $"SlotHighlight_{slotIdx}",
                                 _catalog.SlotHighlight,
@@ -212,6 +220,27 @@ namespace MergeDefence.Gameplay
             _rangeCircle.enabled = false;
         }
 
+        public void SyncPrimeSlots(BoardState board)
+        {
+            if (!_initialized) return;
+            for (int i = 0; i < GridMapDefinition.SlotCount; i++)
+            {
+                bool isPrime = board != null && board.IsPrimeSlot(i);
+                if (_slotPads[i] != null)
+                {
+                    _slotPads[i].sprite = isPrime ? _slotPrimeSprite : _slotNormalSprite;
+                }
+                if (_slotPrimeStars[i] != null)
+                {
+                    _slotPrimeStars[i].enabled = isPrime;
+                }
+                if (_slotPrimeSheens[i] != null)
+                {
+                    _slotPrimeSheens[i].enabled = isPrime;
+                }
+            }
+        }
+
         public void SetPrepPhaseVisuals(bool isPrep)
         {
             _isPrepVisuals = isPrep;
@@ -234,11 +263,12 @@ namespace MergeDefence.Gameplay
 
             // 2. Prime slot champagne-gold sheen in Prep
             float primeAlpha = _isPrepVisuals ? (0.14f + 0.12f * Mathf.Sin(t * 3.4f)) : 0.04f;
-            for (int i = 0; i < _primeSheens.Count; i++)
+            for (int i = 0; i < _slotPrimeSheens.Length; i++)
             {
-                if (_primeSheens[i] != null)
+                SpriteRenderer sheen = _slotPrimeSheens[i];
+                if (sheen != null && sheen.enabled)
                 {
-                    _primeSheens[i].color = new Color(0.94f, 0.78f, 0.37f, primeAlpha);
+                    sheen.color = new Color(0.94f, 0.78f, 0.37f, primeAlpha);
                 }
             }
 
