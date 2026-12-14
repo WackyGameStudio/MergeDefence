@@ -25,42 +25,67 @@ namespace MergeDefence.Core
     {
         public const int SkillSlotsPerTower = 3;
 
+        // Single source of truth for skill multipliers, counts, and SP bonuses
+        public const int DartTripleVolleyCount = 4;
+        public const float DartTripleVolleyDmgMult = 1.45f;
+        public const float DartPiercingCritDmgMult = 6.0f;
+        public const int DartArrowRainCount = 8;
+        public const float DartArrowRainDmgMult = 1.85f;
+
+        public const float BombClusterMineDmgMult = 2.2f;
+        public const float BombArmorBreakerDmgMult = 6.2f;
+        public const float BombMegaNukeDmgMult = 5.0f;
+
+        public const float IceFrostNovaDmgMult = 1.8f;
+        public const float IceDeepFreezeDmgMult = 2.8f;
+        public const float IceBlizzardStormDmgMult = 2.2f;
+
+        public const float LightningForkedArcDmgMult = 2.1f;
+        public const float LightningThunderstormDmgMult = 4.6f;
+
+        public const int JokerLuckyCoinBaseSp = 15;
+        public const int JokerLuckyCoinSpPerLv = 5;
+        public const float JokerWildBombDmgMult = 2.2f;
+        public const float JokerWildIceDmgMult = 1.6f;
+        public const float JokerWildLightningDmgMult = 2.0f;
+        public const int JokerJackpotAuraSp = 30;
+
         private static readonly TowerSkillDefinition[][] SkillsByType = new TowerSkillDefinition[][]
         {
             // Dart
             new TowerSkillDefinition[]
             {
-                new TowerSkillDefinition(3, "Triple Volley", "Fires 3 rapid darts at nearby targets", 6.0f),
-                new TowerSkillDefinition(4, "Piercing Crit", "Sniper dart dealing 3.5x DMG to strongest", 8.5f),
-                new TowerSkillDefinition(5, "Arrow Rain", "Showers 7 darts across extended range", 12.0f)
+                new TowerSkillDefinition(3, "Triple Volley", "Fires 4 rapid darts (1.45x DMG)", 5.0f),
+                new TowerSkillDefinition(4, "Piercing Crit", "Sniper dart dealing 6.0x DMG to strongest", 7.0f),
+                new TowerSkillDefinition(5, "Arrow Rain", "Showers 8 darts (1.85x DMG) across range", 9.6f)
             },
             // Bomb
             new TowerSkillDefinition[]
             {
-                new TowerSkillDefinition(3, "Cluster Mine", "Heavy bomb with 1.6x DMG & wider blast", 7.0f),
-                new TowerSkillDefinition(4, "Armor Breaker", "4x armor-shredding hit on strongest enemy", 9.5f),
-                new TowerSkillDefinition(5, "Mega Nuke", "Massive 3.2-radius blast (3.5x DMG)", 14.0f)
+                new TowerSkillDefinition(3, "Cluster Mine", "Heavy bomb with 2.2x DMG & wider blast", 5.6f),
+                new TowerSkillDefinition(4, "Armor Breaker", "6.2x armor-shredding hit on strongest enemy", 7.8f),
+                new TowerSkillDefinition(5, "Mega Nuke", "Massive 3.2-radius blast (5.0x DMG)", 11.0f)
             },
             // Ice
             new TowerSkillDefinition[]
             {
-                new TowerSkillDefinition(3, "Frost Nova", "Freezing ring slows range by 55% (3.0s)", 7.5f),
-                new TowerSkillDefinition(4, "Deep Freeze", "90% freeze burst on strongest cluster", 10.0f),
-                new TowerSkillDefinition(5, "Blizzard Storm", "Chills & shatters every balloon on track", 14.5f)
+                new TowerSkillDefinition(3, "Frost Nova", "Freezing ring (1.8x DMG) slows 55% (3.0s)", 6.0f),
+                new TowerSkillDefinition(4, "Deep Freeze", "90% freeze burst (2.8x DMG) on cluster", 8.2f),
+                new TowerSkillDefinition(5, "Blizzard Storm", "Chills & blasts every balloon (2.2x DMG)", 11.4f)
             },
             // Lightning
             new TowerSkillDefinition[]
             {
-                new TowerSkillDefinition(3, "Forked Arc", "Extra 1.4x chain jumping +3 targets", 6.5f),
-                new TowerSkillDefinition(4, "Overcharge", "+65% attack speed boost for 4.0s", 9.5f),
-                new TowerSkillDefinition(5, "Thunderstorm", "Strikes 5 enemies anywhere for 2.8x DMG", 13.5f)
+                new TowerSkillDefinition(3, "Forked Arc", "Extra 2.1x chain jumping +3 targets", 5.2f),
+                new TowerSkillDefinition(4, "Overcharge", "+65% attack speed boost for 4.0s", 7.8f),
+                new TowerSkillDefinition(5, "Thunderstorm", "Strikes 5 enemies anywhere for 4.6x DMG", 10.6f)
             },
             // Joker
             new TowerSkillDefinition[]
             {
-                new TowerSkillDefinition(3, "Lucky Coin", "Grants +12 SP (+3 per Lv) bonus", 8.0f),
-                new TowerSkillDefinition(4, "Wild Volley", "Unleashes a random Bomb/Ice/Bolt burst", 9.5f),
-                new TowerSkillDefinition(5, "Jackpot Aura", "Buffs nearby towers +50% SPD & +25 SP", 13.0f)
+                new TowerSkillDefinition(3, "Lucky Coin", "Grants +15 SP (+5 per Lv) bonus", 7.0f),
+                new TowerSkillDefinition(4, "Wild Volley", "Unleashes a high-power Bomb/Ice/Bolt burst", 7.8f),
+                new TowerSkillDefinition(5, "Jackpot Aura", "Buffs nearby towers +50% SPD & +30 SP", 10.8f)
             }
         };
 

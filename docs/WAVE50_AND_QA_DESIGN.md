@@ -148,3 +148,32 @@
 3. **Phase C — 시뮬레이터 기반 밸런스 튜닝 & 최종 검증**
    - 100시드 이상 QA 반복 실행으로 모든 KPI 게이트 통과까지 수치 튜닝
    - PlayMode로 Act 2~5 신규 적/보스(`BFB`, `ZOMG`) 렌더링·스킬·UI 최종 확인
+
+---
+
+## 5. Phase C 최종 밸런스 튜닝 및 100시드 검증 결과
+
+### 5.1 핵심 수치 조정 요약 (Single Source of Truth)
+- **`TowerStatsTable.cs`**:
+  - 복리 파워업 스케일링(`LevelDamageMult = {1.00, 1.25, 1.75, 2.75, 4.75}`, `LevelSpeedMult = {1.00, 1.06, 1.15, 1.30, 1.52}`) 도입으로 `Lv4~5` 집중 강화 가치 확보
+  - 성급(Pip) 보너스 곡선 상향(`1 + 0.20*(p-1) + 0.055*(p-1)^2`, Pip7=`4.18x`)
+- **`TowerSkillDatabase.cs` ↔ `TowerEntityView.cs` / `BalanceSimulator.cs`**:
+  - 15종 3~5성 스킬 배수·타겟·SP 보상 상수를 `TowerSkillDatabase` 단일 소스(`const`)로 통합
+- **`BalloonLayerLogic.cs` ↔ `BalloonManager.cs` / `BalanceSimulator.cs`**:
+  - 분열 자식 보스 체력(`SplitBfbHp = 1200f`, `SplitMoabHp = 220f`) 상수 통합
+- **`WaveDatabase.cs`**:
+  - `W25~W50` 보스 SP/클리어 보너스 과잉 인플레이션 완화 및 `W45~W60` 난이도 곡선 미세 조정(`W50 BFB 3950 / ZOMG 16800`, `W60 OMEGA ZOMG 31000`)
+
+### 5.2 100시드(700회) 최종 KPI 검증 결과 (`Seeds 1001..1100`)
+
+| KPI 항목 | 실측치 (N=100) | 목표 게이트 | 판정 |
+|---|---:|---:|---|
+| `Optimal` W50 클리어율 | **71.0%** (Mean 51.5W) | `70.0% ~ 92.0%` | **PASS** |
+| `Optimal` W60 Apex 클리어율 | **8.0%** | `5.0% ~ 35.0%` | **PASS** |
+| `Standard` W50 클리어율 | **70.0%** (Mean 51.2W) | `40.0% ~ 70.0%` | **PASS** |
+| `Casual` W50 클리어율 | **3.0%** (Mean 16.3W) | `< 25.0%` | **PASS** |
+| 전략 격차 (`Optimal - Casual`) | **+68.0%p** (`+35.3W`) | `>= +45.0%p` | **PASS** |
+| 4대 비-RNG Ablation 우위 | **4/4 양수** | `4/4` | **PASS** |
+| 3~5성 스킬 데미지 비중 (`Optimal`) | **26.5%** (`1039.8 casts/run`) | `15.0% ~ 40.0%` | **PASS** |
+
+- **비-RNG 전략 기여도(Mean Wave Δ vs `Optimal`)**: 프라임 코너 배치(`+6.7W`, W50 `+16.0%p`), 고성급 스킬(`+25.2W`, W50 `+70.0%p`), 역할별 타겟팅(`+0.6W`, W60 `+7.0%p`), 집중 업그레이드(`+0.2W`, W50 `+2.0%p`).

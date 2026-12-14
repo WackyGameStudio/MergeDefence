@@ -11,7 +11,7 @@ namespace MergeDefence.Tests.EditMode
 {
     public sealed class BalanceQaTests
     {
-        private const int PairedSeedCount = 30;
+        private const int PairedSeedCount = 100;
         private const int SeedStart = 1001;
 
         private static string GetProjectRoot()

@@ -68,7 +68,7 @@ namespace MergeDefence.Tests.EditMode
                         UseRoleTargeting = true,
                         SmartJokerMerge = true,
                         EnableSkills = true,
-                        TargetOpenSlots = 1
+                        TargetOpenSlots = 2
                     };
                 case BotProfile.AblationNoRelocate:
                     return new BotConfig
@@ -81,7 +81,7 @@ namespace MergeDefence.Tests.EditMode
                         UseRoleTargeting = true,
                         SmartJokerMerge = true,
                         EnableSkills = true,
-                        TargetOpenSlots = 1
+                        TargetOpenSlots = 2
                     };
                 case BotProfile.AblationSpreadUpgrade:
                     return new BotConfig
@@ -94,7 +94,7 @@ namespace MergeDefence.Tests.EditMode
                         UseRoleTargeting = true,
                         SmartJokerMerge = true,
                         EnableSkills = true,
-                        TargetOpenSlots = 1
+                        TargetOpenSlots = 2
                     };
                 case BotProfile.AblationAllFirst:
                     return new BotConfig
@@ -107,7 +107,7 @@ namespace MergeDefence.Tests.EditMode
                         UseRoleTargeting = false,
                         SmartJokerMerge = true,
                         EnableSkills = true,
-                        TargetOpenSlots = 1
+                        TargetOpenSlots = 2
                     };
                 case BotProfile.AblationNoSkills:
                     return new BotConfig
@@ -120,7 +120,7 @@ namespace MergeDefence.Tests.EditMode
                         UseRoleTargeting = true,
                         SmartJokerMerge = true,
                         EnableSkills = false,
-                        TargetOpenSlots = 1
+                        TargetOpenSlots = 2
                     };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(profile));
@@ -171,7 +171,7 @@ namespace MergeDefence.Tests.EditMode
 
     public sealed class BalanceSimulator
     {
-        private const float FixedDt = 0.08f;
+        private const float FixedDt = 0.10f;
         private const float WaveTimeoutSeconds = 180f;
 
         private struct SimBalloon
@@ -240,6 +240,7 @@ namespace MergeDefence.Tests.EditMode
         private readonly List<SimSpawnJob> _spawnQueue = new List<SimSpawnJob>(256);
         private readonly List<SimProjectile> _projectiles = new List<SimProjectile>(256);
         private readonly List<int> _queryIndices = new List<int>(256);
+        private readonly List<int> _scratchIds = new List<int>(256);
         private readonly HashSet<int> _chainVisited = new HashSet<int>();
         private readonly TowerRuntimeState[] _towerStates = new TowerRuntimeState[GridMapDefinition.SlotCount];
 
@@ -399,7 +400,7 @@ namespace MergeDefence.Tests.EditMode
             for (int from = 0; from < GridMapDefinition.SlotCount; from++)
             {
                 TowerUnit a = _board.GetSlot(from);
-                if (a == null || a.Pip >= BoardState.MaxPip) continue;
+                if (a == null) continue;
 
                 for (int to = 0; to < GridMapDefinition.SlotCount; to++)
                 {
@@ -407,7 +408,7 @@ namespace MergeDefence.Tests.EditMode
                     TowerUnit b = _board.GetSlot(to);
                     if (b == null || a.Pip != b.Pip) continue;
 
-                    bool canNormal = a.Type == b.Type;
+                    bool canNormal = a.Type == b.Type && a.Pip < BoardState.MaxPip;
                     bool canJoker = a.Type == TowerType.Joker && b.Type != TowerType.Joker;
                     if (!canNormal && !canJoker) continue;
 
@@ -506,7 +507,7 @@ namespace MergeDefence.Tests.EditMode
                 return false;
             }
 
-            // Focused Upgrade Strategy: score each tower type by active board pips^1.6 + wave counter value
+            // Focused Upgrade Strategy: compute true marginal DPS+utility value per SP on board
             TowerType? bestType = null;
             float bestValuePerSp = 0f;
 
@@ -519,26 +520,28 @@ namespace MergeDefence.Tests.EditMode
                 int cost = _economy.GetPowerUpCost(type);
                 if (_economy.Sp - cost < minSummonReserve) continue;
 
-                float boardWeight = 0f;
+                float boardDpsWeight = 0f;
                 int count = 0;
+                int maxTypePip = 0;
                 for (int s = 0; s < GridMapDefinition.SlotCount; s++)
                 {
                     TowerUnit u = _board.GetSlot(s);
                     if (u != null && u.Type == type)
                     {
                         count++;
-                        float primeBonus = _slotIsPrime[s] ? 1.25f : 1.0f;
-                        boardWeight += (float)Math.Pow(u.Pip, 1.55) * primeBonus;
+                        if (u.Pip > maxTypePip) maxTypePip = u.Pip;
+                        float primeBonus = _slotIsPrime[s] ? 1.30f : 1.0f;
+                        boardDpsWeight += (float)Math.Pow(u.Pip, 1.75) * primeBonus;
                     }
                 }
 
                 if (count == 0) continue;
 
-                // Require high board weight before pushing Lv4/Lv5
-                if (lv >= 3 && boardWeight < 6.0f && wave < 25) continue;
-
+                float stabilityBonus = maxTypePip >= 4 ? 1.35f : (maxTypePip == 3 ? 1.15f : 1.0f);
                 float roleWeight = GetCarryPriority(type, wave);
-                float valuePerSp = (boardWeight * roleWeight * (1f + lv * 0.15f)) / cost;
+                float curPow = GetEffectiveUpgradeUtility(type, lv);
+                float nextPow = GetEffectiveUpgradeUtility(type, lv + 1);
+                float valuePerSp = (boardDpsWeight * stabilityBonus * roleWeight * (nextPow - curPow)) / cost;
 
                 if (valuePerSp > bestValuePerSp)
                 {
@@ -547,18 +550,33 @@ namespace MergeDefence.Tests.EditMode
                 }
             }
 
-            // Don't spend on a weak single-1-pip upgrade if summoning is cheap and slots are open
             if (bestType.HasValue)
             {
-                int cost = _economy.GetPowerUpCost(bestType.Value);
-                if (_board.OccupiedCount < 10 && _economy.GetSummonCost() <= cost && wave < 12)
-                {
-                    return false;
-                }
                 return _economy.TryPowerUp(bestType.Value);
             }
 
             return false;
+        }
+
+        private static float GetEffectiveUpgradeUtility(TowerType type, int lv)
+        {
+            float basePow = TowerStatsTable.GetLevelPowerMultiplier(lv);
+            if (type == TowerType.Lightning)
+            {
+                // Lightning also gains extra chain targets per level
+                return basePow * (TowerStatsTable.GetChainTargets(lv) / 3.0f);
+            }
+            if (type == TowerType.Ice)
+            {
+                // Ice gains stronger slow factor & splash radius for team-wide CC
+                return basePow * (1f + 0.14f * (lv - 1));
+            }
+            if (type == TowerType.Bomb)
+            {
+                // Bomb gains larger blast radius per level
+                return basePow * (1f + 0.12f * (lv - 1));
+            }
+            return basePow;
         }
 
         private float ComputeTowerSlotValue(TowerUnit u)
@@ -576,7 +594,7 @@ namespace MergeDefence.Tests.EditMode
                 int relocCost = _economy.GetNextRelocateCost();
                 if (relocCost > 0)
                 {
-                    if (!bot.AllowPaidRelocate || wave < 8 || relocCost > 30 || _economy.Sp < relocCost + 80)
+                    if (!bot.AllowPaidRelocate || wave < 12 || relocCost > 20 || _economy.Sp < relocCost + 140)
                     {
                         break;
                     }
@@ -667,7 +685,7 @@ namespace MergeDefence.Tests.EditMode
                         u.Targeting = (wave >= 8) ? TargetingMode.Strong : TargetingMode.First;
                         break;
                     case TowerType.Dart:
-                        u.Targeting = (u.Pip >= 3 && wave >= 14) ? TargetingMode.Strong : TargetingMode.First;
+                        u.Targeting = (u.Pip >= 4 && wave >= 15) ? TargetingMode.Strong : TargetingMode.First;
                         break;
                     case TowerType.Ice:
                         u.Targeting = _slotIsPrime[s] ? TargetingMode.Close : TargetingMode.First;
@@ -676,7 +694,7 @@ namespace MergeDefence.Tests.EditMode
                         u.Targeting = TargetingMode.First;
                         break;
                     default:
-                        u.Targeting = (wave >= 25 && u.Pip >= 3) ? TargetingMode.Strong : TargetingMode.First;
+                        u.Targeting = (wave >= 25 && u.Pip >= 4) ? TargetingMode.Strong : TargetingMode.First;
                         break;
                 }
             }
@@ -686,11 +704,11 @@ namespace MergeDefence.Tests.EditMode
         {
             switch (type)
             {
-                case TowerType.Dart: return wave >= 20 ? 1.35f : 1.15f;
-                case TowerType.Bomb: return wave >= 15 ? 1.50f : 1.15f; // counters Lead + Shielded + Splash + Boss
-                case TowerType.Lightning: return wave >= 15 ? 1.25f : 1.10f; // counters Regrow + crowds
-                case TowerType.Ice: return 0.90f; // utility control; upgrades improve slow & frost dmg
-                case TowerType.Joker: return 0.65f;
+                case TowerType.Dart: return wave >= 20 ? 1.40f : 1.20f;
+                case TowerType.Bomb: return wave >= 15 ? 1.55f : 1.20f; // counters Lead + Shielded + Splash + Boss
+                case TowerType.Lightning: return wave >= 15 ? 1.35f : 1.15f; // counters Regrow + crowds
+                case TowerType.Ice: return 0.95f; // utility control; upgrades improve slow & frost dmg
+                case TowerType.Joker: return 0.05f; // never waste carry upgrade SP on Joker early/mid
                 default: return 1.0f;
             }
         }
@@ -992,22 +1010,22 @@ namespace MergeDefence.Tests.EditMode
                 case TowerType.Dart:
                 {
                     float r = skillSlot == 0 ? range : (skillSlot == 1 ? range * 1.15f : range * 1.35f);
-                    int want = skillSlot == 0 ? 3 : (skillSlot == 1 ? 1 : 7);
+                    int want = skillSlot == 0 ? 3 : (skillSlot == 1 ? 1 : TowerSkillDatabase.DartArrowRainCount);
                     FindStrongestTargets(ox, oy, r, want, _queryIndices);
                     if (_queryIndices.Count == 0) return false;
                     if (skillSlot == 0)
                     {
-                        for (int i = 0; i < 3; i++)
-                            SpawnProjectile(TowerType.Dart, owner, lv, baseDmg, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
+                        for (int i = 0; i < TowerSkillDatabase.DartTripleVolleyCount; i++)
+                            SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartTripleVolleyDmgMult, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
                     }
                     else if (skillSlot == 1)
                     {
-                        SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * 3.5f, ox, oy, _queryIndices[0], 1f, true, true);
+                        SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartPiercingCritDmgMult, ox, oy, _queryIndices[0], 1f, true, true);
                     }
                     else
                     {
-                        for (int i = 0; i < 7; i++)
-                            SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * 1.15f, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
+                        for (int i = 0; i < TowerSkillDatabase.DartArrowRainCount; i++)
+                            SpawnProjectile(TowerType.Dart, owner, lv, baseDmg * TowerSkillDatabase.DartArrowRainDmgMult, ox, oy, _queryIndices[i % _queryIndices.Count], 1f, false, true);
                     }
                     return true;
                 }
@@ -1018,14 +1036,14 @@ namespace MergeDefence.Tests.EditMode
                     {
                         int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (t < 0) return false;
-                        SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * 1.6f, ox, oy, t, 1.30f, true, true);
+                        SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.BombClusterMineDmgMult, ox, oy, t, 1.30f, true, true);
                         return true;
                     }
                     if (skillSlot == 1)
                     {
                         FindStrongestTargets(ox, oy, range, 1, _queryIndices);
                         if (_queryIndices.Count == 0) return false;
-                        SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * 4.0f, ox, oy, _queryIndices[0], 1.15f, true, true);
+                        SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.BombArmorBreakerDmgMult, ox, oy, _queryIndices[0], 1.15f, true, true);
                         return true;
                     }
 
@@ -1033,7 +1051,7 @@ namespace MergeDefence.Tests.EditMode
                     if (_queryIndices.Count == 0) return false;
                     SimBalloon main = _balloons[_queryIndices[0]];
                     FindBalloonsInRadius(main.X, main.Y, 3.2f, _queryIndices);
-                    ApplyDamageToIndices(_queryIndices, baseDmg * 3.5f, DamageSourceType.Explosive, owner, true, 0f, 0f);
+                    ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.BombMegaNukeDmgMult, DamageSourceType.Explosive, owner, true, 0f, 0f);
                     return true;
                 }
 
@@ -1043,7 +1061,7 @@ namespace MergeDefence.Tests.EditMode
                     {
                         FindBalloonsInRadius(ox, oy, range, _queryIndices);
                         if (_queryIndices.Count == 0) return false;
-                        ApplyFrostSkill(_queryIndices, baseDmg, 0.55f, 3.0f, owner);
+                        ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceFrostNovaDmgMult, 0.55f, 3.0f, owner);
                         return true;
                     }
                     if (skillSlot == 1)
@@ -1052,14 +1070,14 @@ namespace MergeDefence.Tests.EditMode
                         if (_queryIndices.Count == 0) return false;
                         SimBalloon main = _balloons[_queryIndices[0]];
                         FindBalloonsInRadius(main.X, main.Y, 1.6f, _queryIndices);
-                        ApplyFrostSkill(_queryIndices, baseDmg * 1.5f, 0.90f, 2.2f, owner);
+                        ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceDeepFreezeDmgMult, 0.90f, 2.2f, owner);
                         return true;
                     }
 
                     if (_balloons.Count == 0) return false;
                     _queryIndices.Clear();
                     for (int i = 0; i < _balloons.Count; i++) _queryIndices.Add(i);
-                    ApplyFrostSkill(_queryIndices, baseDmg * 1.2f, 0.50f, 3.5f, owner);
+                    ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.IceBlizzardStormDmgMult, 0.50f, 3.5f, owner);
                     return true;
                 }
 
@@ -1069,7 +1087,7 @@ namespace MergeDefence.Tests.EditMode
                     {
                         int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (t < 0) return false;
-                        FireLightningChain(ox, oy, t, baseDmg * 1.4f, TowerStatsTable.GetChainTargets(lv) + 3, owner, true);
+                        FireLightningChain(ox, oy, t, baseDmg * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + 3, owner, true);
                         return true;
                     }
                     if (skillSlot == 1)
@@ -1082,7 +1100,7 @@ namespace MergeDefence.Tests.EditMode
 
                     FindStrongestTargets(ox, oy, 50f, 5, _queryIndices);
                     if (_queryIndices.Count == 0) return false;
-                    ApplyDamageToIndices(_queryIndices, baseDmg * 2.8f, DamageSourceType.Electric, owner, true, 0f, 0f);
+                    ApplyDamageToIndices(_queryIndices, baseDmg * TowerSkillDatabase.LightningThunderstormDmgMult, DamageSourceType.Electric, owner, true, 0f, 0f);
                     return true;
                 }
 
@@ -1091,7 +1109,7 @@ namespace MergeDefence.Tests.EditMode
                     if (skillSlot == 0)
                     {
                         if (_balloons.Count == 0) return false;
-                        AddSp(12 + (lv - 1) * 3);
+                        AddSp(TowerSkillDatabase.JokerLuckyCoinBaseSp + (lv - 1) * TowerSkillDatabase.JokerLuckyCoinSpPerLv);
                         return true;
                     }
                     if (skillSlot == 1)
@@ -1101,25 +1119,25 @@ namespace MergeDefence.Tests.EditMode
                         {
                             int t = FindTargetIndex(ox, oy, range, unit.Targeting);
                             if (t < 0) return false;
-                            SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * 1.6f, ox, oy, t, 1.25f, true, true);
+                            SpawnProjectile(TowerType.Bomb, owner, lv, baseDmg * TowerSkillDatabase.JokerWildBombDmgMult, ox, oy, t, 1.25f, true, true);
                             return true;
                         }
                         if (roll == 1)
                         {
                             FindBalloonsInRadius(ox, oy, range, _queryIndices);
                             if (_queryIndices.Count == 0) return false;
-                            ApplyFrostSkill(_queryIndices, baseDmg * 0.8f, 0.50f, 2.8f, owner);
+                            ApplyFrostSkill(_queryIndices, baseDmg * TowerSkillDatabase.JokerWildIceDmgMult, 0.50f, 2.8f, owner);
                             return true;
                         }
 
                         int lt = FindTargetIndex(ox, oy, range, unit.Targeting);
                         if (lt < 0) return false;
-                        FireLightningChain(ox, oy, lt, baseDmg * 1.3f, 5, owner, true);
+                        FireLightningChain(ox, oy, lt, baseDmg * TowerSkillDatabase.JokerWildLightningDmgMult, 5, owner, true);
                         return true;
                     }
 
                     if (_balloons.Count == 0) return false;
-                    AddSp(25);
+                    AddSp(TowerSkillDatabase.JokerJackpotAuraSp);
                     float rSq = 2.75f * 2.75f;
                     for (int other = 0; other < GridMapDefinition.SlotCount; other++)
                     {
@@ -1242,14 +1260,14 @@ namespace MergeDefence.Tests.EditMode
         {
             float chainRadius = TowerStatsTable.GetChainRadius();
             _chainVisited.Clear();
-            var chainIds = new List<int>(maxTargets);
+            _scratchIds.Clear();
 
             int currentIdx = firstIdx;
             for (int step = 0; step < maxTargets && currentIdx >= 0; step++)
             {
                 SimBalloon cur = _balloons[currentIdx];
                 _chainVisited.Add(cur.Id);
-                chainIds.Add(cur.Id);
+                _scratchIds.Add(cur.Id);
 
                 int nextIdx = -1;
                 if (step + 1 < maxTargets)
@@ -1273,9 +1291,9 @@ namespace MergeDefence.Tests.EditMode
                 currentIdx = nextIdx;
             }
 
-            for (int i = 0; i < chainIds.Count; i++)
+            for (int i = 0; i < _scratchIds.Count; i++)
             {
-                int idx = FindBalloonIndexById(chainIds[i]);
+                int idx = FindBalloonIndexById(_scratchIds[i]);
                 if (idx >= 0)
                 {
                     DamageBalloonAt(idx, damage, DamageSourceType.Electric, ownerIdx, isFromSkill, 0f, 0f);
@@ -1286,12 +1304,12 @@ namespace MergeDefence.Tests.EditMode
         private void ApplyIceBasicToIndices(List<int> indices, float rawDmg, int powerUpLv, float slowDur, int ownerIdx, bool isFromSkill)
         {
             if (indices.Count == 0) return;
-            var ids = new List<int>(indices.Count);
-            for (int i = 0; i < indices.Count; i++) ids.Add(_balloons[indices[i]].Id);
+            _scratchIds.Clear();
+            for (int i = 0; i < indices.Count; i++) _scratchIds.Add(_balloons[indices[i]].Id);
 
-            for (int i = 0; i < ids.Count; i++)
+            for (int i = 0; i < _scratchIds.Count; i++)
             {
-                int idx = FindBalloonIndexById(ids[i]);
+                int idx = FindBalloonIndexById(_scratchIds[i]);
                 if (idx >= 0)
                 {
                     float slow = TowerStatsTable.GetSlowFactor(powerUpLv, _balloons[idx].Tier);
@@ -1303,12 +1321,12 @@ namespace MergeDefence.Tests.EditMode
         private void ApplyFrostSkill(List<int> indices, float rawDmg, float baseSlow, float slowDur, int ownerIdx)
         {
             if (indices.Count == 0) return;
-            var ids = new List<int>(indices.Count);
-            for (int i = 0; i < indices.Count; i++) ids.Add(_balloons[indices[i]].Id);
+            _scratchIds.Clear();
+            for (int i = 0; i < indices.Count; i++) _scratchIds.Add(_balloons[indices[i]].Id);
 
-            for (int i = 0; i < ids.Count; i++)
+            for (int i = 0; i < _scratchIds.Count; i++)
             {
-                int idx = FindBalloonIndexById(ids[i]);
+                int idx = FindBalloonIndexById(_scratchIds[i]);
                 if (idx >= 0)
                 {
                     float slow = baseSlow * (1f - BalloonLayerLogic.GetSlowResistance(_balloons[idx].Tier));
@@ -1320,12 +1338,12 @@ namespace MergeDefence.Tests.EditMode
         private void ApplyDamageToIndices(List<int> indices, float rawDmg, DamageSourceType src, int ownerIdx, bool isFromSkill, float slowFactor, float slowDur)
         {
             if (indices.Count == 0) return;
-            var ids = new List<int>(indices.Count);
-            for (int i = 0; i < indices.Count; i++) ids.Add(_balloons[indices[i]].Id);
+            _scratchIds.Clear();
+            for (int i = 0; i < indices.Count; i++) _scratchIds.Add(_balloons[indices[i]].Id);
 
-            for (int i = 0; i < ids.Count; i++)
+            for (int i = 0; i < _scratchIds.Count; i++)
             {
-                int idx = FindBalloonIndexById(ids[i]);
+                int idx = FindBalloonIndexById(_scratchIds[i]);
                 if (idx >= 0)
                 {
                     DamageBalloonAt(idx, rawDmg, src, ownerIdx, isFromSkill, slowFactor, slowDur);
@@ -1390,7 +1408,7 @@ namespace MergeDefence.Tests.EditMode
                         }
                     }
 
-                    float childBossHp = childTier == BalloonTier.Bfb ? 1200f : (childTier == BalloonTier.Moab ? 220f : -1f);
+                    float childBossHp = childTier == BalloonTier.Bfb ? BalloonLayerLogic.SplitBfbHp : (childTier == BalloonTier.Moab ? BalloonLayerLogic.SplitMoabHp : -1f);
                     int childSplit = childTier == BalloonTier.Bfb ? 2 : (childTier == BalloonTier.Moab ? 2 : 0);
                     int childReward = childTier == BalloonTier.Bfb ? 300 : (childTier == BalloonTier.Moab ? 100 : 0);
 

@@ -57,6 +57,8 @@ namespace MergeDefence.Core
         public const float MoabDefaultHp = 100.0f;
         public const float BfbDefaultHp = 1400.0f;
         public const float ZomgDefaultHp = 6500.0f;
+        public const float SplitBfbHp = 1200.0f;
+        public const float SplitMoabHp = 220.0f;
 
         public static float GetMoveSpeed(BalloonTier tier)
         {

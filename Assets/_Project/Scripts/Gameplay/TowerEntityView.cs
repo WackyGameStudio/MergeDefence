@@ -384,26 +384,26 @@ namespace MergeDefence.Gameplay
             {
                 balloons.FindStrongestTargets(transform.position, range, 3, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < TowerSkillDatabase.DartTripleVolleyCount; i++)
                 {
                     BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
-                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage, transform.position, t, 1f, false, 1.1f, Color.white);
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartTripleVolleyDmgMult, transform.position, t, 1f, false, 1.1f, Color.white);
                 }
             }
             else if (slotIdx == 1) // Piercing Crit
             {
                 balloons.FindStrongestTargets(transform.position, range * 1.15f, 1, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * 3.5f, transform.position, _skillTargets[0], 1f, true, 1.45f, new Color(1f, 0.90f, 0.35f, 1f));
+                projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartPiercingCritDmgMult, transform.position, _skillTargets[0], 1f, true, 1.45f, new Color(1f, 0.90f, 0.35f, 1f));
             }
             else // Arrow Rain
             {
-                balloons.FindStrongestTargets(transform.position, range * 1.35f, 7, _skillTargets);
+                balloons.FindStrongestTargets(transform.position, range * 1.35f, TowerSkillDatabase.DartArrowRainCount, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                for (int i = 0; i < 7; i++)
+                for (int i = 0; i < TowerSkillDatabase.DartArrowRainCount; i++)
                 {
                     BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
-                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * 1.15f, transform.position, t, 1f, false, 1.15f, new Color(0.60f, 0.85f, 1f, 1f));
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * TowerSkillDatabase.DartArrowRainDmgMult, transform.position, t, 1f, false, 1.15f, new Color(0.60f, 0.85f, 1f, 1f));
                 }
             }
 
@@ -431,13 +431,13 @@ namespace MergeDefence.Gameplay
             {
                 BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                 if (t == null) return false;
-                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 1.6f, transform.position, t, 1.30f, true, 1.25f, new Color(1f, 0.72f, 0.35f, 1f));
+                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.BombClusterMineDmgMult, transform.position, t, 1.30f, true, 1.25f, new Color(1f, 0.72f, 0.35f, 1f));
             }
             else if (slotIdx == 1) // Armor Breaker
             {
                 balloons.FindStrongestTargets(transform.position, range, 1, _skillTargets);
                 if (_skillTargets.Count == 0) return false;
-                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 4.0f, transform.position, _skillTargets[0], 1.15f, true, 1.40f, new Color(1f, 0.45f, 0.25f, 1f));
+                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.BombArmorBreakerDmgMult, transform.position, _skillTargets[0], 1.15f, true, 1.40f, new Color(1f, 0.45f, 0.25f, 1f));
             }
             else // Mega Nuke
             {
@@ -447,7 +447,7 @@ namespace MergeDefence.Gameplay
                 balloons.FindBalloonsInRadius(center, 3.2f, _skillTargets);
                 for (int i = 0; i < _skillTargets.Count; i++)
                 {
-                    balloons.DamageBalloon(_skillTargets[i], baseDamage * 3.5f, DamageSourceType.Explosive);
+                    balloons.DamageBalloon(_skillTargets[i], baseDamage * TowerSkillDatabase.BombMegaNukeDmgMult, DamageSourceType.Explosive);
                 }
                 vfx?.SpawnExplosionRing(center, 3.2f, new Color(1f, 0.38f, 0.16f, 0.92f));
                 audio?.PlayBomb();
@@ -480,7 +480,7 @@ namespace MergeDefence.Gameplay
                 {
                     BalloonEntityView b = _skillTargets[i];
                     float slow = 0.55f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage, DamageSourceType.Frost, slow, 3.0f);
+                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceFrostNovaDmgMult, DamageSourceType.Frost, slow, 3.0f);
                 }
                 vfx?.SpawnExplosionRing(transform.position, range, new Color(0.25f, 0.92f, 1f, 0.85f));
             }
@@ -494,7 +494,7 @@ namespace MergeDefence.Gameplay
                 {
                     BalloonEntityView b = _skillTargets[i];
                     float slow = 0.90f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage * 1.5f, DamageSourceType.Frost, slow, 2.2f);
+                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceDeepFreezeDmgMult, DamageSourceType.Frost, slow, 2.2f);
                 }
                 vfx?.SpawnExplosionRing(center, 1.6f, new Color(0.45f, 0.96f, 1f, 0.92f));
             }
@@ -506,7 +506,7 @@ namespace MergeDefence.Gameplay
                 {
                     BalloonEntityView b = _skillTargets[i];
                     float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                    balloons.DamageBalloon(b, baseDamage * 1.2f, DamageSourceType.Frost, slow, 3.5f);
+                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.IceBlizzardStormDmgMult, DamageSourceType.Frost, slow, 3.5f);
                 }
                 vfx?.SpawnExplosionRing(transform.position, 4.5f, new Color(0.40f, 0.94f, 1f, 0.78f));
             }
@@ -533,7 +533,7 @@ namespace MergeDefence.Gameplay
             {
                 BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                 if (t == null) return false;
-                FireLightningChain(t, baseDamage * 1.4f, TowerStatsTable.GetChainTargets(lv) + 3, balloons, vfx);
+                FireLightningChain(t, baseDamage * TowerSkillDatabase.LightningForkedArcDmgMult, TowerStatsTable.GetChainTargets(lv) + 3, balloons, vfx);
                 audio?.PlayLightning();
             }
             else if (slotIdx == 1) // Overcharge
@@ -554,7 +554,7 @@ namespace MergeDefence.Gameplay
                     BalloonEntityView b = _skillTargets[i];
                     if (b == null) continue;
                     _chainPoints.Add(b.transform.position);
-                    balloons.DamageBalloon(b, baseDamage * 2.8f, DamageSourceType.Electric);
+                    balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.LightningThunderstormDmgMult, DamageSourceType.Electric);
                 }
                 vfx?.SpawnLightningChain(_chainPoints);
                 audio?.PlayLightning();
@@ -582,7 +582,7 @@ namespace MergeDefence.Gameplay
             if (slotIdx == 0) // Lucky Coin
             {
                 if (balloons.ActiveCount == 0) return false;
-                int bonus = 12 + (lv - 1) * 3;
+                int bonus = TowerSkillDatabase.JokerLuckyCoinBaseSp + (lv - 1) * TowerSkillDatabase.JokerLuckyCoinSpPerLv;
                 skillHost?.GrantSkillBonusSp(transform.position, bonus, $"LUCKY +{bonus} SP!");
                 vfx?.SpawnPopBurst(transform.position, new Color(0.99f, 0.86f, 0.25f, 1f), 0.75f);
                 audio?.PlayJokerCopy();
@@ -594,7 +594,7 @@ namespace MergeDefence.Gameplay
                 {
                     BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                     if (t == null) return false;
-                    projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 1.6f, transform.position, t, 1.25f, true, 1.25f, accent);
+                    projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * TowerSkillDatabase.JokerWildBombDmgMult, transform.position, t, 1.25f, true, 1.25f, accent);
                 }
                 else if (roll == 1)
                 {
@@ -604,7 +604,7 @@ namespace MergeDefence.Gameplay
                     {
                         BalloonEntityView b = _skillTargets[i];
                         float slow = 0.50f * (1f - BalloonLayerLogic.GetSlowResistance(b.Tier));
-                        balloons.DamageBalloon(b, baseDamage * 0.8f, DamageSourceType.Frost, slow, 2.8f);
+                        balloons.DamageBalloon(b, baseDamage * TowerSkillDatabase.JokerWildIceDmgMult, DamageSourceType.Frost, slow, 2.8f);
                     }
                     vfx?.SpawnExplosionRing(transform.position, range, new Color(0.55f, 0.88f, 1f, 0.85f));
                     audio?.PlayIce();
@@ -613,7 +613,7 @@ namespace MergeDefence.Gameplay
                 {
                     BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
                     if (t == null) return false;
-                    FireLightningChain(t, baseDamage * 1.3f, 5, balloons, vfx);
+                    FireLightningChain(t, baseDamage * TowerSkillDatabase.JokerWildLightningDmgMult, 5, balloons, vfx);
                     audio?.PlayLightning();
                 }
                 skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
@@ -622,7 +622,7 @@ namespace MergeDefence.Gameplay
             {
                 if (balloons.ActiveCount == 0) return false;
                 skillHost?.BuffNearbyTowers(transform.position, 2.75f, 0.50f, 4.5f);
-                skillHost?.GrantSkillBonusSp(transform.position, 25, "JACKPOT +25 SP!");
+                skillHost?.GrantSkillBonusSp(transform.position, TowerSkillDatabase.JokerJackpotAuraSp, $"JACKPOT +{TowerSkillDatabase.JokerJackpotAuraSp} SP!");
                 vfx?.SpawnExplosionRing(transform.position, 2.75f, new Color(0.85f, 0.55f, 0.99f, 0.85f));
                 audio?.PlayJokerCopy();
             }

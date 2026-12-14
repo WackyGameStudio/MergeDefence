@@ -342,7 +342,7 @@ namespace MergeDefence.Gameplay
                         }
                     }
 
-                    float childBossHp = childTier == BalloonTier.Bfb ? 1200f : (childTier == BalloonTier.Moab ? 220f : -1f);
+                    float childBossHp = childTier == BalloonTier.Bfb ? BalloonLayerLogic.SplitBfbHp : (childTier == BalloonTier.Moab ? BalloonLayerLogic.SplitMoabHp : -1f);
                     int childSplit = childTier == BalloonTier.Bfb ? 2 : (childTier == BalloonTier.Moab ? 2 : 0);
                     int childReward = childTier == BalloonTier.Bfb ? 300 : (childTier == BalloonTier.Moab ? 100 : 0);
 
