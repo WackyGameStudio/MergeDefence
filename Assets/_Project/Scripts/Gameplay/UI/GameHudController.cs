@@ -607,8 +607,8 @@ namespace MergeDefence.Gameplay.UI
                         GameLocalization.L("출격", "WAVE"),
                         AccentEmerald,
                         GameLocalization.L(
-                            "다음 풍선 웨이브를 시작합니다! 전투 중엔 배치가 고정되며, 클리어 시 무료 재배치 1회가 충전됩니다.",
-                            "Launches the next balloon wave! Towers stay fixed during combat; clear the wave to unlock free relocation."));
+                            $"다음 풍선 웨이브를 시작합니다! 전투 중엔 배치가 고정되며, 클리어 시 무료 이동 {EconomyState.FreeRelocatesPerPrep}회가 충전됩니다.",
+                            $"Launches the next balloon wave! Towers stay fixed during combat; clear the wave to restore {EconomyState.FreeRelocatesPerPrep} free moves."));
                     break;
                 case 2:
                     ShowActionTooltip(
@@ -859,11 +859,21 @@ namespace MergeDefence.Gameplay.UI
             bool isBoss = WaveDatabase.GetWave(gameManager.CurrentWave).IsBossWave;
             if (phase == GamePhase.Prep)
             {
-                int relocCost = eco.GetNextRelocateCost();
-                _phaseMoveBg.color = AccentTeal;
-                _phaseMoveText.text = relocCost == 0
-                    ? (ko ? "준비  ·  <color=#BBF7D0>무료 이동 (1)</color>" : "PREP  ·  <color=#BBF7D0>MOVE FREE (1)</color>")
-                    : (ko ? $"준비  ·  이동 {relocCost} SP" : $"PREP  ·  MOVE {relocCost} SP");
+                int freeLeft = eco.FreeRelocatesRemaining;
+                if (freeLeft > 0)
+                {
+                    _phaseMoveBg.color = AccentTeal;
+                    _phaseMoveText.text = ko
+                        ? $"준비  ·  <color=#BBF7D0>무료 이동 ({freeLeft}/{EconomyState.FreeRelocatesPerPrep})</color>"
+                        : $"PREP  ·  <color=#BBF7D0>FREE MOVE ({freeLeft}/{EconomyState.FreeRelocatesPerPrep})</color>";
+                }
+                else
+                {
+                    _phaseMoveBg.color = PillFill;
+                    _phaseMoveText.text = ko
+                        ? $"준비  ·  이동 완료 (0/{EconomyState.FreeRelocatesPerPrep})"
+                        : $"PREP  ·  MOVES USED (0/{EconomyState.FreeRelocatesPerPrep})";
+                }
             }
             else if (phase == GamePhase.Combat)
             {
@@ -1246,7 +1256,7 @@ namespace MergeDefence.Gameplay.UI
             SetLayoutSize(phaseRt.gameObject, 304f, 46f);
             _phaseMoveBg = phaseRt.GetComponent<UnityEngine.UI.Image>();
             _phaseMoveBg.raycastTarget = false;
-            _phaseMoveText = CreateTmpLabel("PhaseMoveText", phaseRt, "PREP  ·  MOVE FREE (1)", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _phaseMoveText = CreateTmpLabel("PhaseMoveText", phaseRt, "PREP  ·  FREE MOVE (2/2)", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
             _phaseMoveText.richText = true;
             StretchFull(_phaseMoveText.rectTransform);
             _phaseMoveText.rectTransform.offsetMin = new Vector2(10f, 0f);

@@ -623,7 +623,7 @@ namespace MergeDefence.Gameplay
             Phase = GamePhase.Prep;
             _audioManager?.PlayMerge();
             OnToast?.Invoke(
-                GameLocalization.L($"웨이브 클리어! +{cleared.ClearBonusSp} SP · 무료 이동 1회 충전", $"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY"),
+                GameLocalization.L($"웨이브 클리어! +{cleared.ClearBonusSp} SP · 무료 이동 {EconomyState.FreeRelocatesPerPrep}회 충전", $"WAVE CLEARED! +{cleared.ClearBonusSp} SP · {EconomyState.FreeRelocatesPerPrep} FREE MOVES READY"),
                 new Color(0.22f, 0.88f, 0.45f, 1f));
             TryAddWaveMilestonePrimeSlot();
             NotifyStateChanged();

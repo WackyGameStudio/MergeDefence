@@ -12,6 +12,7 @@ namespace MergeDefence.Core
         public const int BaseSummonCost = 10;
         public const int SummonCostStep = 10;
         public const int MaxPowerUpLevel = 5;
+        public const int FreeRelocatesPerPrep = 2;
         public const int RelocateBaseCost = 20;
         public const int RelocateCostStep = 20;
         public const int ShuffleBaseCost = 15;
@@ -27,13 +28,14 @@ namespace MergeDefence.Core
         public int FreeRelocatesRemaining { get; private set; }
         public int PaidRelocatesThisPrep { get; private set; }
         public int ShufflesThisPrep { get; private set; }
+        public bool CanRelocate => FreeRelocatesRemaining > 0;
 
         public EconomyState(int startingSp = StartingSp, int startingLives = StartingLives)
         {
             Sp = Math.Max(0, startingSp);
             Lives = Math.Max(0, startingLives);
             TotalSummons = 0;
-            FreeRelocatesRemaining = 1;
+            FreeRelocatesRemaining = FreeRelocatesPerPrep;
             PaidRelocatesThisPrep = 0;
             ShufflesThisPrep = 0;
 
@@ -100,27 +102,16 @@ namespace MergeDefence.Core
 
         public int GetNextRelocateCost()
         {
-            if (FreeRelocatesRemaining > 0)
-            {
-                return 0;
-            }
-            return RelocateBaseCost + PaidRelocatesThisPrep * RelocateCostStep;
+            return FreeRelocatesRemaining > 0 ? 0 : -1;
         }
 
         public bool TryConsumeRelocate()
         {
-            if (FreeRelocatesRemaining > 0)
-            {
-                FreeRelocatesRemaining--;
-                return true;
-            }
-
-            int cost = GetNextRelocateCost();
-            if (!TrySpendSp(cost))
+            if (FreeRelocatesRemaining <= 0)
             {
                 return false;
             }
-            PaidRelocatesThisPrep++;
+            FreeRelocatesRemaining--;
             return true;
         }
 
@@ -142,7 +133,7 @@ namespace MergeDefence.Core
 
         public void ResetPrepPhaseCounters()
         {
-            FreeRelocatesRemaining = 1;
+            FreeRelocatesRemaining = FreeRelocatesPerPrep;
             PaidRelocatesThisPrep = 0;
             ShufflesThisPrep = 0;
         }

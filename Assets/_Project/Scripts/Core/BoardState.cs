@@ -209,10 +209,9 @@ namespace MergeDefence.Core
                 return new DragEvaluation(DragActionType.None, 0, false, false);
             }
 
-            int relocateCost = economy != null ? economy.GetNextRelocateCost() : 0;
-            bool canAfford = economy == null || economy.Sp >= relocateCost;
+            bool canRelocate = economy == null || economy.CanRelocate;
             DragActionType relocAction = dest == null ? DragActionType.RelocateMove : DragActionType.RelocateSwap;
-            return new DragEvaluation(relocAction, relocateCost, canAfford, canAfford);
+            return new DragEvaluation(relocAction, 0, canRelocate, canRelocate);
         }
 
         public bool TryExecuteDrag(

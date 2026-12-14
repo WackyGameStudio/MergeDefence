@@ -69,17 +69,22 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(-1, eco.GetPowerUpCost(TowerType.Dart));
             Assert.IsFalse(eco.TryPowerUp(TowerType.Dart));
 
+            Assert.AreEqual(2, eco.FreeRelocatesRemaining);
             Assert.AreEqual(0, eco.GetNextRelocateCost());
             Assert.IsTrue(eco.TryConsumeRelocate());
-            Assert.AreEqual(20, eco.GetNextRelocateCost());
+            Assert.AreEqual(1, eco.FreeRelocatesRemaining);
+            Assert.AreEqual(0, eco.GetNextRelocateCost());
             Assert.IsTrue(eco.TryConsumeRelocate());
-            Assert.AreEqual(40, eco.GetNextRelocateCost());
+            Assert.AreEqual(0, eco.FreeRelocatesRemaining);
+            Assert.AreEqual(-1, eco.GetNextRelocateCost());
+            Assert.IsFalse(eco.TryConsumeRelocate());
 
             Assert.AreEqual(15, eco.GetNextShuffleCost());
             Assert.IsTrue(eco.TryConsumeShuffle());
             Assert.AreEqual(25, eco.GetNextShuffleCost());
 
             eco.ResetPrepPhaseCounters();
+            Assert.AreEqual(2, eco.FreeRelocatesRemaining);
             Assert.AreEqual(0, eco.GetNextRelocateCost());
             Assert.AreEqual(15, eco.GetNextShuffleCost());
         }
@@ -152,22 +157,27 @@ namespace MergeDefence.Tests.EditMode
             Assert.IsFalse(board.EvaluateDrag(8, 9, GamePhase.Combat, eco).IsAllowed);
             Assert.IsFalse(board.TryShufflePrimeSlots(GamePhase.Combat, eco));
 
-            // Prep phase: 1st relocate is free (move to empty slot 0)
+            // Prep phase: 1st move (8 -> 0) and 2nd swap (0 <-> 9) are free (0 SP); 3rd move is blocked
             Assert.IsTrue(board.TryExecuteDrag(8, 0, GamePhase.Prep, eco, out DragActionType moveAction, out _));
             Assert.AreEqual(DragActionType.RelocateMove, moveAction);
             Assert.IsNull(board.GetSlot(8));
             Assert.AreEqual(TowerType.Dart, board.GetSlot(0).Type);
             Assert.AreEqual(100, eco.Sp);
+            Assert.AreEqual(1, eco.FreeRelocatesRemaining);
 
-            // 2nd relocate (swap slot 0 Dart with slot 9 Bomb) costs 20 SP
+            // 2nd relocate (swap slot 0 Dart with slot 9 Bomb) is free (0 SP)
             Assert.IsTrue(board.TryExecuteDrag(0, 9, GamePhase.Prep, eco, out DragActionType swapAction, out _));
             Assert.AreEqual(DragActionType.RelocateSwap, swapAction);
             Assert.AreEqual(TowerType.Bomb, board.GetSlot(0).Type);
             Assert.AreEqual(TowerType.Dart, board.GetSlot(9).Type);
-            Assert.AreEqual(80, eco.Sp);
+            Assert.AreEqual(100, eco.Sp);
+            Assert.AreEqual(0, eco.FreeRelocatesRemaining);
 
-            // 3rd relocate costs 40 SP
-            Assert.AreEqual(40, eco.GetNextRelocateCost());
+            // 3rd relocate in same Prep turn is blocked
+            Assert.AreEqual(-1, eco.GetNextRelocateCost());
+            Assert.IsFalse(board.EvaluateDrag(9, 8, GamePhase.Prep, eco).IsAllowed);
+            Assert.IsFalse(board.TryExecuteDrag(9, 8, GamePhase.Prep, eco, out _, out _));
+            Assert.AreEqual(100, eco.Sp);
 
             // Prime slot shuffle in Prep costs 15 -> 25, keeps towers in place, and moves Prime slot
             int primeBefore = -1;
@@ -180,7 +190,7 @@ namespace MergeDefence.Tests.EditMode
             int dartId = board.GetSlot(9).Id;
 
             Assert.IsTrue(board.TryShufflePrimeSlots(GamePhase.Prep, eco));
-            Assert.AreEqual(65, eco.Sp);
+            Assert.AreEqual(85, eco.Sp);
             Assert.AreEqual(25, eco.GetNextShuffleCost());
             Assert.AreEqual(1, board.PrimeSlotCount);
             Assert.AreEqual(bombId, board.GetSlot(0).Id);
