@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MergeDefence.Core;
 using MergeDefence.Gameplay.Leaderboard;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,8 +10,18 @@ namespace MergeDefence.Gameplay.UI
 {
     public sealed class GameHudController : MonoBehaviour
     {
-        private static readonly Color InkDark = new Color(0.118f, 0.161f, 0.231f, 1f);
-        private static readonly Color InkMuted = new Color(0.36f, 0.42f, 0.52f, 1f);
+        // Design System Palette Tokens
+        private static readonly Color DockBorder = new Color(0.169f, 0.239f, 0.357f, 1f);      // #2B3D5B
+        private static readonly Color DockFill = new Color(0.067f, 0.102f, 0.157f, 0.95f);     // #111A28
+        private static readonly Color PillBorder = new Color(0.180f, 0.259f, 0.388f, 1f);      // #2E4263
+        private static readonly Color PillFill = new Color(0.106f, 0.161f, 0.251f, 1f);        // #1B2940
+        private static readonly Color WellFill = new Color(0.055f, 0.082f, 0.133f, 1f);        // #0E1522
+        private static readonly Color CreamBorder = new Color(0.961f, 0.718f, 0.153f, 1f);     // #F5B727
+        private static readonly Color CreamFill = new Color(1.000f, 0.992f, 0.969f, 1f);       // #FFFDF7
+        private static readonly Color InkDark = new Color(0.086f, 0.125f, 0.200f, 1f);         // #162033
+        private static readonly Color InkMuted = new Color(0.278f, 0.333f, 0.412f, 1f);        // #475569
+        private static readonly Color SlateMuted = new Color(0.580f, 0.639f, 0.722f, 1f);      // #94A3B8
+        private static readonly Color OutlineInk = new Color(0.043f, 0.071f, 0.125f, 1f);      // #0B1220
 
         [SerializeField] private GameManager gameManager;
 
@@ -20,95 +31,104 @@ namespace MergeDefence.Gameplay.UI
         private FloatingTextManager _floatingTexts;
         private LeaderboardService _leaderboardService;
 
-        private Font _font;
+        private TMP_FontAsset _displayFont;
+        private TMP_FontAsset _uiBoldFont;
+        private TMP_FontAsset _uiSemiFont;
+        private Material _displayOutlineMat;
+        private Material _uiBoldOutlineMat;
+
         private GameSpriteCatalog _catalog;
-        private Sprite _fallbackRounded;
+        private Sprite _cleanRounded;
+        private Sprite _cleanCapsule;
+        private Sprite _cleanCircle;
         private Sprite _fallbackFlat;
         private bool _built;
 
         // Top Bar
-        private Text _waveText;
-        private Image _phaseBadgeBg;
-        private Text _phaseBadgeText;
+        private TextMeshProUGUI _waveText;
+        private UnityEngine.UI.Image _phaseMoveBg;
+        private TextMeshProUGUI _phaseMoveText;
         private RectTransform _livesPillRt;
-        private Text _livesText;
+        private TextMeshProUGUI _livesText;
         private RectTransform _spPillRt;
-        private Text _spText;
+        private TextMeshProUGUI _spText;
         private float _displayedSp = 100f;
         private int _targetSp = 100;
         private int _lastObservedLives = -1;
         private float _spPopTimer;
         private float _livesPopTimer;
-        private Text _relocateText;
-        private Image _muteBtnBg;
-        private Image _muteIconImg;
-        private Image _speedBtnBg;
-        private Text _speedBtnText;
+        private UnityEngine.UI.Image _muteBtnFace;
+        private UnityEngine.UI.Image _muteIconImg;
+        private UnityEngine.UI.Image _speedBtnFace;
+        private TextMeshProUGUI _speedBtnText;
 
         // Boss HP Bar
         private GameObject _bossBarObj;
-        private Image _bossGhostFillImg;
-        private Image _bossFillImg;
+        private UnityEngine.UI.Image _bossGhostFillImg;
+        private UnityEngine.UI.Image _bossFillImg;
         private float _bossGhostRatio = 1f;
-        private Text _bossLabelText;
+        private TextMeshProUGUI _bossLabelText;
 
         // Vignette & Milestone Banner
-        private Image _damageVignetteImg;
+        private UnityEngine.UI.Image _damageVignetteImg;
         private float _vignetteTimer;
         private GameObject _milestoneObj;
         private CanvasGroup _milestoneCg;
         private RectTransform _milestoneRt;
-        private Image _milestoneBg;
-        private Text _milestoneTitleText;
-        private Text _milestoneSubText;
+        private TextMeshProUGUI _milestoneTitleText;
+        private TextMeshProUGUI _milestoneSubText;
         private float _milestoneElapsed;
         private float _milestoneDuration;
 
         // Tower Targeting & Skill Inspector
         private GameObject _inspectorObj;
-        private Image _inspectorIcon;
-        private Text _inspectorInfoText;
-        private readonly Image[] _targetModeBgs = new Image[3];
-        private readonly Image[] _skillChipBgs = new Image[3];
-        private readonly Text[] _skillChipTexts = new Text[3];
+        private UnityEngine.UI.Image _inspectorIcon;
+        private TextMeshProUGUI _inspectorInfoText;
+        private readonly UnityEngine.UI.Image[] _targetModeFaces = new UnityEngine.UI.Image[3];
+        private readonly UnityEngine.UI.Image[] _skillChipBgs = new UnityEngine.UI.Image[3];
+        private readonly TextMeshProUGUI[] _skillChipTexts = new TextMeshProUGUI[3];
 
         // Bottom Bar
-        private readonly Button[] _powerBtns = new Button[5];
-        private readonly Image[] _powerBtnBgs = new Image[5];
-        private readonly Image[,] _powerLvDots = new Image[5, 5];
-        private readonly Text[] _powerLvTexts = new Text[5];
-        private readonly Text[] _powerCostTexts = new Text[5];
+        private readonly UnityEngine.UI.Button[] _powerBtns = new UnityEngine.UI.Button[5];
+        private readonly UnityEngine.UI.Image[] _powerCardBorders = new UnityEngine.UI.Image[5];
+        private readonly UnityEngine.UI.Image[] _powerCardFills = new UnityEngine.UI.Image[5];
+        private readonly UnityEngine.UI.Image[,] _powerLvBars = new UnityEngine.UI.Image[5, 5];
+        private readonly TextMeshProUGUI[] _powerLvTexts = new TextMeshProUGUI[5];
+        private readonly TextMeshProUGUI[] _powerCostTexts = new TextMeshProUGUI[5];
 
-        private Button _shuffleBtn;
-        private Image _shuffleBtnBg;
-        private Text _shuffleText;
+        private UnityEngine.UI.Button _shuffleBtn;
+        private UnityEngine.UI.Image _shuffleBtnFace;
+        private TextMeshProUGUI _shuffleCostText;
+        private TextMeshProUGUI _shuffleSubText;
 
-        private Button _nextWaveBtn;
-        private Image _nextWaveBtnBg;
-        private Text _nextWaveText;
+        private UnityEngine.UI.Button _nextWaveBtn;
+        private UnityEngine.UI.Image _nextWaveBtnFace;
+        private TextMeshProUGUI _nextWaveTitleText;
+        private TextMeshProUGUI _nextWaveSubText;
 
-        private Button _summonBtn;
-        private Image _summonBtnBg;
-        private Text _summonCostText;
+        private UnityEngine.UI.Button _summonBtn;
+        private UnityEngine.UI.Image _summonBtnFace;
+        private TextMeshProUGUI _summonCostText;
 
         // Tooltip Card
         private GameObject _tooltipObj;
-        private Image _tooltipIcon;
-        private Text _tooltipTitleText;
-        private Image _tooltipRoleBg;
-        private Text _tooltipRoleText;
-        private Text _tooltipStatsText;
+        private RectTransform _tooltipCardRt;
+        private UnityEngine.UI.Image _tooltipIcon;
+        private TextMeshProUGUI _tooltipTitleText;
+        private UnityEngine.UI.Image _tooltipRoleBg;
+        private TextMeshProUGUI _tooltipRoleText;
+        private TextMeshProUGUI _tooltipStatsText;
         private readonly GameObject[] _tooltipSkillRows = new GameObject[3];
-        private readonly Image[] _tooltipSkillBadges = new Image[3];
-        private readonly Text[] _tooltipSkillBadgeTexts = new Text[3];
-        private readonly Text[] _tooltipSkillNameTexts = new Text[3];
-        private readonly Text[] _tooltipSkillDescTexts = new Text[3];
-        private Text _tooltipActionDescText;
+        private readonly UnityEngine.UI.Image[] _tooltipSkillBadges = new UnityEngine.UI.Image[3];
+        private readonly TextMeshProUGUI[] _tooltipSkillBadgeTexts = new TextMeshProUGUI[3];
+        private readonly TextMeshProUGUI[] _tooltipSkillNameTexts = new TextMeshProUGUI[3];
+        private readonly TextMeshProUGUI[] _tooltipSkillDescTexts = new TextMeshProUGUI[3];
+        private TextMeshProUGUI _tooltipActionDescText;
         private TowerType? _pinnedTooltipTower;
 
         // Toast
         private GameObject _toastObj;
-        private Text _toastText;
+        private TextMeshProUGUI _toastText;
         private RectTransform _toastRect;
         private float _toastTimer;
 
@@ -116,14 +136,14 @@ namespace MergeDefence.Gameplay.UI
         private sealed class LeaderboardRowView
         {
             public GameObject Root;
-            public Image Bg;
-            public Image RankPill;
-            public Text RankText;
-            public Text PlayerText;
-            public Text WaveText;
-            public Image BadgePill;
-            public Text BadgeText;
-            public Text ScoreText;
+            public UnityEngine.UI.Image Bg;
+            public UnityEngine.UI.Image RankPill;
+            public TextMeshProUGUI RankText;
+            public TextMeshProUGUI PlayerText;
+            public TextMeshProUGUI WaveText;
+            public UnityEngine.UI.Image BadgePill;
+            public TextMeshProUGUI BadgeText;
+            public TextMeshProUGUI ScoreText;
         }
 
         private GameObject _titleOverlay;
@@ -131,11 +151,12 @@ namespace MergeDefence.Gameplay.UI
         private CanvasGroup _titleCg;
         private float _titlePopTimer;
         private bool _wasTitleVisible;
-        private Image _lbStatusPill;
-        private Text _lbStatusText;
-        private Button _lbRefreshBtn;
-        private Text _lbRefreshText;
-        private Text _lbFooterHintText;
+        private UnityEngine.UI.Image _lbStatusPill;
+        private TextMeshProUGUI _lbStatusText;
+        private UnityEngine.UI.Button _lbRefreshBtn;
+        private TextMeshProUGUI _lbRefreshText;
+        private GameObject _lbShowcaseGroup;
+        private TextMeshProUGUI _lbRankBannerText;
         private RectTransform _lbListContent;
         private readonly List<LeaderboardRowView> _lbRows = new List<LeaderboardRowView>(20);
 
@@ -144,15 +165,15 @@ namespace MergeDefence.Gameplay.UI
         private CanvasGroup _resultCg;
         private float _resultPopTimer;
         private bool _wasResultVisible;
-        private Text _resultTitleText;
-        private Text _resultDescText;
-        private Text _resultStatsText;
-        private InputField _nicknameInput;
-        private Button _submitScoreBtn;
-        private Image _submitScoreBtnBg;
-        private Text _submitScoreBtnText;
+        private TextMeshProUGUI _resultTitleText;
+        private TextMeshProUGUI _resultDescText;
+        private TextMeshProUGUI _resultStatsText;
+        private TMP_InputField _nicknameInput;
+        private UnityEngine.UI.Button _submitScoreBtn;
+        private UnityEngine.UI.Image _submitScoreBtnFace;
+        private TextMeshProUGUI _submitScoreBtnText;
         private GameObject _endlessBtnObj;
-        private Text _endlessBtnText;
+        private TextMeshProUGUI _endlessBtnText;
         private bool _scoreSubmittedThisRun;
 
         public void SetGameManager(GameManager gm)
@@ -202,6 +223,12 @@ namespace MergeDefence.Gameplay.UI
             {
                 _leaderboardService.OnEntriesUpdated -= RefreshLeaderboardTable;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (_displayOutlineMat != null) Destroy(_displayOutlineMat);
+            if (_uiBoldOutlineMat != null) Destroy(_uiBoldOutlineMat);
         }
 
         private void Update()
@@ -256,17 +283,20 @@ namespace MergeDefence.Gameplay.UI
                 if (_vignetteTimer <= 0f) _damageVignetteImg.gameObject.SetActive(false);
             }
 
-            // Gentle CTA pulse on START W# button during Prep (color glow + label pulse without fighting button juice)
-            if (_nextWaveText != null && _nextWaveBtnBg != null && gameManager != null && gameManager.Phase == GamePhase.Prep)
+            // Gentle CTA pulse on START W# button during Prep (color glow + label pulse without fighting CasualButtonJuice)
+            if (_nextWaveTitleText != null && _nextWaveBtnFace != null && gameManager != null && gameManager.Phase == GamePhase.Prep)
             {
                 float s01 = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
                 float pulse = 1f + 0.04f * s01;
-                _nextWaveText.transform.localScale = new Vector3(pulse, pulse, 1f);
-                _nextWaveBtnBg.color = Color.Lerp(new Color(0.14f, 0.74f, 0.36f, 1f), new Color(0.26f, 0.90f, 0.48f, 1f), s01);
+                _nextWaveTitleText.transform.localScale = new Vector3(pulse, pulse, 1f);
+                SetArcadeButtonColor(_nextWaveBtnFace, Color.Lerp(
+                    new Color(0.086f, 0.639f, 0.290f, 1f),
+                    new Color(0.165f, 0.800f, 0.388f, 1f),
+                    s01));
             }
-            else if (_nextWaveText != null && _nextWaveText.transform.localScale != Vector3.one)
+            else if (_nextWaveTitleText != null && _nextWaveTitleText.transform.localScale != Vector3.one)
             {
-                _nextWaveText.transform.localScale = Vector3.one;
+                _nextWaveTitleText.transform.localScale = Vector3.one;
             }
 
             // Overlay OutBack pop-in transitions
@@ -344,7 +374,7 @@ namespace MergeDefence.Gameplay.UI
             _toastText.text = msg;
             _toastText.color = accentColor;
             bool bossVisible = _bossBarObj != null && _bossBarObj.activeSelf;
-            _toastRect.anchoredPosition = new Vector2(0f, bossVisible ? -144f : -96f);
+            _toastRect.anchoredPosition = new Vector2(0f, bossVisible ? -138f : -88f);
             _toastObj.SetActive(true);
             _toastTimer = 2.4f;
         }
@@ -355,6 +385,11 @@ namespace MergeDefence.Gameplay.UI
             ResolveDependencies();
             if (_tooltipObj == null || gameManager == null || gameManager.Economy == null) return;
 
+            if (_tooltipCardRt != null)
+            {
+                bool inspectorOpen = _inspectorObj != null && _inspectorObj.activeSelf;
+                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 276f : 156f);
+            }
             _tooltipObj.SetActive(true);
             _tooltipActionDescText.gameObject.SetActive(false);
             _tooltipStatsText.gameObject.SetActive(true);
@@ -381,13 +416,13 @@ namespace MergeDefence.Gameplay.UI
             float rngNow = TowerStatsTable.GetRange(type, lv);
             if (cost < 0)
             {
-                _tooltipStatsText.text = $"LV.{lv} (MAX) · DMG {dmgNow:0.0} · CD {cdNow:0.00}s · RNG {rngNow:0.0}";
+                _tooltipStatsText.text = $"LV.{lv} (MAX)  ·  DMG {dmgNow:0.0}  ·  CD {cdNow:0.00}s  ·  RNG {rngNow:0.0}";
             }
             else
             {
                 float dmgNext = TowerStatsTable.GetDamage(type, nextLv, 1);
                 float cdNext = TowerStatsTable.GetCooldown(type, nextLv, 1);
-                _tooltipStatsText.text = $"LV.{lv} -> LV.{nextLv} ({cost} SP) · DMG {dmgNow:0.0}->{dmgNext:0.0} · CD {cdNow:0.00}s->{cdNext:0.00}s · RNG {rngNow:0.0}";
+                _tooltipStatsText.text = $"LV.{lv} -> LV.{nextLv} ({cost} SP)  ·  DMG {dmgNow:0.0} -> {dmgNext:0.0}  ·  CD {cdNow:0.00}s -> {cdNext:0.00}s  ·  RNG {rngNow:0.0}";
             }
 
             TowerSkillDefinition[] skills = TowerSkillDatabase.GetSkills(type);
@@ -395,10 +430,10 @@ namespace MergeDefence.Gameplay.UI
             {
                 _tooltipSkillRows[i].SetActive(true);
                 _tooltipSkillBadges[i].color = i == 0
-                    ? new Color(0.22f, 0.72f, 0.38f, 1f)
-                    : (i == 1 ? new Color(0.18f, 0.56f, 0.92f, 1f) : new Color(0.75f, 0.38f, 0.94f, 1f));
+                    ? new Color(0.13f, 0.68f, 0.36f, 1f)
+                    : (i == 1 ? new Color(0.12f, 0.54f, 0.92f, 1f) : new Color(0.66f, 0.30f, 0.90f, 1f));
                 _tooltipSkillBadgeTexts[i].text = $"★{skills[i].UnlockPip}";
-                _tooltipSkillNameTexts[i].text = $"{skills[i].Name}  ({skills[i].CooldownSeconds:0.0}s CD)";
+                _tooltipSkillNameTexts[i].text = $"{skills[i].Name} ({skills[i].CooldownSeconds:0.0}s)";
                 _tooltipSkillDescTexts[i].text = skills[i].ShortDescription;
             }
         }
@@ -408,6 +443,11 @@ namespace MergeDefence.Gameplay.UI
             EnsureBuilt();
             if (_tooltipObj == null) return;
 
+            if (_tooltipCardRt != null)
+            {
+                bool inspectorOpen = _inspectorObj != null && _inspectorObj.activeSelf;
+                _tooltipCardRt.anchoredPosition = new Vector2(0f, inspectorOpen ? 276f : 156f);
+            }
             _tooltipObj.SetActive(true);
             _tooltipIcon.gameObject.SetActive(false);
             _tooltipStatsText.gameObject.SetActive(false);
@@ -486,7 +526,7 @@ namespace MergeDefence.Gameplay.UI
                 {
                     bool firstCampaignWin = !gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves;
                     _resultTitleText.text = firstCampaignWin ? "CAMPAIGN VICTORY!" : "APEX VICTORY!";
-                    _resultTitleText.color = firstCampaignWin ? new Color(0.13f, 0.72f, 0.35f, 1f) : new Color(0.95f, 0.62f, 0.08f, 1f);
+                    _resultTitleText.color = firstCampaignWin ? new Color(0.086f, 0.639f, 0.290f, 1f) : new Color(0.961f, 0.620f, 0.043f, 1f);
                     _resultDescText.text = firstCampaignWin
                         ? $"ALL {WaveDatabase.TotalCampaignWaves} WAVES CLEARED! REGISTER OR TRY EXTREME +10W (51-60)?"
                         : $"ALL {WaveDatabase.TotalChallengeWaves} WAVES CONQUERED! REGISTER OR ENTER ENDLESS W61+?";
@@ -496,14 +536,14 @@ namespace MergeDefence.Gameplay.UI
                 else
                 {
                     _resultTitleText.text = "GAME OVER";
-                    _resultTitleText.color = new Color(0.90f, 0.22f, 0.25f, 1f);
-                    _resultDescText.text = $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave} (CLEARED W{clearedWave})";
+                    _resultTitleText.color = new Color(0.863f, 0.149f, 0.149f, 1f);
+                    _resultDescText.text = $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave}  (CLEARED W{clearedWave})";
                 }
 
                 if (_resultStatsText != null)
                 {
                     int pipDisp = Mathf.Max(1, gameManager.PeakMaxPip);
-                    _resultStatsText.text = $"SCORE {runScore:N0}  ·  {badge}  ·  ♥{eco.Lives}  ·  ★{pipDisp}  ·  {(int)gameManager.RunPlayTimeSeconds}s";
+                    _resultStatsText.text = $"SCORE {runScore:N0}   ·   {badge}   ·   <color=#EF4444>♥</color>{eco.Lives}   ·   <color=#D97706>★</color>{pipDisp}   ·   {(int)gameManager.RunPlayTimeSeconds}s";
                 }
 
                 if (_nicknameInput != null && string.IsNullOrEmpty(_nicknameInput.text))
@@ -515,9 +555,9 @@ namespace MergeDefence.Gameplay.UI
                 {
                     bool busy = _leaderboardService != null && _leaderboardService.IsBusy;
                     _submitScoreBtn.interactable = !_scoreSubmittedThisRun && !busy;
-                    _submitScoreBtnBg.color = _scoreSubmittedThisRun
-                        ? new Color(0.55f, 0.62f, 0.72f, 1f)
-                        : new Color(0.16f, 0.58f, 0.96f, 1f);
+                    SetArcadeButtonColor(_submitScoreBtnFace, _scoreSubmittedThisRun
+                        ? new Color(0.39f, 0.45f, 0.55f, 1f)
+                        : new Color(0.114f, 0.549f, 0.973f, 1f));
                     _submitScoreBtnText.text = _scoreSubmittedThisRun ? "REGISTERED" : (busy ? "SAVING..." : "REGISTER RANK");
                 }
 
@@ -552,45 +592,36 @@ namespace MergeDefence.Gameplay.UI
             bool isBoss = WaveDatabase.GetWave(gameManager.CurrentWave).IsBossWave;
             if (phase == GamePhase.Prep)
             {
-                _phaseBadgeText.text = "PREP PHASE";
-                _phaseBadgeBg.color = new Color(0.16f, 0.60f, 0.94f, 1f);
+                int relocCost = eco.GetNextRelocateCost();
+                _phaseMoveBg.color = new Color(0.114f, 0.549f, 0.973f, 1f);
+                _phaseMoveText.text = relocCost == 0
+                    ? "PREP  ·  <color=#86EFAC>MOVE FREE (1)</color>"
+                    : $"PREP  ·  MOVE {relocCost} SP";
             }
             else if (phase == GamePhase.Combat)
             {
-                _phaseBadgeText.text = isBoss ? "BOSS WAVE!" : "COMBAT";
-                _phaseBadgeBg.color = isBoss ? new Color(0.90f, 0.22f, 0.28f, 1f) : new Color(0.96f, 0.56f, 0.12f, 1f);
+                _phaseMoveBg.color = isBoss ? new Color(0.863f, 0.149f, 0.149f, 1f) : new Color(0.918f, 0.345f, 0.047f, 1f);
+                _phaseMoveText.text = isBoss ? "BOSS WAVE!  ·  LOCKED" : "COMBAT  ·  LOCKED";
             }
             else
             {
-                _phaseBadgeText.text = phase.ToString().ToUpper();
-                _phaseBadgeBg.color = new Color(0.32f, 0.38f, 0.48f, 1f);
-            }
-
-            if (phase == GamePhase.Prep)
-            {
-                int relocCost = eco.GetNextRelocateCost();
-                _relocateText.text = relocCost == 0 ? "MOVE: FREE (1)" : $"MOVE: {relocCost} SP";
-                _relocateText.color = relocCost == 0 ? new Color(0.45f, 0.96f, 0.65f, 1f) : new Color(0.55f, 0.88f, 1f, 1f);
-            }
-            else
-            {
-                _relocateText.text = "MOVE LOCKED";
-                _relocateText.color = new Color(0.68f, 0.74f, 0.82f, 1f);
+                _phaseMoveBg.color = new Color(0.200f, 0.255f, 0.333f, 1f);
+                _phaseMoveText.text = phase == GamePhase.Title ? "LOBBY  ·  LEADERBOARD" : phase.ToString().ToUpper();
             }
 
             bool muted = _audioManager != null && _audioManager.IsMuted;
-            _muteBtnBg.color = muted ? new Color(0.75f, 0.26f, 0.30f, 1f) : new Color(0.16f, 0.62f, 0.45f, 1f);
+            SetArcadeButtonColor(_muteBtnFace, muted ? new Color(0.75f, 0.24f, 0.28f, 1f) : new Color(0.086f, 0.639f, 0.353f, 1f));
             if (_muteIconImg != null && _catalog != null)
             {
                 _muteIconImg.sprite = muted ? _catalog.UiIconSoundOff : _catalog.UiIconSoundOn;
             }
 
             _speedBtnText.text = $"{gameManager.GameSpeed}X";
-            _speedBtnBg.color = gameManager.GameSpeed == 2
-                ? new Color(0.96f, 0.58f, 0.10f, 1f)
-                : new Color(0.26f, 0.36f, 0.52f, 1f);
+            SetArcadeButtonColor(_speedBtnFace, gameManager.GameSpeed == 2
+                ? new Color(0.961f, 0.620f, 0.043f, 1f)
+                : new Color(0.231f, 0.318f, 0.459f, 1f));
 
-            // Power-up glossy cards
+            // Power-up framed cards
             bool inMatch = phase == GamePhase.Prep || phase == GamePhase.Combat;
             for (int i = 0; i < 5; i++)
             {
@@ -602,25 +633,29 @@ namespace MergeDefence.Gameplay.UI
                 _powerLvTexts[i].text = $"LV.{lv}";
                 for (int d = 0; d < 5; d++)
                 {
-                    _powerLvDots[i, d].color = d < lv ? accent : new Color(0.32f, 0.38f, 0.48f, 0.65f);
+                    _powerLvBars[i, d].color = d < lv ? accent : new Color(0.169f, 0.224f, 0.310f, 1f);
                 }
 
                 if (cost < 0)
                 {
                     _powerCostTexts[i].text = "MAX";
-                    _powerCostTexts[i].color = new Color(0.45f, 0.96f, 0.65f, 1f);
+                    _powerCostTexts[i].color = new Color(0.290f, 0.871f, 0.502f, 1f);
                     _powerBtns[i].interactable = false;
-                    _powerBtnBgs[i].color = new Color(0.24f, 0.30f, 0.40f, 0.95f);
+                    _powerCardBorders[i].color = new Color(0.290f, 0.871f, 0.502f, 0.60f);
+                    _powerCardFills[i].color = new Color(0.118f, 0.173f, 0.263f, 1f);
                 }
                 else
                 {
                     _powerCostTexts[i].text = $"{cost} SP";
                     bool afford = inMatch && eco.Sp >= cost;
                     _powerBtns[i].interactable = afford;
-                    _powerCostTexts[i].color = afford ? new Color(0.99f, 0.86f, 0.25f, 1f) : new Color(0.65f, 0.70f, 0.78f, 1f);
-                    _powerBtnBgs[i].color = afford
-                        ? Color.Lerp(new Color(0.20f, 0.28f, 0.42f, 1f), accent, 0.25f)
-                        : new Color(0.17f, 0.22f, 0.31f, 0.85f);
+                    _powerCostTexts[i].color = afford ? new Color(0.992f, 0.878f, 0.278f, 1f) : SlateMuted;
+                    _powerCardBorders[i].color = afford
+                        ? new Color(accent.r, accent.g, accent.b, 0.78f)
+                        : new Color(0.165f, 0.224f, 0.322f, 1f);
+                    _powerCardFills[i].color = afford
+                        ? new Color(0.129f, 0.188f, 0.286f, 1f)
+                        : new Color(0.090f, 0.129f, 0.200f, 1f);
                 }
             }
 
@@ -632,24 +667,30 @@ namespace MergeDefence.Gameplay.UI
             int shuffleCost = eco.GetNextShuffleCost();
             bool canShuffle = phase == GamePhase.Prep && gameManager.Board.OccupiedCount >= 2 && eco.Sp >= shuffleCost;
             _shuffleBtn.interactable = canShuffle;
-            _shuffleText.text = $"SHUFFLE\n{shuffleCost} SP";
-            _shuffleBtnBg.color = phase != GamePhase.Prep
-                ? new Color(0.26f, 0.32f, 0.40f, 0.65f)
-                : (canShuffle ? new Color(0.12f, 0.64f, 0.94f, 1f) : new Color(0.25f, 0.35f, 0.46f, 0.9f));
+            _shuffleCostText.text = $"{shuffleCost} SP";
+            _shuffleCostText.color = canShuffle ? new Color(0.996f, 0.941f, 0.541f, 1f) : SlateMuted;
+            _shuffleSubText.text = phase == GamePhase.Prep ? "REROLL BOARD" : "PREP ONLY";
+            _shuffleSubText.color = phase == GamePhase.Prep ? new Color(0.878f, 0.949f, 1.0f, 1f) : SlateMuted;
+            SetArcadeButtonColor(_shuffleBtnFace, phase != GamePhase.Prep
+                ? new Color(0.176f, 0.227f, 0.310f, 1f)
+                : (canShuffle ? new Color(0.055f, 0.647f, 0.914f, 1f) : new Color(0.200f, 0.290f, 0.388f, 1f)));
 
             _nextWaveBtn.interactable = phase == GamePhase.Prep;
-            _nextWaveText.text = phase == GamePhase.Prep ? $"START W{gameManager.CurrentWave}" : "IN WAVE";
-            _nextWaveBtnBg.color = phase == GamePhase.Prep
-                ? new Color(0.16f, 0.78f, 0.38f, 1f)
-                : new Color(0.26f, 0.32f, 0.40f, 0.75f);
+            _nextWaveTitleText.text = phase == GamePhase.Prep ? $"START W{gameManager.CurrentWave}" : "IN WAVE";
+            _nextWaveSubText.text = phase == GamePhase.Prep ? "LAUNCH WAVE" : "BOARD LOCKED";
+            _nextWaveSubText.color = phase == GamePhase.Prep ? new Color(0.863f, 0.988f, 0.906f, 1f) : SlateMuted;
+            if (phase != GamePhase.Prep)
+            {
+                SetArcadeButtonColor(_nextWaveBtnFace, new Color(0.176f, 0.227f, 0.310f, 1f));
+            }
 
             int summonCost = eco.GetSummonCost();
             bool canSummon = inMatch && gameManager.Board.HasEmptySlot && eco.Sp >= summonCost;
             _summonBtn.interactable = canSummon;
             _summonCostText.text = gameManager.Board.HasEmptySlot ? $"{summonCost} SP" : "FULL";
-            _summonBtnBg.color = canSummon
-                ? new Color(0.98f, 0.58f, 0.10f, 1f)
-                : new Color(0.48f, 0.36f, 0.22f, 0.82f);
+            SetArcadeButtonColor(_summonBtnFace, canSummon
+                ? new Color(0.961f, 0.620f, 0.043f, 1f)
+                : new Color(0.392f, 0.290f, 0.165f, 1f));
 
             RefreshInspector();
             UpdateBossBar();
@@ -683,14 +724,14 @@ namespace MergeDefence.Gameplay.UI
             float dmg = TowerStatsTable.GetDamage(unit.Type, lv, unit.Pip);
             float rng = TowerStatsTable.GetRange(unit.Type, lv);
             string pipStr = unit.Pip >= 7 ? "★7" : $"{unit.Pip}-PIP";
-            _inspectorInfoText.text = $"{unit.Type.ToString().ToUpper()} {pipStr} · DMG {dmg:0.0} · RNG {rng:0.0}";
+            _inspectorInfoText.text = $"{unit.Type.ToString().ToUpper()} {pipStr}   ·   DMG {dmg:0.0}   ·   RNG {rng:0.0}";
 
             for (int i = 0; i < 3; i++)
             {
                 bool active = (int)unit.Targeting == i;
-                _targetModeBgs[i].color = active
-                    ? new Color(0.98f, 0.62f, 0.10f, 1f)
-                    : new Color(0.26f, 0.34f, 0.48f, 1f);
+                SetArcadeButtonColor(_targetModeFaces[i], active
+                    ? new Color(0.961f, 0.580f, 0.055f, 1f)
+                    : new Color(0.220f, 0.294f, 0.420f, 1f));
             }
 
             UpdateInspectorSkillCooldowns();
@@ -712,20 +753,20 @@ namespace MergeDefence.Gameplay.UI
                 bool unlocked = TowerSkillDatabase.IsSkillUnlocked(unit.Pip, s);
                 if (!unlocked)
                 {
-                    _skillChipBgs[s].color = new Color(0.22f, 0.27f, 0.36f, 0.90f);
-                    _skillChipTexts[s].text = $"★{skills[s].UnlockPip} {skills[s].Name} [LOCKED]";
-                    _skillChipTexts[s].color = new Color(0.68f, 0.74f, 0.82f, 1f);
+                    _skillChipBgs[s].color = new Color(0.145f, 0.192f, 0.275f, 1f);
+                    _skillChipTexts[s].text = $"★{skills[s].UnlockPip} {skills[s].Name}  [LOCKED]";
+                    _skillChipTexts[s].color = SlateMuted;
                 }
                 else
                 {
                     float rem = view != null ? view.GetSkillRemainingCooldown(s) : 0f;
                     bool ready = rem <= 0.05f;
                     _skillChipBgs[s].color = ready
-                        ? new Color(0.14f, 0.68f, 0.36f, 1f)
-                        : new Color(0.18f, 0.44f, 0.74f, 1f);
+                        ? new Color(0.086f, 0.639f, 0.290f, 1f)
+                        : new Color(0.114f, 0.431f, 0.780f, 1f);
                     _skillChipTexts[s].text = ready
-                        ? $"★{skills[s].UnlockPip} {skills[s].Name} [READY]"
-                        : $"★{skills[s].UnlockPip} {skills[s].Name} [{rem:0.0}s]";
+                        ? $"★{skills[s].UnlockPip} {skills[s].Name}  [READY]"
+                        : $"★{skills[s].UnlockPip} {skills[s].Name}  [{rem:0.0}s]";
                     _skillChipTexts[s].color = Color.white;
                 }
             }
@@ -756,9 +797,9 @@ namespace MergeDefence.Gameplay.UI
             if (_bossGhostFillImg != null) _bossGhostFillImg.fillAmount = _bossGhostRatio;
 
             _bossFillImg.color = boss.Tier == BalloonTier.Zomg
-                ? new Color(0.18f, 0.82f, 0.42f, 1f)
-                : (boss.Tier == BalloonTier.Bfb ? new Color(0.92f, 0.22f, 0.28f, 1f) : new Color(0.18f, 0.68f, 0.96f, 1f));
-            _bossLabelText.text = $"{BalloonLayerLogic.GetBossDisplayName(boss.Tier)}  {Mathf.CeilToInt(boss.CurrentHp):N0} / {Mathf.CeilToInt(boss.MaxHp):N0}";
+                ? new Color(0.133f, 0.773f, 0.369f, 1f)
+                : (boss.Tier == BalloonTier.Bfb ? new Color(0.922f, 0.220f, 0.278f, 1f) : new Color(0.149f, 0.651f, 0.961f, 1f));
+            _bossLabelText.text = $"{BalloonLayerLogic.GetBossDisplayName(boss.Tier)}   {Mathf.CeilToInt(boss.CurrentHp):N0} / {Mathf.CeilToInt(boss.MaxHp):N0}";
         }
 
         private void ResolveDependencies()
@@ -784,8 +825,10 @@ namespace MergeDefence.Gameplay.UI
             if (_built) return;
             _built = true;
 
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _fallbackRounded = CreateRoundedSprite();
+            LoadFontsAndMaterials();
+            _cleanRounded = CreateAntiAliasedRoundedSprite(48, 12f, new Vector4(14f, 14f, 14f, 14f));
+            _cleanCapsule = CreateAntiAliasedRoundedSprite(32, 11f, new Vector4(12f, 12f, 12f, 12f));
+            _cleanCircle = CreateAntiAliasedRoundedSprite(64, 30f, Vector4.zero);
             _fallbackFlat = CreateFlatSprite();
 
             ResolveDependencies();
@@ -802,13 +845,56 @@ namespace MergeDefence.Gameplay.UI
             BuildResultOverlay();
         }
 
+        private void LoadFontsAndMaterials()
+        {
+            _displayFont = Resources.Load<TMP_FontAsset>("Fonts/Font_Display_SDF");
+            if (_displayFont == null) _displayFont = TMP_Settings.defaultFontAsset;
+
+            _uiBoldFont = Resources.Load<TMP_FontAsset>("Fonts/Font_UiBold_SDF");
+            if (_uiBoldFont == null) _uiBoldFont = _displayFont;
+
+            _uiSemiFont = Resources.Load<TMP_FontAsset>("Fonts/Font_UiSemi_SDF");
+            if (_uiSemiFont == null) _uiSemiFont = _uiBoldFont;
+
+            if (_displayFont != null && _displayFont.material != null)
+            {
+                _displayOutlineMat = new Material(_displayFont.material);
+                ConfigureOutlineMaterial(_displayOutlineMat, 0.22f, 0.65f, -0.48f, 0.12f, 0.20f);
+            }
+
+            if (_uiBoldFont != null && _uiBoldFont.material != null)
+            {
+                _uiBoldOutlineMat = new Material(_uiBoldFont.material);
+                ConfigureOutlineMaterial(_uiBoldOutlineMat, 0.14f, 0.42f, -0.32f, 0.04f, 0.18f);
+            }
+        }
+
+        private static void ConfigureOutlineMaterial(
+            Material mat,
+            float outlineWidth,
+            float underlayAlpha,
+            float underlayOffsetY,
+            float underlayDilate,
+            float underlaySoftness)
+        {
+            mat.EnableKeyword(ShaderUtilities.Keyword_Outline);
+            mat.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+            if (mat.HasProperty(ShaderUtilities.ID_OutlineWidth)) mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
+            if (mat.HasProperty(ShaderUtilities.ID_OutlineColor)) mat.SetColor(ShaderUtilities.ID_OutlineColor, OutlineInk);
+            if (mat.HasProperty(ShaderUtilities.ID_UnderlayColor)) mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.04f, 0.06f, 0.12f, underlayAlpha));
+            if (mat.HasProperty(ShaderUtilities.ID_UnderlayOffsetX)) mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+            if (mat.HasProperty(ShaderUtilities.ID_UnderlayOffsetY)) mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, underlayOffsetY);
+            if (mat.HasProperty(ShaderUtilities.ID_UnderlayDilate)) mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, underlayDilate);
+            if (mat.HasProperty(ShaderUtilities.ID_UnderlaySoftness)) mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, underlaySoftness);
+        }
+
         private void BuildFloatingTextLayer()
         {
             var go = new GameObject("FloatingTextsLayer", typeof(RectTransform), typeof(FloatingTextManager));
             go.transform.SetParent(transform, false);
             StretchFull(go.GetComponent<RectTransform>());
             _floatingTexts = go.GetComponent<FloatingTextManager>();
-            _floatingTexts.Initialize(_font, Camera.main, GetComponent<RectTransform>());
+            _floatingTexts.Initialize(_displayFont, _displayOutlineMat, Camera.main, GetComponent<RectTransform>());
             if (gameManager != null)
             {
                 gameManager.SetFloatingTextManager(_floatingTexts);
@@ -817,167 +903,207 @@ namespace MergeDefence.Gameplay.UI
 
         private void BuildTopBar()
         {
-            Sprite barSprite = _catalog != null && _catalog.UiBarFrame != null ? _catalog.UiBarFrame : _fallbackRounded;
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-
-            RectTransform bar = CreatePanel("TopBar", transform, barSprite, Color.white);
+            RectTransform bar = CreateFramedPanel("TopBar", transform, DockBorder, DockFill, 2f, false, out _);
             bar.anchorMin = new Vector2(0f, 1f);
             bar.anchorMax = new Vector2(1f, 1f);
             bar.pivot = new Vector2(0.5f, 1f);
-            bar.offsetMin = new Vector2(14f, -86f);
-            bar.offsetMax = new Vector2(-14f, -6f);
+            bar.offsetMin = new Vector2(16f, -78f);
+            bar.offsetMax = new Vector2(-16f, -8f);
 
-            var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(18, 18, 8, 10);
-            layout.spacing = 12f;
-            layout.childAlignment = TextAnchor.MiddleLeft;
-            layout.childControlWidth = false;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
+            // Left Zone: Wave Pill + Merged Phase/Move Hero Pill
+            var leftGo = new GameObject("LeftZone", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            leftGo.transform.SetParent(bar, false);
+            var leftRt = leftGo.GetComponent<RectTransform>();
+            leftRt.anchorMin = new Vector2(0f, 0.5f);
+            leftRt.anchorMax = new Vector2(0f, 0.5f);
+            leftRt.pivot = new Vector2(0f, 0.5f);
+            leftRt.anchoredPosition = new Vector2(14f, 0f);
+            leftRt.sizeDelta = new Vector2(490f, 48f);
+            var leftHlg = leftGo.GetComponent<HorizontalLayoutGroup>();
+            leftHlg.spacing = 10f;
+            leftHlg.childAlignment = TextAnchor.MiddleLeft;
+            leftHlg.childControlWidth = false;
+            leftHlg.childControlHeight = false;
+            leftHlg.childForceExpandWidth = false;
+            leftHlg.childForceExpandHeight = false;
 
-            // Wave pill
-            RectTransform wavePill = CreatePanel("WavePill", bar, pillSprite, new Color(0.22f, 0.32f, 0.48f, 1f));
-            SetLayoutSize(wavePill.gameObject, 205f, 52f);
-            _waveText = CreateLabel("WaveText", wavePill, "WAVE 1/20", 25, TextAnchor.MiddleCenter, Color.white, 200f);
+            RectTransform wavePill = CreateFramedPanel("WavePill", leftRt, PillBorder, PillFill, 1.5f, false, out _);
+            SetLayoutSize(wavePill.gameObject, 184f, 46f);
+            _waveText = CreateTmpLabel("WaveText", wavePill, "WAVE 1/50", 22f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
             StretchFull(_waveText.rectTransform);
 
-            // Phase pill
-            RectTransform badgeRt = CreatePanel("PhaseBadge", bar, pillSprite, new Color(0.16f, 0.60f, 0.94f, 1f));
-            SetLayoutSize(badgeRt.gameObject, 195f, 52f);
-            _phaseBadgeBg = badgeRt.GetComponent<Image>();
-            _phaseBadgeText = CreateLabel("PhaseText", badgeRt, "PREP PHASE", 21, TextAnchor.MiddleCenter, Color.white, 190f);
-            StretchFull(_phaseBadgeText.rectTransform);
+            RectTransform phaseRt = CreatePanel("PhaseMovePill", leftRt, _cleanCapsule, new Color(0.114f, 0.549f, 0.973f, 1f));
+            SetLayoutSize(phaseRt.gameObject, 296f, 46f);
+            _phaseMoveBg = phaseRt.GetComponent<UnityEngine.UI.Image>();
+            _phaseMoveBg.raycastTarget = false;
+            _phaseMoveText = CreateTmpLabel("PhaseMoveText", phaseRt, "PREP  ·  MOVE FREE (1)", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            _phaseMoveText.richText = true;
+            StretchFull(_phaseMoveText.rectTransform);
+            _phaseMoveText.rectTransform.offsetMin = new Vector2(10f, 0f);
+            _phaseMoveText.rectTransform.offsetMax = new Vector2(-10f, 0f);
 
-            // Lives pill with Heart icon
-            _livesPillRt = CreateIconStatPill("LivesPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
-                _catalog != null ? _catalog.UiIconHeart : null, "20", new Color(0.99f, 0.48f, 0.48f, 1f), 135f, out _livesText);
+            // Center Zone: Lives + SP Counters
+            var centerGo = new GameObject("CenterZone", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            centerGo.transform.SetParent(bar, false);
+            var centerRt = centerGo.GetComponent<RectTransform>();
+            centerRt.anchorMin = new Vector2(0.5f, 0.5f);
+            centerRt.anchorMax = new Vector2(0.5f, 0.5f);
+            centerRt.pivot = new Vector2(0.5f, 0.5f);
+            centerRt.anchoredPosition = Vector2.zero;
+            centerRt.sizeDelta = new Vector2(310f, 48f);
+            var centerHlg = centerGo.GetComponent<HorizontalLayoutGroup>();
+            centerHlg.spacing = 12f;
+            centerHlg.childAlignment = TextAnchor.MiddleCenter;
+            centerHlg.childControlWidth = false;
+            centerHlg.childControlHeight = false;
+            centerHlg.childForceExpandWidth = false;
+            centerHlg.childForceExpandHeight = false;
 
-            // SP pill with Coin icon
-            _spPillRt = CreateIconStatPill("SpPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
-                _catalog != null ? _catalog.UiIconCoin : null, "100", new Color(0.99f, 0.86f, 0.25f, 1f), 165f, out _spText);
+            _livesPillRt = CreateIconStatPill("LivesPill", centerRt, _catalog != null ? _catalog.UiIconHeart : null,
+                "20", null, new Color(1f, 0.42f, 0.42f, 1f), 122f, false, out _livesText);
 
-            _relocateText = CreateLabel("RelocateText", bar, "MOVE: FREE (1)", 22, TextAnchor.MiddleLeft, new Color(0.45f, 0.96f, 0.65f, 1f), 235f);
+            _spPillRt = CreateIconStatPill("SpPill", centerRt, _catalog != null ? _catalog.UiIconCoin : null,
+                "100", "SP", new Color(0.984f, 0.749f, 0.141f, 1f), 176f, true, out _spText);
 
-            var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
-            spacer.transform.SetParent(bar, false);
-            spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            // Right Zone: Mute + Speed + Restart
+            var rightGo = new GameObject("RightZone", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            rightGo.transform.SetParent(bar, false);
+            var rightRt = rightGo.GetComponent<RectTransform>();
+            rightRt.anchorMin = new Vector2(1f, 0.5f);
+            rightRt.anchorMax = new Vector2(1f, 0.5f);
+            rightRt.pivot = new Vector2(1f, 0.5f);
+            rightRt.anchoredPosition = new Vector2(-14f, 0f);
+            rightRt.sizeDelta = new Vector2(264f, 48f);
+            var rightHlg = rightGo.GetComponent<HorizontalLayoutGroup>();
+            rightHlg.spacing = 8f;
+            rightHlg.childAlignment = TextAnchor.MiddleRight;
+            rightHlg.childControlWidth = false;
+            rightHlg.childControlHeight = false;
+            rightHlg.childForceExpandWidth = false;
+            rightHlg.childForceExpandHeight = false;
 
-            // Glossy Mute icon button
-            Button muteBtn = CreateGlossyButton("MuteBtn", bar, "", 20, new Color(0.16f, 0.62f, 0.45f, 1f), 64f, 54f, () =>
+            UnityEngine.UI.Button muteBtn = CreateArcadeButton("MuteBtn", rightRt, string.Empty, 16f, new Color(0.086f, 0.639f, 0.353f, 1f), 50f, 46f, () =>
             {
                 _audioManager?.ToggleMute();
                 Refresh();
-            });
-            _muteBtnBg = muteBtn.GetComponent<Image>();
-            var muteIconGo = new GameObject("SoundIcon", typeof(RectTransform), typeof(Image));
-            muteIconGo.transform.SetParent(muteBtn.transform, false);
+            }, false, out _muteBtnFace, out _);
+            var muteIconGo = new GameObject("SoundIcon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            muteIconGo.transform.SetParent(_muteBtnFace.transform, false);
             var muteIconRt = muteIconGo.GetComponent<RectTransform>();
             muteIconRt.anchorMin = new Vector2(0.5f, 0.5f);
             muteIconRt.anchorMax = new Vector2(0.5f, 0.5f);
-            muteIconRt.sizeDelta = new Vector2(34f, 34f);
-            _muteIconImg = muteIconGo.GetComponent<Image>();
+            muteIconRt.sizeDelta = new Vector2(26f, 26f);
+            _muteIconImg = muteIconGo.GetComponent<UnityEngine.UI.Image>();
             _muteIconImg.preserveAspect = true;
             _muteIconImg.raycastTarget = false;
             if (_catalog != null) _muteIconImg.sprite = _catalog.UiIconSoundOn;
 
-            Button speedBtn = CreateGlossyButton("SpeedBtn", bar, "1X", 24, new Color(0.26f, 0.36f, 0.52f, 1f), 96f, 54f, () => gameManager?.ToggleSpeed());
-            _speedBtnBg = speedBtn.GetComponent<Image>();
-            _speedBtnText = speedBtn.GetComponentInChildren<Text>();
+            CreateArcadeButton("SpeedBtn", rightRt, "1X", 21f, new Color(0.231f, 0.318f, 0.459f, 1f), 76f, 46f,
+                () => gameManager?.ToggleSpeed(), true, out _speedBtnFace, out _speedBtnText);
 
-            CreateGlossyButton("RestartBtn", bar, "RESTART", 20, new Color(0.36f, 0.42f, 0.54f, 1f), 134f, 54f, () => gameManager?.StartNewGame());
+            CreateArcadeButton("RestartBtn", rightRt, "RESTART", 15f, new Color(0.231f, 0.286f, 0.388f, 1f), 122f, 46f,
+                () => gameManager?.StartNewGame(), false, out _, out _);
         }
 
         private RectTransform CreateIconStatPill(
             string objName,
             Transform parent,
-            Sprite pillSprite,
-            Color bgCol,
             Sprite iconSprite,
             string initialText,
+            string unitSuffix,
             Color textColor,
             float width,
-            out Text label)
+            bool rightAlignVal,
+            out TextMeshProUGUI label)
         {
-            RectTransform pill = CreatePanel(objName, parent, pillSprite, bgCol);
-            SetLayoutSize(pill.gameObject, width, 52f);
+            RectTransform pill = CreateFramedPanel(objName, parent, PillBorder, PillFill, 1.5f, false, out _);
+            SetLayoutSize(pill.gameObject, width, 46f);
 
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             iconGo.transform.SetParent(pill, false);
             var iconRt = iconGo.GetComponent<RectTransform>();
             iconRt.anchorMin = new Vector2(0f, 0.5f);
             iconRt.anchorMax = new Vector2(0f, 0.5f);
             iconRt.pivot = new Vector2(0f, 0.5f);
-            iconRt.anchoredPosition = new Vector2(12f, 1f);
-            iconRt.sizeDelta = new Vector2(34f, 34f);
-            var img = iconGo.GetComponent<Image>();
+            iconRt.anchoredPosition = new Vector2(12f, 0f);
+            iconRt.sizeDelta = new Vector2(28f, 28f);
+            var img = iconGo.GetComponent<UnityEngine.UI.Image>();
             img.sprite = iconSprite;
             img.preserveAspect = true;
             img.raycastTarget = false;
 
-            label = CreateLabel("Val", pill, initialText, 27, TextAnchor.MiddleLeft, textColor, width - 54f);
-            label.rectTransform.anchorMin = new Vector2(0f, 0f);
-            label.rectTransform.anchorMax = new Vector2(1f, 1f);
-            label.rectTransform.offsetMin = new Vector2(52f, 2f);
-            label.rectTransform.offsetMax = new Vector2(-10f, 0f);
+            float rightPad = string.IsNullOrEmpty(unitSuffix) ? -12f : -40f;
+            TextAlignmentOptions valAlign = rightAlignVal ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
+            label = CreateTmpLabel("Val", pill, initialText, 26f, valAlign, textColor, _displayFont, _displayOutlineMat);
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(46f, 0f);
+            label.rectTransform.offsetMax = new Vector2(rightPad, 0f);
+
+            if (!string.IsNullOrEmpty(unitSuffix))
+            {
+                TextMeshProUGUI unitTxt = CreateTmpLabel("Unit", pill, unitSuffix, 13f, TextAlignmentOptions.MidlineRight, new Color(0.796f, 0.835f, 0.882f, 1f), _uiBoldFont, null);
+                unitTxt.rectTransform.anchorMin = new Vector2(1f, 0f);
+                unitTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+                unitTxt.rectTransform.pivot = new Vector2(1f, 0.5f);
+                unitTxt.rectTransform.offsetMin = new Vector2(-38f, 0f);
+                unitTxt.rectTransform.offsetMax = new Vector2(-12f, 0f);
+            }
+
             return pill;
         }
 
         private void BuildBossHpBar()
         {
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-            RectTransform bar = CreatePanel("BossHpBar", transform, pillSprite, new Color(0.10f, 0.14f, 0.22f, 0.96f));
+            RectTransform bar = CreateFramedPanel("BossHpBar", transform, DockBorder, new Color(0.059f, 0.090f, 0.165f, 0.96f), 2f, true, out _);
             bar.anchorMin = new Vector2(0.5f, 1f);
             bar.anchorMax = new Vector2(0.5f, 1f);
             bar.pivot = new Vector2(0.5f, 1f);
-            bar.anchoredPosition = new Vector2(0f, -94f);
-            bar.sizeDelta = new Vector2(600f, 42f);
+            bar.anchoredPosition = new Vector2(0f, -86f);
+            bar.sizeDelta = new Vector2(620f, 44f);
             _bossBarObj = bar.gameObject;
 
-            var ghostGo = new GameObject("GhostFill", typeof(RectTransform), typeof(Image));
+            var ghostGo = new GameObject("GhostFill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             ghostGo.transform.SetParent(bar, false);
             var ghostRt = ghostGo.GetComponent<RectTransform>();
             ghostRt.anchorMin = Vector2.zero;
             ghostRt.anchorMax = Vector2.one;
-            ghostRt.offsetMin = new Vector2(14f, 8f);
-            ghostRt.offsetMax = new Vector2(-14f, -8f);
-            _bossGhostFillImg = ghostGo.GetComponent<Image>();
-            _bossGhostFillImg.sprite = _fallbackRounded;
-            _bossGhostFillImg.type = Image.Type.Filled;
-            _bossGhostFillImg.fillMethod = Image.FillMethod.Horizontal;
+            ghostRt.offsetMin = new Vector2(8f, 7f);
+            ghostRt.offsetMax = new Vector2(-8f, -7f);
+            _bossGhostFillImg = ghostGo.GetComponent<UnityEngine.UI.Image>();
+            _bossGhostFillImg.sprite = _cleanCapsule;
+            _bossGhostFillImg.type = UnityEngine.UI.Image.Type.Filled;
+            _bossGhostFillImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
             _bossGhostFillImg.color = new Color(1f, 0.96f, 0.72f, 0.90f);
             _bossGhostFillImg.raycastTarget = false;
 
-            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             fillGo.transform.SetParent(bar, false);
             var fillRt = fillGo.GetComponent<RectTransform>();
             fillRt.anchorMin = Vector2.zero;
             fillRt.anchorMax = Vector2.one;
-            fillRt.offsetMin = new Vector2(14f, 8f);
-            fillRt.offsetMax = new Vector2(-14f, -8f);
-            _bossFillImg = fillGo.GetComponent<Image>();
-            _bossFillImg.sprite = _fallbackRounded;
-            _bossFillImg.type = Image.Type.Filled;
-            _bossFillImg.fillMethod = Image.FillMethod.Horizontal;
+            fillRt.offsetMin = new Vector2(8f, 7f);
+            fillRt.offsetMax = new Vector2(-8f, -7f);
+            _bossFillImg = fillGo.GetComponent<UnityEngine.UI.Image>();
+            _bossFillImg.sprite = _cleanCapsule;
+            _bossFillImg.type = UnityEngine.UI.Image.Type.Filled;
+            _bossFillImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
             _bossFillImg.color = new Color(0.92f, 0.22f, 0.28f, 1f);
             _bossFillImg.raycastTarget = false;
 
-            _bossLabelText = CreateLabel("BossLabel", bar, "MOAB BOSS  90 / 90", 22, TextAnchor.MiddleCenter, Color.white, 580f);
+            _bossLabelText = CreateTmpLabel("BossLabel", bar, "MOAB BOSS  90 / 90", 21f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
             StretchFull(_bossLabelText.rectTransform);
             _bossBarObj.SetActive(false);
         }
 
         private void BuildTowerInspectorBar()
         {
-            Sprite cardSprite = _catalog != null && _catalog.UiCardGlossy != null ? _catalog.UiCardGlossy : _fallbackRounded;
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-
-            RectTransform bar = CreatePanel("TowerInspector", transform, cardSprite, new Color(0.12f, 0.18f, 0.28f, 0.97f));
+            RectTransform bar = CreateFramedPanel("TowerInspector", transform, DockBorder, DockFill, 2f, false, out _);
             bar.anchorMin = new Vector2(0.5f, 0f);
             bar.anchorMax = new Vector2(0.5f, 0f);
             bar.pivot = new Vector2(0.5f, 0f);
-            bar.anchoredPosition = new Vector2(0f, 162f);
-            bar.sizeDelta = new Vector2(900f, 108f);
+            bar.anchoredPosition = new Vector2(0f, 154f);
+            bar.sizeDelta = new Vector2(920f, 112f);
             _inspectorObj = bar.gameObject;
 
             // Top row: Icon + Info + Targeting buttons
@@ -986,24 +1112,26 @@ namespace MergeDefence.Gameplay.UI
             var topRt = topRow.GetComponent<RectTransform>();
             topRt.anchorMin = new Vector2(0f, 0.5f);
             topRt.anchorMax = new Vector2(1f, 1f);
-            topRt.offsetMin = new Vector2(14f, 2f);
-            topRt.offsetMax = new Vector2(-14f, -8f);
+            topRt.offsetMin = new Vector2(16f, 2f);
+            topRt.offsetMax = new Vector2(-16f, -8f);
 
             var topLayout = topRow.GetComponent<HorizontalLayoutGroup>();
             topLayout.spacing = 10f;
             topLayout.childAlignment = TextAnchor.MiddleLeft;
             topLayout.childControlWidth = false;
             topLayout.childControlHeight = false;
+            topLayout.childForceExpandWidth = false;
+            topLayout.childForceExpandHeight = false;
 
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             iconGo.transform.SetParent(topRt, false);
             SetLayoutSize(iconGo, 44f, 44f);
-            _inspectorIcon = iconGo.GetComponent<Image>();
+            _inspectorIcon = iconGo.GetComponent<UnityEngine.UI.Image>();
             _inspectorIcon.preserveAspect = true;
             _inspectorIcon.raycastTarget = false;
 
-            _inspectorInfoText = CreateLabel("Info", topRt, "DART 1-PIP · DMG 1.0 · RNG 3.2", 21, TextAnchor.MiddleLeft, Color.white, 470f);
-            SetLayoutSize(_inspectorInfoText.gameObject, 470f, 44f);
+            _inspectorInfoText = CreateTmpLabel("Info", topRt, "DART 1-PIP  ·  DMG 1.0  ·  RNG 3.2", 19f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            SetLayoutSize(_inspectorInfoText.gameObject, 510f, 44f);
 
             var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
             spacer.transform.SetParent(topRt, false);
@@ -1014,38 +1142,41 @@ namespace MergeDefence.Gameplay.UI
             for (int i = 0; i < 3; i++)
             {
                 TargetingMode mode = modes[i];
-                Button b = CreateGlossyButton($"Target_{modeNames[i]}", topRt, modeNames[i], 18, new Color(0.26f, 0.34f, 0.48f, 1f), 96f, 42f, () =>
+                CreateArcadeButton($"Target_{modeNames[i]}", topRt, modeNames[i], 15f, new Color(0.220f, 0.294f, 0.420f, 1f), 96f, 40f, () =>
                 {
                     if (_dragController != null && gameManager != null)
                     {
                         gameManager.SetTowerTargeting(_dragController.InspectedSlot, mode);
                     }
-                });
-                _targetModeBgs[i] = b.GetComponent<Image>();
+                }, false, out _targetModeFaces[i], out _);
             }
 
-            // Bottom row: 3 Skill Chips (★3 / ★4 / ★5 + live cooldown)
+            // Bottom row: 3 Equal-Width Skill Chips
             var skillRow = new GameObject("SkillRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             skillRow.transform.SetParent(bar, false);
             var skillRt = skillRow.GetComponent<RectTransform>();
             skillRt.anchorMin = new Vector2(0f, 0f);
             skillRt.anchorMax = new Vector2(1f, 0.5f);
-            skillRt.offsetMin = new Vector2(14f, 10f);
-            skillRt.offsetMax = new Vector2(-14f, -2f);
+            skillRt.offsetMin = new Vector2(16f, 10f);
+            skillRt.offsetMax = new Vector2(-16f, -4f);
 
             var skillLayout = skillRow.GetComponent<HorizontalLayoutGroup>();
             skillLayout.spacing = 10f;
             skillLayout.childAlignment = TextAnchor.MiddleCenter;
-            skillLayout.childControlWidth = false;
-            skillLayout.childControlHeight = false;
+            skillLayout.childControlWidth = true;
+            skillLayout.childControlHeight = true;
+            skillLayout.childForceExpandWidth = true;
+            skillLayout.childForceExpandHeight = true;
 
             for (int s = 0; s < 3; s++)
             {
-                RectTransform chip = CreatePanel($"SkillChip_{s}", skillRt, pillSprite, new Color(0.22f, 0.27f, 0.36f, 0.90f));
-                SetLayoutSize(chip.gameObject, 282f, 36f);
-                _skillChipBgs[s] = chip.GetComponent<Image>();
-                _skillChipTexts[s] = CreateLabel("Label", chip, "★3 Skill [LOCKED]", 16, TextAnchor.MiddleCenter, Color.white, 270f);
+                RectTransform chip = CreatePanel($"SkillChip_{s}", skillRt, _cleanRounded, new Color(0.145f, 0.192f, 0.275f, 1f));
+                _skillChipBgs[s] = chip.GetComponent<UnityEngine.UI.Image>();
+                _skillChipBgs[s].raycastTarget = false;
+                _skillChipTexts[s] = CreateTmpLabel("Label", chip, "★3 Skill  [LOCKED]", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
                 StretchFull(_skillChipTexts[s].rectTransform);
+                _skillChipTexts[s].rectTransform.offsetMin = new Vector2(8f, 0f);
+                _skillChipTexts[s].rectTransform.offsetMax = new Vector2(-8f, 0f);
             }
 
             _inspectorObj.SetActive(false);
@@ -1053,23 +1184,21 @@ namespace MergeDefence.Gameplay.UI
 
         private void BuildBottomBar()
         {
-            Sprite barSprite = _catalog != null && _catalog.UiBarFrame != null ? _catalog.UiBarFrame : _fallbackRounded;
-            Sprite cardSprite = _catalog != null && _catalog.UiCardGlossy != null ? _catalog.UiCardGlossy : _fallbackRounded;
-            Sprite dotSprite = _catalog != null && _catalog.PipDot != null ? _catalog.PipDot : _fallbackFlat;
-
-            RectTransform bar = CreatePanel("BottomBar", transform, barSprite, Color.white);
+            // Width = 1920 - 32 = 1888px; inner = 1888 - 28 = 1860px
+            // 5 Cards (5*208 + 4*10 = 1080) + Divider (2 + 20 = 22) + Actions (192 + 10 + 252 + 10 + 294 = 758) => 1860px exact
+            RectTransform bar = CreateFramedPanel("BottomBar", transform, DockBorder, DockFill, 2f, false, out _);
             bar.anchorMin = new Vector2(0f, 0f);
             bar.anchorMax = new Vector2(1f, 0f);
             bar.pivot = new Vector2(0.5f, 0f);
-            bar.offsetMin = new Vector2(14f, 6f);
-            bar.offsetMax = new Vector2(-14f, 156f);
+            bar.offsetMin = new Vector2(16f, 8f);
+            bar.offsetMax = new Vector2(-16f, 146f);
 
             var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(16, 16, 10, 12);
+            layout.padding = new RectOffset(14, 14, 10, 10);
             layout.spacing = 10f;
-            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = false;
-            layout.childControlHeight = true;
+            layout.childControlHeight = false;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
 
@@ -1080,11 +1209,21 @@ namespace MergeDefence.Gameplay.UI
                 TowerType type = (TowerType)i;
                 Color accent = GameSpriteCatalog.GetTowerAccentColor(type);
 
-                RectTransform cardRt = CreatePanel($"PowerUp_{names[i]}", bar, cardSprite, new Color(0.20f, 0.28f, 0.42f, 1f));
-                SetLayoutSize(cardRt.gameObject, 204f, 126f);
-                var btn = cardRt.gameObject.AddComponent<Button>();
+                RectTransform cardRt = CreateFramedPanel(
+                    $"PowerUp_{names[i]}",
+                    bar,
+                    new Color(accent.r, accent.g, accent.b, 0.78f),
+                    new Color(0.129f, 0.188f, 0.286f, 1f),
+                    2f,
+                    false,
+                    out UnityEngine.UI.Image fillImg);
+                SetLayoutSize(cardRt.gameObject, 208f, 116f);
+
+                _powerCardBorders[i] = cardRt.GetComponent<UnityEngine.UI.Image>();
+                _powerCardFills[i] = fillImg;
+
+                var btn = cardRt.gameObject.AddComponent<UnityEngine.UI.Button>();
                 _powerBtns[i] = btn;
-                _powerBtnBgs[i] = cardRt.GetComponent<Image>();
                 btn.onClick.AddListener(() => gameManager?.TryPowerUp(type));
 
                 var juice = cardRt.gameObject.AddComponent<CasualButtonJuice>();
@@ -1100,84 +1239,60 @@ namespace MergeDefence.Gameplay.UI
                     }
                 });
 
-                // Left Tower Icon
-                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                iconGo.transform.SetParent(cardRt, false);
+                // Top colored accent strip inside border
+                RectTransform strip = CreatePanel("AccentStrip", cardRt, _fallbackFlat, accent);
+                strip.anchorMin = new Vector2(0f, 1f);
+                strip.anchorMax = new Vector2(1f, 1f);
+                strip.pivot = new Vector2(0.5f, 1f);
+                strip.offsetMin = new Vector2(4f, -6f);
+                strip.offsetMax = new Vector2(-4f, -2f);
+                strip.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+                // Left Icon Well (72x72)
+                RectTransform well = CreatePanel("IconWell", cardRt, _cleanRounded, WellFill);
+                well.anchorMin = new Vector2(0f, 0.5f);
+                well.anchorMax = new Vector2(0f, 0.5f);
+                well.pivot = new Vector2(0f, 0.5f);
+                well.anchoredPosition = new Vector2(10f, 0f);
+                well.sizeDelta = new Vector2(72f, 72f);
+                well.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                iconGo.transform.SetParent(well, false);
                 var iconRt = iconGo.GetComponent<RectTransform>();
-                iconRt.anchorMin = new Vector2(0f, 0.5f);
-                iconRt.anchorMax = new Vector2(0f, 0.5f);
-                iconRt.pivot = new Vector2(0f, 0.5f);
-                iconRt.anchoredPosition = new Vector2(10f, 2f);
-                iconRt.sizeDelta = new Vector2(72f, 72f);
-                var iconImg = iconGo.GetComponent<Image>();
+                iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRt.sizeDelta = new Vector2(60f, 60f);
+                var iconImg = iconGo.GetComponent<UnityEngine.UI.Image>();
                 iconImg.preserveAspect = true;
                 iconImg.raycastTarget = false;
                 if (_catalog != null) iconImg.sprite = _catalog.GetTowerSprite(type);
 
-                // Name
-                Text title = CreateLabel("Name", cardRt, names[i], 19, TextAnchor.MiddleLeft, accent, 82f);
+                // Tower Name (white crisp Poppins-Bold)
+                TextMeshProUGUI title = CreateTmpLabel("Name", cardRt, names[i], 17f, TextAlignmentOptions.MidlineLeft, Color.white, _uiBoldFont, _uiBoldOutlineMat);
                 title.rectTransform.anchorMin = new Vector2(0f, 1f);
                 title.rectTransform.anchorMax = new Vector2(1f, 1f);
                 title.rectTransform.pivot = new Vector2(0f, 1f);
-                title.rectTransform.offsetMin = new Vector2(88f, -43f);
-                title.rectTransform.offsetMax = new Vector2(-34f, -15f);
+                title.rectTransform.offsetMin = new Vector2(90f, -34f);
+                title.rectTransform.offsetMax = new Vector2(-34f, -10f);
 
-                // Level text
-                Text lvTxt = CreateLabel("Lv", cardRt, "LV.1", 17, TextAnchor.MiddleLeft, Color.white, 70f);
-                lvTxt.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-                lvTxt.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-                lvTxt.rectTransform.pivot = new Vector2(0f, 0.5f);
-                lvTxt.rectTransform.offsetMin = new Vector2(88f, -4f);
-                lvTxt.rectTransform.offsetMax = new Vector2(-10f, 22f);
-                _powerLvTexts[i] = lvTxt;
-
-                // 5 Level Progress Dots
-                var dotsRow = new GameObject("Dots", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-                dotsRow.transform.SetParent(cardRt, false);
-                var dotsRt = dotsRow.GetComponent<RectTransform>();
-                dotsRt.anchorMin = new Vector2(0f, 0.5f);
-                dotsRt.anchorMax = new Vector2(1f, 0.5f);
-                dotsRt.offsetMin = new Vector2(88f, -24f);
-                dotsRt.offsetMax = new Vector2(-10f, -8f);
-                var dhlg = dotsRow.GetComponent<HorizontalLayoutGroup>();
-                dhlg.spacing = 4f;
-                dhlg.childAlignment = TextAnchor.MiddleLeft;
-                dhlg.childControlWidth = false;
-                dhlg.childControlHeight = false;
-
-                for (int d = 0; d < 5; d++)
-                {
-                    var dotGo = new GameObject($"Dot_{d}", typeof(RectTransform), typeof(Image));
-                    dotGo.transform.SetParent(dotsRt, false);
-                    SetLayoutSize(dotGo, 13f, 13f);
-                    var dImg = dotGo.GetComponent<Image>();
-                    dImg.sprite = dotSprite;
-                    dImg.raycastTarget = false;
-                    _powerLvDots[i, d] = dImg;
-                }
-
-                // Cost label
-                Text costTxt = CreateLabel("Cost", cardRt, "100 SP", 20, TextAnchor.MiddleLeft, new Color(0.99f, 0.86f, 0.25f, 1f), 106f);
-                costTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
-                costTxt.rectTransform.anchorMax = new Vector2(1f, 0f);
-                costTxt.rectTransform.pivot = new Vector2(0f, 0f);
-                costTxt.rectTransform.offsetMin = new Vector2(88f, 10f);
-                costTxt.rectTransform.offsetMax = new Vector2(-8f, 38f);
-                _powerCostTexts[i] = costTxt;
-
-                // Top-right '?' Info button for mobile tap tooltip
-                var infoGo = new GameObject("InfoBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+                // Top-right '?' Info chip
+                var infoGo = new GameObject("InfoBtn", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
                 infoGo.transform.SetParent(cardRt, false);
                 var infoRt = infoGo.GetComponent<RectTransform>();
                 infoRt.anchorMin = new Vector2(1f, 1f);
                 infoRt.anchorMax = new Vector2(1f, 1f);
                 infoRt.pivot = new Vector2(1f, 1f);
-                infoRt.anchoredPosition = new Vector2(-6f, -6f);
-                infoRt.sizeDelta = new Vector2(28f, 28f);
-                var infoImg = infoGo.GetComponent<Image>();
-                infoImg.sprite = _catalog != null && _catalog.UiIconInfo != null ? _catalog.UiIconInfo : dotSprite;
-                infoImg.preserveAspect = true;
-                infoGo.GetComponent<Button>().onClick.AddListener(() =>
+                infoRt.anchoredPosition = new Vector2(-8f, -10f);
+                infoRt.sizeDelta = new Vector2(24f, 24f);
+                var infoImg = infoGo.GetComponent<UnityEngine.UI.Image>();
+                infoImg.sprite = _cleanCircle;
+                infoImg.type = UnityEngine.UI.Image.Type.Simple;
+                infoImg.color = new Color(0.20f, 0.28f, 0.42f, 1f);
+                TextMeshProUGUI qTxt = CreateTmpLabel("Q", infoRt, "?", 14f, TextAlignmentOptions.Midline, new Color(0.85f, 0.92f, 1f, 1f), _uiBoldFont, null);
+                StretchFull(qTxt.rectTransform);
+
+                infoGo.GetComponent<UnityEngine.UI.Button>().onClick.AddListener(() =>
                 {
                     if (_pinnedTooltipTower == type && _tooltipObj.activeSelf)
                     {
@@ -1189,172 +1304,294 @@ namespace MergeDefence.Gameplay.UI
                         ShowTowerTooltip(type);
                     }
                 });
+
+                // LV.X label
+                TextMeshProUGUI lvTxt = CreateTmpLabel("Lv", cardRt, "LV.1", 14f, TextAlignmentOptions.MidlineLeft, new Color(0.796f, 0.835f, 0.882f, 1f), _uiBoldFont, null);
+                lvTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
+                lvTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+                lvTxt.rectTransform.offsetMin = new Vector2(90f, -56f);
+                lvTxt.rectTransform.offsetMax = new Vector2(-10f, -36f);
+                _powerLvTexts[i] = lvTxt;
+
+                // 5 Segmented Level Bars
+                var barsRow = new GameObject("LvBars", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+                barsRow.transform.SetParent(cardRt, false);
+                var barsRt = barsRow.GetComponent<RectTransform>();
+                barsRt.anchorMin = new Vector2(0f, 1f);
+                barsRt.anchorMax = new Vector2(1f, 1f);
+                barsRt.offsetMin = new Vector2(90f, -68f);
+                barsRt.offsetMax = new Vector2(-10f, -58f);
+                var dhlg = barsRow.GetComponent<HorizontalLayoutGroup>();
+                dhlg.spacing = 3f;
+                dhlg.childAlignment = TextAnchor.MiddleLeft;
+                dhlg.childControlWidth = false;
+                dhlg.childControlHeight = false;
+                dhlg.childForceExpandWidth = false;
+                dhlg.childForceExpandHeight = false;
+
+                for (int d = 0; d < 5; d++)
+                {
+                    var segGo = new GameObject($"Bar_{d}", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    segGo.transform.SetParent(barsRt, false);
+                    SetLayoutSize(segGo, 18f, 6f);
+                    var bImg = segGo.GetComponent<UnityEngine.UI.Image>();
+                    bImg.sprite = _cleanCapsule;
+                    bImg.type = UnityEngine.UI.Image.Type.Simple;
+                    bImg.raycastTarget = false;
+                    _powerLvBars[i, d] = bImg;
+                }
+
+                // Cost Pill Well
+                RectTransform costWell = CreatePanel("CostWell", cardRt, _cleanCapsule, WellFill);
+                costWell.anchorMin = new Vector2(0f, 0f);
+                costWell.anchorMax = new Vector2(1f, 0f);
+                costWell.offsetMin = new Vector2(90f, 10f);
+                costWell.offsetMax = new Vector2(-10f, 36f);
+                costWell.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+                TextMeshProUGUI costTxt = CreateTmpLabel("Cost", costWell, "100 SP", 15f, TextAlignmentOptions.Midline, new Color(0.992f, 0.878f, 0.278f, 1f), _uiBoldFont, null);
+                StretchFull(costTxt.rectTransform);
+                _powerCostTexts[i] = costTxt;
             }
 
-            var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
-            spacer.transform.SetParent(bar, false);
-            spacer.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            // Crisp Vertical Divider (2x84)
+            RectTransform divider = CreatePanel("Divider", bar, _fallbackFlat, DockBorder);
+            SetLayoutSize(divider.gameObject, 2f, 84f);
+            divider.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-            // Shuffle Button with icon
-            _shuffleBtn = CreateGlossyButton("ShuffleBtn", bar, "SHUFFLE\n15 SP", 19, new Color(0.12f, 0.64f, 0.94f, 1f), 178f, 126f,
-                () => gameManager?.TryShuffle(),
+            // 1. Shuffle Arcade Button (192x116)
+            _shuffleBtn = CreateArcadeButton("ShuffleBtn", bar, string.Empty, 16f, new Color(0.055f, 0.647f, 0.914f, 1f), 192f, 116f,
+                () => gameManager?.TryShuffle(), false, out _shuffleBtnFace, out _,
                 hovered =>
                 {
                     if (hovered)
-                        ShowActionTooltip("BOARD SHUFFLE", "PREP ONLY", new Color(0.12f, 0.64f, 0.94f, 1f),
+                        ShowActionTooltip("BOARD SHUFFLE", "PREP ONLY", new Color(0.055f, 0.647f, 0.914f, 1f),
                             "Randomly shuffles all towers across the 16 grid slots. Cost resets to 15 SP after each wave!");
                     else if (!_pinnedTooltipTower.HasValue)
                         HideTooltip();
                 });
-            _shuffleBtnBg = _shuffleBtn.GetComponent<Image>();
-            _shuffleText = _shuffleBtn.GetComponentInChildren<Text>();
-            _shuffleText.rectTransform.offsetMin = new Vector2(44f, 6f);
-            _shuffleText.rectTransform.offsetMax = new Vector2(-8f, -6f);
+
+            var shTop = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            shTop.transform.SetParent(_shuffleBtnFace.transform, false);
+            var shTopRt = shTop.GetComponent<RectTransform>();
+            shTopRt.anchorMin = new Vector2(0f, 0.58f);
+            shTopRt.anchorMax = new Vector2(1f, 0.92f);
+            shTopRt.offsetMin = new Vector2(8f, 0f);
+            shTopRt.offsetMax = new Vector2(-8f, 0f);
+            var shTopHlg = shTop.GetComponent<HorizontalLayoutGroup>();
+            shTopHlg.spacing = 6f;
+            shTopHlg.childAlignment = TextAnchor.MiddleCenter;
+            shTopHlg.childControlWidth = false;
+            shTopHlg.childControlHeight = false;
+            shTopHlg.childForceExpandWidth = false;
+            shTopHlg.childForceExpandHeight = false;
+
             if (_catalog != null && _catalog.UiIconShuffle != null)
             {
-                var shIcon = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                shIcon.transform.SetParent(_shuffleBtn.transform, false);
-                var shRt = shIcon.GetComponent<RectTransform>();
-                shRt.anchorMin = new Vector2(0f, 0.5f);
-                shRt.anchorMax = new Vector2(0f, 0.5f);
-                shRt.pivot = new Vector2(0f, 0.5f);
-                shRt.anchoredPosition = new Vector2(12f, 2f);
-                shRt.sizeDelta = new Vector2(36f, 36f);
-                var shImg = shIcon.GetComponent<Image>();
+                var shIcon = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                shIcon.transform.SetParent(shTopRt, false);
+                SetLayoutSize(shIcon, 22f, 22f);
+                var shImg = shIcon.GetComponent<UnityEngine.UI.Image>();
                 shImg.sprite = _catalog.UiIconShuffle;
                 shImg.preserveAspect = true;
                 shImg.raycastTarget = false;
             }
 
-            // Next Wave Button
-            _nextWaveBtn = CreateGlossyButton("NextWaveBtn", bar, "START W1", 25, new Color(0.16f, 0.78f, 0.38f, 1f), 206f, 126f,
-                () => gameManager?.StartNextWave(),
+            TextMeshProUGUI shTitle = CreateTmpLabel("Title", shTopRt, "SHUFFLE", 16f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            SetLayoutSize(shTitle.gameObject, 92f, 26f);
+
+            RectTransform shCostPill = CreatePanel("CostPill", _shuffleBtnFace.transform, _cleanCapsule, new Color(0f, 0f, 0f, 0.25f));
+            shCostPill.anchorMin = new Vector2(0.16f, 0.30f);
+            shCostPill.anchorMax = new Vector2(0.84f, 0.56f);
+            shCostPill.offsetMin = Vector2.zero;
+            shCostPill.offsetMax = Vector2.zero;
+            shCostPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            _shuffleCostText = CreateTmpLabel("Cost", shCostPill, "15 SP", 16f, TextAlignmentOptions.Midline, new Color(0.996f, 0.941f, 0.541f, 1f), _uiBoldFont, null);
+            StretchFull(_shuffleCostText.rectTransform);
+
+            _shuffleSubText = CreateTmpLabel("Sub", _shuffleBtnFace.transform, "REROLL BOARD", 13f, TextAlignmentOptions.Midline, new Color(0.878f, 0.949f, 1f, 1f), _uiSemiFont, null);
+            _shuffleSubText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+            _shuffleSubText.rectTransform.anchorMax = new Vector2(1f, 0.28f);
+            _shuffleSubText.rectTransform.offsetMin = Vector2.zero;
+            _shuffleSubText.rectTransform.offsetMax = Vector2.zero;
+
+            // 2. Next Wave Arcade Button (252x116)
+            _nextWaveBtn = CreateArcadeButton("NextWaveBtn", bar, string.Empty, 28f, new Color(0.086f, 0.639f, 0.290f, 1f), 252f, 116f,
+                () => gameManager?.StartNextWave(), true, out _nextWaveBtnFace, out _,
                 hovered =>
                 {
                     if (hovered)
-                        ShowActionTooltip("START NEXT WAVE", "WAVE", new Color(0.16f, 0.78f, 0.38f, 1f),
+                        ShowActionTooltip("START NEXT WAVE", "WAVE", new Color(0.086f, 0.639f, 0.290f, 1f),
                             "Launches the next balloon wave! Towers stay fixed during combat; clear the wave to unlock free relocation.");
                     else if (!_pinnedTooltipTower.HasValue)
                         HideTooltip();
                 });
-            _nextWaveBtnBg = _nextWaveBtn.GetComponent<Image>();
-            _nextWaveText = _nextWaveBtn.GetComponentInChildren<Text>();
 
-            // Big Summon Button
-            Sprite btnSprite = _catalog != null && _catalog.UiBtnGlossy != null ? _catalog.UiBtnGlossy : _fallbackRounded;
-            RectTransform sumRt = CreatePanel("SummonBtn", bar, btnSprite, new Color(0.98f, 0.58f, 0.10f, 1f));
-            SetLayoutSize(sumRt.gameObject, 244f, 126f);
-            _summonBtn = sumRt.gameObject.AddComponent<Button>();
-            _summonBtnBg = sumRt.GetComponent<Image>();
-            _summonBtn.onClick.AddListener(() => gameManager?.TrySummon());
-            sumRt.gameObject.AddComponent<CasualButtonJuice>().Configure(hovered =>
-            {
-                if (hovered)
-                    ShowActionTooltip("SUMMON TOWER", "1-PIP", new Color(0.98f, 0.58f, 0.10f, 1f),
-                        "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to 3/4/5-Pip Skills & 7★!");
-                else if (!_pinnedTooltipTower.HasValue)
-                    HideTooltip();
-            });
+            _nextWaveTitleText = CreateTmpLabel("WaveTitle", _nextWaveBtnFace.transform, "START W1", 28f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _nextWaveTitleText.rectTransform.anchorMin = new Vector2(0f, 0.36f);
+            _nextWaveTitleText.rectTransform.anchorMax = new Vector2(1f, 0.90f);
+            _nextWaveTitleText.rectTransform.offsetMin = new Vector2(8f, 0f);
+            _nextWaveTitleText.rectTransform.offsetMax = new Vector2(-8f, 0f);
 
-            Text sumTitle = CreateLabel("SumTitle", sumRt, "SUMMON", 28, TextAnchor.MiddleCenter, Color.white, 224f);
-            sumTitle.rectTransform.anchorMin = new Vector2(0f, 0.46f);
-            sumTitle.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            _nextWaveSubText = CreateTmpLabel("WaveSub", _nextWaveBtnFace.transform, "LAUNCH WAVE", 13f, TextAlignmentOptions.Midline, new Color(0.863f, 0.988f, 0.906f, 1f), _uiSemiFont, null);
+            _nextWaveSubText.rectTransform.anchorMin = new Vector2(0f, 0.08f);
+            _nextWaveSubText.rectTransform.anchorMax = new Vector2(1f, 0.34f);
+            _nextWaveSubText.rectTransform.offsetMin = new Vector2(8f, 0f);
+            _nextWaveSubText.rectTransform.offsetMax = new Vector2(-8f, 0f);
+
+            // 3. Hero Summon Arcade Button (294x116)
+            _summonBtn = CreateArcadeButton("SummonBtn", bar, string.Empty, 31f, new Color(0.961f, 0.620f, 0.043f, 1f), 294f, 116f,
+                () => gameManager?.TrySummon(), true, out _summonBtnFace, out _,
+                hovered =>
+                {
+                    if (hovered)
+                        ShowActionTooltip("SUMMON TOWER", "1-PIP", new Color(0.961f, 0.620f, 0.043f, 1f),
+                            "Spawns 1 random 1-Pip tower on an open slot. Drag matching towers together to merge up to ★3/4/5 Skills & ★7!");
+                    else if (!_pinnedTooltipTower.HasValue)
+                        HideTooltip();
+                });
+
+            TextMeshProUGUI sumTitle = CreateTmpLabel("SumTitle", _summonBtnFace.transform, "SUMMON", 31f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            sumTitle.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+            sumTitle.rectTransform.anchorMax = new Vector2(1f, 0.94f);
             sumTitle.rectTransform.offsetMin = Vector2.zero;
             sumTitle.rectTransform.offsetMax = Vector2.zero;
 
-            _summonCostText = CreateLabel("SumCost", sumRt, "10 SP", 25, TextAnchor.MiddleCenter, new Color(1f, 0.96f, 0.75f, 1f), 224f);
-            _summonCostText.rectTransform.anchorMin = new Vector2(0f, 0.08f);
-            _summonCostText.rectTransform.anchorMax = new Vector2(1f, 0.48f);
-            _summonCostText.rectTransform.offsetMin = Vector2.zero;
-            _summonCostText.rectTransform.offsetMax = Vector2.zero;
+            RectTransform sumPill = CreatePanel("CostCapsule", _summonBtnFace.transform, _cleanCapsule, new Color(0.28f, 0.14f, 0.02f, 0.48f));
+            sumPill.anchorMin = new Vector2(0.18f, 0.10f);
+            sumPill.anchorMax = new Vector2(0.82f, 0.42f);
+            sumPill.offsetMin = Vector2.zero;
+            sumPill.offsetMax = Vector2.zero;
+            sumPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            var sumCostHlg = sumPill.gameObject.AddComponent<HorizontalLayoutGroup>();
+            sumCostHlg.spacing = 6f;
+            sumCostHlg.childAlignment = TextAnchor.MiddleCenter;
+            sumCostHlg.childControlWidth = false;
+            sumCostHlg.childControlHeight = false;
+            sumCostHlg.childForceExpandWidth = false;
+            sumCostHlg.childForceExpandHeight = false;
+
+            if (_catalog != null && _catalog.UiIconCoin != null)
+            {
+                var coinGo = new GameObject("Coin", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                coinGo.transform.SetParent(sumPill, false);
+                SetLayoutSize(coinGo, 22f, 22f);
+                var coinImg = coinGo.GetComponent<UnityEngine.UI.Image>();
+                coinImg.sprite = _catalog.UiIconCoin;
+                coinImg.preserveAspect = true;
+                coinImg.raycastTarget = false;
+            }
+
+            _summonCostText = CreateTmpLabel("SumCost", sumPill, "10 SP", 21f, TextAlignmentOptions.MidlineLeft, new Color(0.996f, 0.941f, 0.541f, 1f), _displayFont, _displayOutlineMat);
+            SetLayoutSize(_summonCostText.gameObject, 78f, 30f);
         }
 
         private void BuildTooltipPopup()
         {
-            Sprite creamSprite = _catalog != null && _catalog.UiPanelCream != null ? _catalog.UiPanelCream : _fallbackRounded;
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-
-            RectTransform card = CreatePanel("TooltipCard", transform, creamSprite, Color.white);
+            RectTransform card = CreateFramedPanel("TooltipCard", transform, CreamBorder, CreamFill, 3f, false, out UnityEngine.UI.Image cardFill);
             card.anchorMin = new Vector2(0.5f, 0f);
             card.anchorMax = new Vector2(0.5f, 0f);
             card.pivot = new Vector2(0.5f, 0f);
-            card.anchoredPosition = new Vector2(0f, 166f);
-            card.sizeDelta = new Vector2(820f, 250f);
+            card.anchoredPosition = new Vector2(0f, 156f);
+            card.sizeDelta = new Vector2(840f, 274f);
+            _tooltipCardRt = card;
 
             var cg = card.gameObject.AddComponent<CanvasGroup>();
             cg.blocksRaycasts = false;
             cg.interactable = false;
-            card.GetComponent<Image>().raycastTarget = false;
+            card.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            cardFill.raycastTarget = false;
 
-            // Header Row
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            // Header Icon + Title + Role Capsule
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             iconGo.transform.SetParent(card, false);
             var iconRt = iconGo.GetComponent<RectTransform>();
             iconRt.anchorMin = new Vector2(0f, 1f);
             iconRt.anchorMax = new Vector2(0f, 1f);
             iconRt.pivot = new Vector2(0f, 1f);
             iconRt.anchoredPosition = new Vector2(22f, -18f);
-            iconRt.sizeDelta = new Vector2(56f, 56f);
-            _tooltipIcon = iconGo.GetComponent<Image>();
+            iconRt.sizeDelta = new Vector2(54f, 54f);
+            _tooltipIcon = iconGo.GetComponent<UnityEngine.UI.Image>();
             _tooltipIcon.preserveAspect = true;
             _tooltipIcon.raycastTarget = false;
 
-            _tooltipTitleText = CreateDarkLabel("Title", card, "DART TOWER", 28, TextAnchor.MiddleLeft, InkDark, 320f);
+            _tooltipTitleText = CreateTmpLabel("Title", card, "DART TOWER", 26f, TextAlignmentOptions.MidlineLeft, InkDark, _displayFont, null);
             _tooltipTitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _tooltipTitleText.rectTransform.anchorMax = new Vector2(0f, 1f);
             _tooltipTitleText.rectTransform.pivot = new Vector2(0f, 1f);
-            _tooltipTitleText.rectTransform.anchoredPosition = new Vector2(88f, -18f);
-            _tooltipTitleText.rectTransform.sizeDelta = new Vector2(320f, 40f);
+            _tooltipTitleText.rectTransform.anchoredPosition = new Vector2(88f, -16f);
+            _tooltipTitleText.rectTransform.sizeDelta = new Vector2(360f, 36f);
 
-            RectTransform roleRt = CreatePanel("RoleBadge", card, pillSprite, new Color(0.23f, 0.51f, 0.96f, 1f));
+            RectTransform roleRt = CreatePanel("RoleBadge", card, _cleanCapsule, new Color(0.23f, 0.51f, 0.96f, 1f));
             roleRt.anchorMin = new Vector2(1f, 1f);
             roleRt.anchorMax = new Vector2(1f, 1f);
             roleRt.pivot = new Vector2(1f, 1f);
             roleRt.anchoredPosition = new Vector2(-22f, -20f);
-            roleRt.sizeDelta = new Vector2(180f, 36f);
-            roleRt.GetComponent<Image>().raycastTarget = false;
-            _tooltipRoleBg = roleRt.GetComponent<Image>();
-            _tooltipRoleText = CreateLabel("RoleText", roleRt, "FAST DPS", 18, TextAnchor.MiddleCenter, Color.white, 170f);
+            roleRt.sizeDelta = new Vector2(180f, 34f);
+            roleRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            _tooltipRoleBg = roleRt.GetComponent<UnityEngine.UI.Image>();
+            _tooltipRoleText = CreateTmpLabel("RoleText", roleRt, "FAST DPS", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
             StretchFull(_tooltipRoleText.rectTransform);
 
-            _tooltipStatsText = CreateDarkLabel("Stats", card, "LV.1 -> LV.2", 18, TextAnchor.MiddleLeft, InkMuted, 700f);
+            _tooltipStatsText = CreateTmpLabel("Stats", card, "LV.1 -> LV.2", 16f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
             _tooltipStatsText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _tooltipStatsText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _tooltipStatsText.rectTransform.pivot = new Vector2(0f, 1f);
-            _tooltipStatsText.rectTransform.offsetMin = new Vector2(88f, -84f);
-            _tooltipStatsText.rectTransform.offsetMax = new Vector2(-22f, -54f);
+            _tooltipStatsText.rectTransform.offsetMin = new Vector2(88f, -78f);
+            _tooltipStatsText.rectTransform.offsetMax = new Vector2(-22f, -52f);
 
-            // 3 Skill Rows
+            // Subtle Horizontal Divider
+            RectTransform hDiv = CreatePanel("HDiv", card, _fallbackFlat, new Color(0.886f, 0.910f, 0.941f, 1f));
+            hDiv.anchorMin = new Vector2(0f, 1f);
+            hDiv.anchorMax = new Vector2(1f, 1f);
+            hDiv.offsetMin = new Vector2(22f, -90f);
+            hDiv.offsetMax = new Vector2(-22f, -89f);
+            hDiv.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            // Skill Rows Container (VerticalLayoutGroup)
+            var skillsBox = new GameObject("SkillsBox", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            skillsBox.transform.SetParent(card, false);
+            var sbRt = skillsBox.GetComponent<RectTransform>();
+            sbRt.anchorMin = new Vector2(0f, 0f);
+            sbRt.anchorMax = new Vector2(1f, 1f);
+            sbRt.offsetMin = new Vector2(22f, 20f);
+            sbRt.offsetMax = new Vector2(-22f, -102f);
+            var sbVlg = skillsBox.GetComponent<VerticalLayoutGroup>();
+            sbVlg.spacing = 6f;
+            sbVlg.childControlWidth = true;
+            sbVlg.childControlHeight = false;
+            sbVlg.childForceExpandWidth = true;
+            sbVlg.childForceExpandHeight = false;
+
             for (int i = 0; i < 3; i++)
             {
-                var rowGo = new GameObject($"SkillRow_{i}", typeof(RectTransform));
-                rowGo.transform.SetParent(card, false);
+                var rowGo = new GameObject($"SkillRow_{i}", typeof(RectTransform), typeof(LayoutElement));
+                rowGo.transform.SetParent(sbRt, false);
+                var le = rowGo.GetComponent<LayoutElement>();
+                le.preferredHeight = 42f;
+                le.minHeight = 42f;
                 var rowRt = rowGo.GetComponent<RectTransform>();
-                rowRt.anchorMin = new Vector2(0f, 1f);
-                rowRt.anchorMax = new Vector2(1f, 1f);
-                rowRt.pivot = new Vector2(0.5f, 1f);
-                rowRt.offsetMin = new Vector2(22f, -132f - i * 44f);
-                rowRt.offsetMax = new Vector2(-22f, -92f - i * 44f);
+                rowRt.sizeDelta = new Vector2(796f, 42f);
                 _tooltipSkillRows[i] = rowGo;
 
-                RectTransform badgeRt = CreatePanel("Badge", rowRt, pillSprite, new Color(0.22f, 0.72f, 0.38f, 1f));
+                RectTransform badgeRt = CreatePanel("Badge", rowRt, _cleanCapsule, new Color(0.13f, 0.68f, 0.36f, 1f));
                 badgeRt.anchorMin = new Vector2(0f, 0.5f);
                 badgeRt.anchorMax = new Vector2(0f, 0.5f);
                 badgeRt.pivot = new Vector2(0f, 0.5f);
                 badgeRt.anchoredPosition = Vector2.zero;
-                badgeRt.sizeDelta = new Vector2(64f, 34f);
-                badgeRt.GetComponent<Image>().raycastTarget = false;
-                _tooltipSkillBadges[i] = badgeRt.GetComponent<Image>();
-                _tooltipSkillBadgeTexts[i] = CreateLabel("Star", badgeRt, $"★{i + 3}", 18, TextAnchor.MiddleCenter, Color.white, 60f);
+                badgeRt.sizeDelta = new Vector2(62f, 30f);
+                badgeRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                _tooltipSkillBadges[i] = badgeRt.GetComponent<UnityEngine.UI.Image>();
+                _tooltipSkillBadgeTexts[i] = CreateTmpLabel("Star", badgeRt, $"★{i + 3}", 15f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
                 StretchFull(_tooltipSkillBadgeTexts[i].rectTransform);
 
-                _tooltipSkillNameTexts[i] = CreateDarkLabel("SkillName", rowRt, "Skill Name (6.0s)", 19, TextAnchor.MiddleLeft, InkDark, 290f);
+                _tooltipSkillNameTexts[i] = CreateTmpLabel("SkillName", rowRt, "Skill Name (6.0s)", 16f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
                 _tooltipSkillNameTexts[i].rectTransform.anchorMin = new Vector2(0f, 0f);
                 _tooltipSkillNameTexts[i].rectTransform.anchorMax = new Vector2(0f, 1f);
                 _tooltipSkillNameTexts[i].rectTransform.offsetMin = new Vector2(76f, 0f);
-                _tooltipSkillNameTexts[i].rectTransform.offsetMax = new Vector2(365f, 0f);
+                _tooltipSkillNameTexts[i].rectTransform.offsetMax = new Vector2(360f, 0f);
 
-                _tooltipSkillDescTexts[i] = CreateDarkLabel("SkillDesc", rowRt, "Description", 17, TextAnchor.MiddleLeft, InkMuted, 400f);
+                _tooltipSkillDescTexts[i] = CreateTmpLabel("SkillDesc", rowRt, "Description", 15f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
                 _tooltipSkillDescTexts[i].rectTransform.anchorMin = new Vector2(0f, 0f);
                 _tooltipSkillDescTexts[i].rectTransform.anchorMax = new Vector2(1f, 1f);
                 _tooltipSkillDescTexts[i].rectTransform.offsetMin = new Vector2(372f, 0f);
@@ -1362,11 +1599,12 @@ namespace MergeDefence.Gameplay.UI
             }
 
             // Action button description fallback
-            _tooltipActionDescText = CreateDarkLabel("ActionDesc", card, "", 22, TextAnchor.UpperLeft, InkMuted, 760f);
+            _tooltipActionDescText = CreateTmpLabel("ActionDesc", card, string.Empty, 19f, TextAlignmentOptions.TopLeft, InkMuted, _uiSemiFont, null);
+            _tooltipActionDescText.textWrappingMode = TextWrappingModes.Normal;
             _tooltipActionDescText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _tooltipActionDescText.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _tooltipActionDescText.rectTransform.offsetMin = new Vector2(26f, 24f);
-            _tooltipActionDescText.rectTransform.offsetMax = new Vector2(-26f, -72f);
+            _tooltipActionDescText.rectTransform.offsetMin = new Vector2(24f, 22f);
+            _tooltipActionDescText.rectTransform.offsetMax = new Vector2(-24f, -104f);
             _tooltipActionDescText.gameObject.SetActive(false);
 
             _tooltipObj = card.gameObject;
@@ -1375,16 +1613,16 @@ namespace MergeDefence.Gameplay.UI
 
         private void BuildToastBanner()
         {
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-            RectTransform rt = CreatePanel("ToastBanner", transform, pillSprite, new Color(0.08f, 0.12f, 0.20f, 0.92f));
+            RectTransform rt = CreateFramedPanel("ToastBanner", transform, DockBorder, new Color(0.059f, 0.090f, 0.165f, 0.94f), 1.5f, true, out UnityEngine.UI.Image fillImg);
             rt.anchorMin = new Vector2(0.5f, 1f);
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -96f);
-            rt.sizeDelta = new Vector2(720f, 48f);
-            rt.GetComponent<Image>().raycastTarget = false;
+            rt.anchoredPosition = new Vector2(0f, -88f);
+            rt.sizeDelta = new Vector2(720f, 46f);
+            rt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            fillImg.raycastTarget = false;
             _toastRect = rt;
-            _toastText = CreateLabel("ToastText", rt, "", 23, TextAnchor.MiddleCenter, Color.white, 700f);
+            _toastText = CreateTmpLabel("ToastText", rt, string.Empty, 18f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
             StretchFull(_toastText.rectTransform);
             _toastObj = rt.gameObject;
             _toastObj.SetActive(false);
@@ -1394,34 +1632,33 @@ namespace MergeDefence.Gameplay.UI
         {
             RectTransform rt = CreatePanel("DamageVignette", transform, _fallbackFlat, new Color(0.92f, 0.14f, 0.18f, 0f));
             StretchFull(rt);
-            _damageVignetteImg = rt.GetComponent<Image>();
+            _damageVignetteImg = rt.GetComponent<UnityEngine.UI.Image>();
             _damageVignetteImg.raycastTarget = false;
             rt.gameObject.SetActive(false);
         }
 
         private void BuildMilestoneBanner()
         {
-            Sprite barSprite = _catalog != null && _catalog.UiBarFrame != null ? _catalog.UiBarFrame : _fallbackRounded;
-            RectTransform rt = CreatePanel("MilestoneBanner", transform, barSprite, new Color(0.10f, 0.15f, 0.24f, 0.95f));
+            RectTransform rt = CreateFramedPanel("MilestoneBanner", transform, CreamBorder, new Color(0.067f, 0.102f, 0.165f, 0.96f), 2f, false, out UnityEngine.UI.Image fillImg);
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, 185f);
-            rt.sizeDelta = new Vector2(540f, 94f);
-            rt.GetComponent<Image>().raycastTarget = false;
+            rt.anchoredPosition = new Vector2(0f, 175f);
+            rt.sizeDelta = new Vector2(560f, 96f);
+            rt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            fillImg.raycastTarget = false;
 
             _milestoneRt = rt;
-            _milestoneBg = rt.GetComponent<Image>();
             _milestoneCg = rt.gameObject.AddComponent<CanvasGroup>();
             _milestoneCg.blocksRaycasts = false;
             _milestoneCg.interactable = false;
 
-            _milestoneTitleText = CreateLabel("Title", rt, "BOSS WAVE!", 30, TextAnchor.MiddleCenter, new Color(0.99f, 0.84f, 0.22f, 1f), 500f);
+            _milestoneTitleText = CreateTmpLabel("Title", rt, "BOSS WAVE!", 32f, TextAlignmentOptions.Midline, new Color(0.99f, 0.84f, 0.22f, 1f), _displayFont, _displayOutlineMat);
             _milestoneTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
             _milestoneTitleText.rectTransform.anchorMax = new Vector2(1f, 0.92f);
             _milestoneTitleText.rectTransform.offsetMin = new Vector2(16f, 0f);
             _milestoneTitleText.rectTransform.offsetMax = new Vector2(-16f, 0f);
 
-            _milestoneSubText = CreateLabel("Sub", rt, "HOLD THE PRIME CORNERS!", 17, TextAnchor.MiddleCenter, new Color(0.86f, 0.92f, 0.99f, 1f), 500f);
+            _milestoneSubText = CreateTmpLabel("Sub", rt, "HOLD THE PRIME CORNERS!", 16f, TextAlignmentOptions.Midline, new Color(0.86f, 0.92f, 0.99f, 1f), _uiSemiFont, null);
             _milestoneSubText.rectTransform.anchorMin = new Vector2(0f, 0.10f);
             _milestoneSubText.rectTransform.anchorMax = new Vector2(1f, 0.46f);
             _milestoneSubText.rectTransform.offsetMin = new Vector2(16f, 0f);
@@ -1433,115 +1670,141 @@ namespace MergeDefence.Gameplay.UI
 
         private void BuildTitleOverlay()
         {
-            Sprite creamSprite = _catalog != null && _catalog.UiPanelCream != null ? _catalog.UiPanelCream : _fallbackRounded;
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-
-            RectTransform bg = CreatePanel("TitleOverlay", transform, _fallbackFlat, new Color(0.04f, 0.07f, 0.12f, 0.72f));
+            RectTransform bg = CreatePanel("TitleOverlay", transform, _fallbackFlat, new Color(0.035f, 0.060f, 0.110f, 0.74f));
             StretchFull(bg);
             _titleOverlay = bg.gameObject;
 
-            RectTransform card = CreatePanel("TitleCard", bg, creamSprite, Color.white);
-            card.anchorMin = new Vector2(0.5f, 0.5f);
-            card.anchorMax = new Vector2(0.5f, 0.5f);
-            card.sizeDelta = new Vector2(1060f, 610f);
-            _titleCardRt = card;
-            _titleCg = card.gameObject.AddComponent<CanvasGroup>();
+            var cardRootGo = new GameObject("TitleCard", typeof(RectTransform), typeof(CanvasGroup));
+            cardRootGo.transform.SetParent(bg, false);
+            var cardRoot = cardRootGo.GetComponent<RectTransform>();
+            cardRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            cardRoot.sizeDelta = new Vector2(1120f, 650f);
+            _titleCardRt = cardRoot;
+            _titleCg = cardRootGo.GetComponent<CanvasGroup>();
 
-            // Left Header Zone: Brand Title + Subtitle (non-crowded)
-            Text title = CreateLabel("TitleText", card, "DICE POP DEFENSE", 34, TextAnchor.MiddleLeft, new Color(0.98f, 0.65f, 0.06f, 1f), 420f);
+            // Soft drop shadow behind framed TitleCard
+            RectTransform cardShadow = CreatePanel("CardShadow", cardRoot, _cleanRounded, new Color(0.02f, 0.04f, 0.08f, 0.45f));
+            cardShadow.anchorMin = Vector2.zero;
+            cardShadow.anchorMax = Vector2.one;
+            cardShadow.offsetMin = new Vector2(8f, -10f);
+            cardShadow.offsetMax = new Vector2(8f, -10f);
+            cardShadow.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            RectTransform card = CreateFramedPanel("TitleCardPanel", cardRoot, CreamBorder, CreamFill, 4f, false, out _);
+            StretchFull(card);
+
+            // Header Left: Display Title + Core Fun One-Liner Subtitle
+            TextMeshProUGUI title = CreateTmpLabel("TitleText", card, "DICE POP DEFENSE", 40f, TextAlignmentOptions.MidlineLeft, new Color(0.961f, 0.620f, 0.043f, 1f), _displayFont, _displayOutlineMat);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(0f, 1f);
             title.rectTransform.pivot = new Vector2(0f, 1f);
-            title.rectTransform.anchoredPosition = new Vector2(30f, -15f);
-            title.rectTransform.sizeDelta = new Vector2(420f, 40f);
+            title.rectTransform.anchoredPosition = new Vector2(28f, -12f);
+            title.rectTransform.sizeDelta = new Vector2(680f, 54f);
 
-            Text sub = CreateDarkLabel("Subtitle", card, "LIVE LEADERBOARD · MERGE & DEFEND W1-60", 14, TextAnchor.MiddleLeft, InkMuted, 420f);
+            TextMeshProUGUI sub = CreateTmpLabel("Subtitle", card, "MERGE DICE FOR ★SKILLS  ·  REPOSITION ON ★PRIME SLOTS", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
             sub.rectTransform.anchorMin = new Vector2(0f, 1f);
             sub.rectTransform.anchorMax = new Vector2(0f, 1f);
             sub.rectTransform.pivot = new Vector2(0f, 1f);
-            sub.rectTransform.anchoredPosition = new Vector2(32f, -56f);
-            sub.rectTransform.sizeDelta = new Vector2(420f, 22f);
+            sub.rectTransform.anchoredPosition = new Vector2(30f, -66f);
+            sub.rectTransform.sizeDelta = new Vector2(680f, 24f);
 
-            // Center-Right Showcase Pill of all 5 Nano Banana Towers
-            RectTransform scWrap = CreatePanel("TowerShowcasePill", card, pillSprite, new Color(0.90f, 0.94f, 0.98f, 1f));
-            scWrap.anchorMin = new Vector2(0.5f, 1f);
-            scWrap.anchorMax = new Vector2(0.5f, 1f);
-            scWrap.pivot = new Vector2(0.5f, 1f);
-            scWrap.anchoredPosition = new Vector2(40f, -18f);
-            scWrap.sizeDelta = new Vector2(236f, 52f);
-            scWrap.GetComponent<Image>().raycastTarget = false;
+            // Header Right: Live Status Capsule + Refresh Arcade Button
+            var hdrRight = new GameObject("HeaderRight", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            hdrRight.transform.SetParent(card, false);
+            var hrRt = hdrRight.GetComponent<RectTransform>();
+            hrRt.anchorMin = new Vector2(1f, 1f);
+            hrRt.anchorMax = new Vector2(1f, 1f);
+            hrRt.pivot = new Vector2(1f, 1f);
+            hrRt.anchoredPosition = new Vector2(-28f, -26f);
+            hrRt.sizeDelta = new Vector2(290f, 40f);
+            var hrHlg = hdrRight.GetComponent<HorizontalLayoutGroup>();
+            hrHlg.spacing = 10f;
+            hrHlg.childAlignment = TextAnchor.MiddleRight;
+            hrHlg.childControlWidth = false;
+            hrHlg.childControlHeight = false;
+            hrHlg.childForceExpandWidth = false;
+            hrHlg.childForceExpandHeight = false;
 
-            var scLayout = scWrap.gameObject.AddComponent<HorizontalLayoutGroup>();
-            scLayout.padding = new RectOffset(10, 10, 4, 4);
-            scLayout.spacing = 6f;
-            scLayout.childAlignment = TextAnchor.MiddleCenter;
-            scLayout.childControlWidth = false;
-            scLayout.childControlHeight = false;
-
-            for (int i = 0; i < 5; i++)
-            {
-                var tGo = new GameObject($"Showcase_{i}", typeof(RectTransform), typeof(Image));
-                tGo.transform.SetParent(scWrap, false);
-                SetLayoutSize(tGo, 38f, 38f);
-                var img = tGo.GetComponent<Image>();
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-                if (_catalog != null) img.sprite = _catalog.GetTowerSprite((TowerType)i);
-            }
-
-            // Far-Right Online Status Pill & Refresh Button
-            RectTransform statusRt = CreatePanel("StatusPill", card, pillSprite, new Color(0.18f, 0.32f, 0.52f, 1f));
-            statusRt.anchorMin = new Vector2(1f, 1f);
-            statusRt.anchorMax = new Vector2(1f, 1f);
-            statusRt.pivot = new Vector2(1f, 1f);
-            statusRt.anchoredPosition = new Vector2(-148f, -24f);
-            statusRt.sizeDelta = new Vector2(196f, 36f);
-            statusRt.GetComponent<Image>().raycastTarget = false;
-            _lbStatusPill = statusRt.GetComponent<Image>();
-            _lbStatusText = CreateLabel("StatusText", statusRt, "LOCAL ARCADE", 13, TextAnchor.MiddleCenter, Color.white, 186f);
+            RectTransform statusRt = CreatePanel("StatusPill", hrRt, _cleanCapsule, new Color(0.28f, 0.34f, 0.44f, 1f));
+            SetLayoutSize(statusRt.gameObject, 164f, 38f);
+            statusRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            _lbStatusPill = statusRt.GetComponent<UnityEngine.UI.Image>();
+            _lbStatusText = CreateTmpLabel("StatusText", statusRt, "● LOCAL", 13f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
             StretchFull(_lbStatusText.rectTransform);
 
-            _lbRefreshBtn = CreateGlossyButton("RefreshBtn", card, "REFRESH", 15, new Color(0.18f, 0.56f, 0.92f, 1f), 110f, 42f, () =>
+            _lbRefreshBtn = CreateArcadeButton("RefreshBtn", hrRt, "REFRESH", 14f, new Color(0.055f, 0.647f, 0.914f, 1f), 112f, 38f, () =>
             {
                 _leaderboardService?.FetchTop();
-            });
-            var refRt = _lbRefreshBtn.GetComponent<RectTransform>();
-            refRt.anchorMin = new Vector2(1f, 1f);
-            refRt.anchorMax = new Vector2(1f, 1f);
-            refRt.pivot = new Vector2(1f, 1f);
-            refRt.anchoredPosition = new Vector2(-28f, -21f);
-            _lbRefreshText = _lbRefreshBtn.GetComponentInChildren<Text>();
+            }, false, out _, out _lbRefreshText);
+
+            // Core Loop 3-Step Strip (directly aligned with the Core Fun One-Liner)
+            var loopStrip = new GameObject("CoreLoopStrip", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            loopStrip.transform.SetParent(card, false);
+            var lsRt = loopStrip.GetComponent<RectTransform>();
+            lsRt.anchorMin = new Vector2(0f, 1f);
+            lsRt.anchorMax = new Vector2(1f, 1f);
+            lsRt.offsetMin = new Vector2(28f, -158f);
+            lsRt.offsetMax = new Vector2(-28f, -100f);
+            var lsHlg = loopStrip.GetComponent<HorizontalLayoutGroup>();
+            lsHlg.spacing = 12f;
+            lsHlg.childControlWidth = true;
+            lsHlg.childControlHeight = true;
+            lsHlg.childForceExpandWidth = true;
+            lsHlg.childForceExpandHeight = true;
+
+            CreateCoreLoopCard(lsRt, "Step1_Merge",
+                new Color(0.749f, 0.859f, 0.996f, 1f), new Color(0.937f, 0.965f, 1.000f, 1f),
+                _catalog != null ? _catalog.GetTowerSprite(TowerType.Dart) : null, null,
+                "1. ROLL & MERGE", new Color(0.118f, 0.227f, 0.541f, 1f),
+                "Unlock ★3~7 Skills");
+
+            CreateCoreLoopCard(lsRt, "Step2_Move",
+                new Color(0.992f, 0.902f, 0.541f, 1f), new Color(1.000f, 0.984f, 0.922f, 1f),
+                null, "★",
+                "2. REPOSITION", new Color(0.573f, 0.251f, 0.055f, 1f),
+                "Free Move to ★Prime");
+
+            CreateCoreLoopCard(lsRt, "Step3_Defend",
+                new Color(0.655f, 0.953f, 0.816f, 1f), new Color(0.925f, 0.992f, 0.961f, 1f),
+                _catalog != null ? _catalog.GetTowerSprite(TowerType.Joker) : null, null,
+                "3. DEFEND W1-60", new Color(0.024f, 0.373f, 0.275f, 1f),
+                "Beat Bosses & Rank Up");
 
             // Leaderboard Table Container
-            RectTransform boardBox = CreatePanel("LeaderboardTable", card, _fallbackRounded, new Color(0.91f, 0.94f, 0.98f, 1f));
-            boardBox.anchorMin = new Vector2(0.03f, 0.19f);
-            boardBox.anchorMax = new Vector2(0.97f, 0.84f);
-            boardBox.offsetMin = Vector2.zero;
-            boardBox.offsetMax = Vector2.zero;
+            RectTransform boardBox = CreateFramedPanel("LeaderboardTable", card, new Color(0.796f, 0.835f, 0.882f, 1f), new Color(0.918f, 0.941f, 0.973f, 1f), 1.5f, false, out _);
+            boardBox.anchorMin = new Vector2(0f, 0f);
+            boardBox.anchorMax = new Vector2(1f, 1f);
+            boardBox.offsetMin = new Vector2(28f, 104f);
+            boardBox.offsetMax = new Vector2(-28f, -170f);
 
-            RectTransform hdr = CreatePanel("HeaderStrip", boardBox, _fallbackFlat, new Color(0.118f, 0.161f, 0.231f, 1f));
+            RectTransform hdr = CreatePanel("HeaderStrip", boardBox, _fallbackFlat, new Color(0.086f, 0.133f, 0.220f, 1f));
             hdr.anchorMin = new Vector2(0f, 1f);
             hdr.anchorMax = new Vector2(1f, 1f);
             hdr.pivot = new Vector2(0.5f, 1f);
-            hdr.anchoredPosition = Vector2.zero;
-            hdr.sizeDelta = new Vector2(0f, 36f);
-            CreateHeaderCol(hdr, "RANK", 0.00f, 0.10f, TextAnchor.MiddleCenter);
-            CreateHeaderCol(hdr, "PLAYER", 0.10f, 0.42f, TextAnchor.MiddleLeft);
-            CreateHeaderCol(hdr, "WAVE", 0.42f, 0.58f, TextAnchor.MiddleCenter);
-            CreateHeaderCol(hdr, "MODE", 0.58f, 0.78f, TextAnchor.MiddleCenter);
-            CreateHeaderCol(hdr, "SCORE", 0.78f, 0.98f, TextAnchor.MiddleRight);
+            hdr.offsetMin = new Vector2(2f, -38f);
+            hdr.offsetMax = new Vector2(-2f, -2f);
+            var hdrColsGo = new GameObject("Cols", typeof(RectTransform));
+            hdrColsGo.transform.SetParent(hdr, false);
+            var hdrCols = hdrColsGo.GetComponent<RectTransform>();
+            hdrCols.anchorMin = Vector2.zero;
+            hdrCols.anchorMax = Vector2.one;
+            hdrCols.offsetMin = new Vector2(8f, 0f);
+            hdrCols.offsetMax = new Vector2(-8f, 0f);
+            CreateHeaderCol(hdrCols, "RANK", 0.00f, 0.11f, TextAlignmentOptions.Midline);
+            CreateHeaderCol(hdrCols, "PLAYER", 0.11f, 0.44f, TextAlignmentOptions.MidlineLeft);
+            CreateHeaderCol(hdrCols, "WAVE", 0.44f, 0.60f, TextAlignmentOptions.Midline);
+            CreateHeaderCol(hdrCols, "MODE", 0.60f, 0.78f, TextAlignmentOptions.Midline);
+            CreateHeaderCol(hdrCols, "SCORE", 0.78f, 0.98f, TextAlignmentOptions.MidlineRight);
 
-            // ScrollRect + Masked Viewport
-            var scrollGo = new GameObject("ScrollArea", typeof(RectTransform), typeof(ScrollRect), typeof(Image), typeof(Mask));
+            // ScrollRect + RectMask2D Viewport
+            var scrollGo = new GameObject("ScrollArea", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
             scrollGo.transform.SetParent(boardBox, false);
             var scrollRt = scrollGo.GetComponent<RectTransform>();
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
-            scrollRt.offsetMin = new Vector2(6f, 6f);
-            scrollRt.offsetMax = new Vector2(-6f, -38f);
-            var maskImg = scrollGo.GetComponent<Image>();
-            maskImg.color = new Color(1f, 1f, 1f, 0.02f);
-            scrollGo.GetComponent<Mask>().showMaskGraphic = false;
+            scrollRt.offsetMin = new Vector2(8f, 8f);
+            scrollRt.offsetMax = new Vector2(-8f, -40f);
 
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             contentGo.transform.SetParent(scrollRt, false);
@@ -1550,7 +1813,7 @@ namespace MergeDefence.Gameplay.UI
             _lbListContent.anchorMax = new Vector2(1f, 1f);
             _lbListContent.pivot = new Vector2(0.5f, 1f);
             _lbListContent.anchoredPosition = Vector2.zero;
-            _lbListContent.sizeDelta = new Vector2(0f, 0f);
+            _lbListContent.sizeDelta = Vector2.zero;
 
             var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
             vlg.spacing = 4f;
@@ -1570,34 +1833,135 @@ namespace MergeDefence.Gameplay.UI
             sr.vertical = true;
             sr.movementType = ScrollRect.MovementType.Clamped;
 
-            // Footer: Rank Notice + PLAY GAME Button
-            _lbFooterHintText = CreateDarkLabel("FooterHint", card, "① SUMMON   ▶   ② MERGE ★3~7   ▶   ③ MOVE IN PREP", 16, TextAnchor.MiddleLeft, InkMuted, 640f);
-            _lbFooterHintText.rectTransform.anchorMin = new Vector2(0.03f, 0.03f);
-            _lbFooterHintText.rectTransform.anchorMax = new Vector2(0.62f, 0.16f);
-            _lbFooterHintText.rectTransform.offsetMin = Vector2.zero;
-            _lbFooterHintText.rectTransform.offsetMax = Vector2.zero;
+            // Footer Left: 5-Tower Showcase Strip (or dynamic Rank confirmation)
+            var showcaseGo = new GameObject("TowerShowcaseFooter", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            showcaseGo.transform.SetParent(card, false);
+            var scRt = showcaseGo.GetComponent<RectTransform>();
+            scRt.anchorMin = new Vector2(0f, 0f);
+            scRt.anchorMax = new Vector2(0f, 0f);
+            scRt.pivot = new Vector2(0f, 0f);
+            scRt.anchoredPosition = new Vector2(28f, 24f);
+            scRt.sizeDelta = new Vector2(680f, 52f);
+            var scHlg = showcaseGo.GetComponent<HorizontalLayoutGroup>();
+            scHlg.spacing = 8f;
+            scHlg.childAlignment = TextAnchor.MiddleLeft;
+            scHlg.childControlWidth = false;
+            scHlg.childControlHeight = false;
+            scHlg.childForceExpandWidth = false;
+            scHlg.childForceExpandHeight = false;
+            _lbShowcaseGroup = showcaseGo;
 
-            Button playBtn = CreateGlossyButton("PlayBtn", card, "PLAY GAME", 30, new Color(0.16f, 0.78f, 0.38f, 1f), 320f, 76f, () =>
+            for (int i = 0; i < 5; i++)
+            {
+                RectTransform tile = CreateFramedPanel($"Tile_{i}", scRt, new Color(0.796f, 0.835f, 0.882f, 1f), new Color(0.945f, 0.961f, 0.976f, 1f), 1.5f, false, out UnityEngine.UI.Image tileFill);
+                SetLayoutSize(tile.gameObject, 44f, 44f);
+                tile.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                tileFill.raycastTarget = false;
+
+                var tGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                tGo.transform.SetParent(tile, false);
+                var tRt = tGo.GetComponent<RectTransform>();
+                tRt.anchorMin = new Vector2(0.5f, 0.5f);
+                tRt.anchorMax = new Vector2(0.5f, 0.5f);
+                tRt.sizeDelta = new Vector2(36f, 36f);
+                var img = tGo.GetComponent<UnityEngine.UI.Image>();
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                if (_catalog != null) img.sprite = _catalog.GetTowerSprite((TowerType)i);
+            }
+
+            TextMeshProUGUI diceMeta = CreateTmpLabel("DiceMeta", scRt, "5 DICE  ·  15 ★SKILLS", 13f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
+            SetLayoutSize(diceMeta.gameObject, 190f, 44f);
+
+            _lbRankBannerText = CreateTmpLabel("RankBanner", card, string.Empty, 16f, TextAlignmentOptions.MidlineLeft, new Color(0.706f, 0.325f, 0.035f, 1f), _uiBoldFont, null);
+            _lbRankBannerText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _lbRankBannerText.rectTransform.anchorMax = new Vector2(0f, 0f);
+            _lbRankBannerText.rectTransform.pivot = new Vector2(0f, 0f);
+            _lbRankBannerText.rectTransform.anchoredPosition = new Vector2(28f, 24f);
+            _lbRankBannerText.rectTransform.sizeDelta = new Vector2(730f, 52f);
+            _lbRankBannerText.gameObject.SetActive(false);
+
+            // Footer Right: PLAY GAME Hero CTA Button
+            UnityEngine.UI.Button playBtn = CreateArcadeButton("PlayBtn", card, "PLAY GAME", 30f, new Color(0.086f, 0.639f, 0.290f, 1f), 290f, 68f, () =>
             {
                 _leaderboardService?.ClearHighlight();
                 gameManager?.StartNewGame();
-            });
+            }, true, out _, out _);
             var playRt = playBtn.GetComponent<RectTransform>();
             playRt.anchorMin = new Vector2(1f, 0f);
             playRt.anchorMax = new Vector2(1f, 0f);
             playRt.pivot = new Vector2(1f, 0f);
-            playRt.anchoredPosition = new Vector2(-32f, 20f);
+            playRt.anchoredPosition = new Vector2(-28f, 18f);
 
             RefreshLeaderboardTable();
         }
 
-        private void CreateHeaderCol(RectTransform parent, string label, float minX, float maxX, TextAnchor align)
+        private void CreateCoreLoopCard(
+            RectTransform parent,
+            string objName,
+            Color borderCol,
+            Color fillCol,
+            Sprite iconSprite,
+            string badgeSymbol,
+            string title,
+            Color titleCol,
+            string subtitle)
         {
-            Text txt = CreateLabel($"Hdr_{label}", parent, label, 15, align, new Color(0.84f, 0.90f, 0.98f, 1f), 200f);
+            RectTransform card = CreateFramedPanel(objName, parent, borderCol, fillCol, 1.5f, false, out UnityEngine.UI.Image fillImg);
+            card.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            fillImg.raycastTarget = false;
+
+            if (iconSprite != null)
+            {
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                iconGo.transform.SetParent(card, false);
+                var iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = new Vector2(0f, 0.5f);
+                iconRt.anchorMax = new Vector2(0f, 0.5f);
+                iconRt.pivot = new Vector2(0f, 0.5f);
+                iconRt.anchoredPosition = new Vector2(12f, 0f);
+                iconRt.sizeDelta = new Vector2(36f, 36f);
+                var img = iconGo.GetComponent<UnityEngine.UI.Image>();
+                img.sprite = iconSprite;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+            }
+            else
+            {
+                RectTransform circle = CreatePanel("StarBadge", card, _cleanCircle, CreamBorder);
+                circle.anchorMin = new Vector2(0f, 0.5f);
+                circle.anchorMax = new Vector2(0f, 0.5f);
+                circle.pivot = new Vector2(0f, 0.5f);
+                circle.anchoredPosition = new Vector2(12f, 0f);
+                circle.sizeDelta = new Vector2(36f, 36f);
+                var cImg = circle.GetComponent<UnityEngine.UI.Image>();
+                cImg.type = UnityEngine.UI.Image.Type.Simple;
+                cImg.raycastTarget = false;
+                TextMeshProUGUI sym = CreateTmpLabel("Sym", circle, badgeSymbol ?? "★", 18f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+                StretchFull(sym.rectTransform);
+            }
+
+            TextMeshProUGUI t = CreateTmpLabel("Title", card, title, 14f, TextAlignmentOptions.MidlineLeft, titleCol, _uiBoldFont, null);
+            t.rectTransform.anchorMin = new Vector2(0f, 0.50f);
+            t.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            t.rectTransform.offsetMin = new Vector2(58f, 0f);
+            t.rectTransform.offsetMax = new Vector2(-10f, 0f);
+
+            TextMeshProUGUI s = CreateTmpLabel("Sub", card, subtitle, 13f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
+            s.rectTransform.anchorMin = new Vector2(0f, 0.08f);
+            s.rectTransform.anchorMax = new Vector2(1f, 0.50f);
+            s.rectTransform.offsetMin = new Vector2(58f, 0f);
+            s.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        }
+
+        private void CreateHeaderCol(RectTransform parent, string label, float minX, float maxX, TextAlignmentOptions align)
+        {
+            TextMeshProUGUI txt = CreateTmpLabel($"Hdr_{label}", parent, label, 13f, align, new Color(0.84f, 0.90f, 0.98f, 1f), _uiBoldFont, null);
+            txt.characterSpacing = 3f;
             txt.rectTransform.anchorMin = new Vector2(minX, 0f);
             txt.rectTransform.anchorMax = new Vector2(maxX, 1f);
-            txt.rectTransform.offsetMin = new Vector2(6f, 0f);
-            txt.rectTransform.offsetMax = new Vector2(-6f, 0f);
+            txt.rectTransform.offsetMin = new Vector2(8f, 0f);
+            txt.rectTransform.offsetMax = new Vector2(-8f, 0f);
         }
 
         private LeaderboardRowView GetOrCreateLeaderboardRow(int index)
@@ -1605,45 +1969,46 @@ namespace MergeDefence.Gameplay.UI
             while (_lbRows.Count <= index)
             {
                 int rowIdx = _lbRows.Count;
-                Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
 
-                RectTransform rowRt = CreatePanel($"Row_{rowIdx}", _lbListContent, _fallbackRounded, Color.white);
-                SetLayoutSize(rowRt.gameObject, 940f, 36f);
-                rowRt.GetComponent<Image>().raycastTarget = false;
+                RectTransform rowRt = CreatePanel($"Row_{rowIdx}", _lbListContent, _cleanRounded, Color.white);
+                SetLayoutSize(rowRt.gameObject, 980f, 40f);
+                rowRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
 
-                RectTransform rankPill = CreatePanel("RankPill", rowRt, pillSprite, new Color(0.28f, 0.36f, 0.48f, 1f));
-                rankPill.anchorMin = new Vector2(0.05f, 0.5f);
-                rankPill.anchorMax = new Vector2(0.05f, 0.5f);
+                RectTransform rankPill = CreatePanel("RankPill", rowRt, _cleanCapsule, new Color(0.20f, 0.25f, 0.33f, 1f));
+                rankPill.anchorMin = new Vector2(0.055f, 0.5f);
+                rankPill.anchorMax = new Vector2(0.055f, 0.5f);
                 rankPill.pivot = new Vector2(0.5f, 0.5f);
                 rankPill.anchoredPosition = Vector2.zero;
-                rankPill.sizeDelta = new Vector2(56f, 26f);
-                rankPill.GetComponent<Image>().raycastTarget = false;
-                Text rankTxt = CreateLabel("RankTxt", rankPill, "#1", 15, TextAnchor.MiddleCenter, Color.white, 54f);
+                rankPill.sizeDelta = new Vector2(60f, 26f);
+                rankPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                TextMeshProUGUI rankTxt = CreateTmpLabel("RankTxt", rankPill, "#1", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
                 StretchFull(rankTxt.rectTransform);
 
-                Text playerTxt = CreateDarkLabel("PlayerTxt", rowRt, "PLAYER", 18, TextAnchor.MiddleLeft, InkDark, 280f);
-                playerTxt.rectTransform.anchorMin = new Vector2(0.10f, 0f);
-                playerTxt.rectTransform.anchorMax = new Vector2(0.42f, 1f);
-                playerTxt.rectTransform.offsetMin = new Vector2(6f, 0f);
-                playerTxt.rectTransform.offsetMax = new Vector2(-4f, 0f);
+                TextMeshProUGUI playerTxt = CreateTmpLabel("PlayerTxt", rowRt, "PLAYER", 17f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+                playerTxt.overflowMode = TextOverflowModes.Ellipsis;
+                playerTxt.rectTransform.anchorMin = new Vector2(0.11f, 0f);
+                playerTxt.rectTransform.anchorMax = new Vector2(0.44f, 1f);
+                playerTxt.rectTransform.offsetMin = new Vector2(8f, 0f);
+                playerTxt.rectTransform.offsetMax = new Vector2(-6f, 0f);
 
-                Text waveTxt = CreateDarkLabel("WaveTxt", rowRt, "W50", 17, TextAnchor.MiddleCenter, InkDark, 140f);
-                waveTxt.rectTransform.anchorMin = new Vector2(0.42f, 0f);
-                waveTxt.rectTransform.anchorMax = new Vector2(0.58f, 1f);
+                TextMeshProUGUI waveTxt = CreateTmpLabel("WaveTxt", rowRt, "W50", 16f, TextAlignmentOptions.Midline, InkDark, _uiSemiFont, null);
+                waveTxt.richText = true;
+                waveTxt.rectTransform.anchorMin = new Vector2(0.44f, 0f);
+                waveTxt.rectTransform.anchorMax = new Vector2(0.60f, 1f);
                 waveTxt.rectTransform.offsetMin = Vector2.zero;
                 waveTxt.rectTransform.offsetMax = Vector2.zero;
 
-                RectTransform badgePill = CreatePanel("BadgePill", rowRt, pillSprite, new Color(0.20f, 0.56f, 0.92f, 1f));
-                badgePill.anchorMin = new Vector2(0.68f, 0.5f);
-                badgePill.anchorMax = new Vector2(0.68f, 0.5f);
+                RectTransform badgePill = CreatePanel("BadgePill", rowRt, _cleanCapsule, new Color(0.20f, 0.56f, 0.92f, 1f));
+                badgePill.anchorMin = new Vector2(0.69f, 0.5f);
+                badgePill.anchorMax = new Vector2(0.69f, 0.5f);
                 badgePill.pivot = new Vector2(0.5f, 0.5f);
                 badgePill.anchoredPosition = Vector2.zero;
-                badgePill.sizeDelta = new Vector2(142f, 25f);
-                badgePill.GetComponent<Image>().raycastTarget = false;
-                Text badgeTxt = CreateLabel("BadgeTxt", badgePill, "DEFENSE", 13, TextAnchor.MiddleCenter, Color.white, 136f);
+                badgePill.sizeDelta = new Vector2(126f, 26f);
+                badgePill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                TextMeshProUGUI badgeTxt = CreateTmpLabel("BadgeTxt", badgePill, "DEFENSE", 13f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
                 StretchFull(badgeTxt.rectTransform);
 
-                Text scoreTxt = CreateDarkLabel("ScoreTxt", rowRt, "0", 18, TextAnchor.MiddleRight, InkDark, 200f);
+                TextMeshProUGUI scoreTxt = CreateTmpLabel("ScoreTxt", rowRt, "0", 18f, TextAlignmentOptions.MidlineRight, InkDark, _uiBoldFont, null);
                 scoreTxt.rectTransform.anchorMin = new Vector2(0.78f, 0f);
                 scoreTxt.rectTransform.anchorMax = new Vector2(0.98f, 1f);
                 scoreTxt.rectTransform.offsetMin = new Vector2(4f, 0f);
@@ -1652,12 +2017,12 @@ namespace MergeDefence.Gameplay.UI
                 _lbRows.Add(new LeaderboardRowView
                 {
                     Root = rowRt.gameObject,
-                    Bg = rowRt.GetComponent<Image>(),
-                    RankPill = rankPill.GetComponent<Image>(),
+                    Bg = rowRt.GetComponent<UnityEngine.UI.Image>(),
+                    RankPill = rankPill.GetComponent<UnityEngine.UI.Image>(),
                     RankText = rankTxt,
                     PlayerText = playerTxt,
                     WaveText = waveTxt,
-                    BadgePill = badgePill.GetComponent<Image>(),
+                    BadgePill = badgePill.GetComponent<UnityEngine.UI.Image>(),
                     BadgeText = badgeTxt,
                     ScoreText = scoreTxt
                 });
@@ -1667,16 +2032,18 @@ namespace MergeDefence.Gameplay.UI
 
         private void RefreshLeaderboardTable()
         {
-            if (_lbListContent == null) return;
+            if (_lbListContent == null || _lbStatusText == null || _lbStatusPill == null) return;
 
             if (_leaderboardService != null)
             {
-                _lbStatusText.text = _leaderboardService.LastStatusMessage;
-                _lbStatusPill.color = _leaderboardService.LastSyncWasOnline
-                    ? new Color(0.14f, 0.64f, 0.36f, 1f)
-                    : (_leaderboardService.IsBusy ? new Color(0.92f, 0.55f, 0.12f, 1f) : new Color(0.24f, 0.36f, 0.54f, 1f));
-                if (_lbRefreshBtn != null) _lbRefreshBtn.interactable = !_leaderboardService.IsBusy;
-                if (_lbRefreshText != null) _lbRefreshText.text = _leaderboardService.IsBusy ? "..." : "REFRESH";
+                bool online = _leaderboardService.LastSyncWasOnline;
+                bool busy = _leaderboardService.IsBusy;
+                _lbStatusText.text = online ? "● LIVE SHEETS" : (busy ? "● SYNCING..." : "● LOCAL CACHE");
+                _lbStatusPill.color = online
+                    ? new Color(0.086f, 0.639f, 0.290f, 1f)
+                    : (busy ? new Color(0.961f, 0.620f, 0.043f, 1f) : new Color(0.278f, 0.333f, 0.412f, 1f));
+                if (_lbRefreshBtn != null) _lbRefreshBtn.interactable = !busy;
+                if (_lbRefreshText != null) _lbRefreshText.text = busy ? "..." : "REFRESH";
             }
 
             IReadOnlyList<LeaderboardEntry> entries = _leaderboardService != null
@@ -1694,19 +2061,19 @@ namespace MergeDefence.Gameplay.UI
 
                 bool isMe = !string.IsNullOrEmpty(highlightId) && e.id == highlightId;
                 row.Bg.color = isMe
-                    ? new Color(1.0f, 0.94f, 0.68f, 1f)
-                    : ((i % 2 == 0) ? Color.white : new Color(0.95f, 0.97f, 1.0f, 1f));
+                    ? new Color(0.996f, 0.953f, 0.780f, 1f)
+                    : ((i % 2 == 0) ? Color.white : new Color(0.957f, 0.973f, 0.996f, 1f));
 
                 int rankNum = i + 1;
-                row.RankText.text = rankNum == 1 ? "★#1" : $"#{rankNum}";
-                if (rankNum == 1) row.RankPill.color = new Color(0.95f, 0.68f, 0.08f, 1f);
-                else if (rankNum == 2) row.RankPill.color = new Color(0.55f, 0.62f, 0.72f, 1f);
-                else if (rankNum == 3) row.RankPill.color = new Color(0.76f, 0.45f, 0.22f, 1f);
-                else row.RankPill.color = new Color(0.24f, 0.32f, 0.45f, 1f);
+                row.RankText.text = rankNum == 1 ? "★ 1" : $"#{rankNum}";
+                if (rankNum == 1) row.RankPill.color = new Color(0.961f, 0.620f, 0.043f, 1f);
+                else if (rankNum == 2) row.RankPill.color = new Color(0.392f, 0.455f, 0.545f, 1f);
+                else if (rankNum == 3) row.RankPill.color = new Color(0.706f, 0.325f, 0.035f, 1f);
+                else row.RankPill.color = new Color(0.200f, 0.255f, 0.333f, 1f);
 
                 row.PlayerText.text = isMe ? $"★ {e.nickname}  (NEW)" : e.nickname;
-                row.PlayerText.color = isMe ? new Color(0.68f, 0.34f, 0.02f, 1f) : InkDark;
-                row.WaveText.text = $"W{e.clearedWave} · ♥{e.remainingLives}";
+                row.PlayerText.color = isMe ? new Color(0.706f, 0.325f, 0.035f, 1f) : InkDark;
+                row.WaveText.text = $"W{e.clearedWave}  <color=#EF4444>♥</color>{e.remainingLives}";
                 row.BadgeText.text = string.IsNullOrEmpty(e.modeBadge) ? "DEFENSE" : e.modeBadge;
                 row.BadgePill.color = GetModeBadgeColor(row.BadgeText.text);
                 row.ScoreText.text = e.score.ToString("N0");
@@ -1717,17 +2084,14 @@ namespace MergeDefence.Gameplay.UI
                 _lbRows[i].Root.SetActive(false);
             }
 
-            if (_lbFooterHintText != null)
+            if (_lbRankBannerText != null && _lbShowcaseGroup != null)
             {
-                if (myRank > 0)
+                bool showRankBanner = myRank > 0;
+                _lbRankBannerText.gameObject.SetActive(showRankBanner);
+                _lbShowcaseGroup.SetActive(!showRankBanner);
+                if (showRankBanner)
                 {
-                    _lbFooterHintText.text = $"★ YOUR RUN REGISTERED AT RANK #{myRank}! PRESS PLAY GAME TO BEAT IT!";
-                    _lbFooterHintText.color = new Color(0.75f, 0.36f, 0.02f, 1f);
-                }
-                else
-                {
-                    _lbFooterHintText.text = "① SUMMON   ▶   ② MERGE ★3~7   ▶   ③ MOVE IN PREP";
-                    _lbFooterHintText.color = InkMuted;
+                    _lbRankBannerText.text = $"★ YOUR RUN REGISTERED AT RANK #{myRank}!  PRESS PLAY GAME TO BEAT IT!";
                 }
             }
         }
@@ -1736,70 +2100,70 @@ namespace MergeDefence.Gameplay.UI
         {
             switch (badge)
             {
-                case "APEX MASTER": return new Color(0.66f, 0.26f, 0.92f, 1f);
-                case "APEX": return new Color(0.94f, 0.44f, 0.14f, 1f);
-                case "CLEAR": return new Color(0.14f, 0.70f, 0.36f, 1f);
-                case "ENDLESS": return new Color(0.08f, 0.65f, 0.72f, 1f);
-                default: return new Color(0.22f, 0.52f, 0.88f, 1f);
+                case "APEX MASTER": return new Color(0.576f, 0.200f, 0.918f, 1f);
+                case "APEX": return new Color(0.918f, 0.345f, 0.047f, 1f);
+                case "CLEAR": return new Color(0.086f, 0.639f, 0.290f, 1f);
+                case "ENDLESS": return new Color(0.031f, 0.569f, 0.698f, 1f);
+                default: return new Color(0.145f, 0.388f, 0.922f, 1f);
             }
         }
 
         private void BuildResultOverlay()
         {
-            Sprite creamSprite = _catalog != null && _catalog.UiPanelCream != null ? _catalog.UiPanelCream : _fallbackRounded;
-            Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
-
-            RectTransform bg = CreatePanel("ResultOverlay", transform, _fallbackFlat, new Color(0.04f, 0.07f, 0.12f, 0.80f));
+            RectTransform bg = CreatePanel("ResultOverlay", transform, _fallbackFlat, new Color(0.035f, 0.060f, 0.110f, 0.80f));
             StretchFull(bg);
             _resultOverlay = bg.gameObject;
 
             // Shifted +28px up so Android soft keyboard stays below Nickname InputField
-            RectTransform card = CreatePanel("ResultCard", bg, creamSprite, Color.white);
+            RectTransform card = CreateFramedPanel("ResultCard", bg, CreamBorder, CreamFill, 4f, false, out _);
             card.anchorMin = new Vector2(0.5f, 0.5f);
             card.anchorMax = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = new Vector2(0f, 28f);
-            card.sizeDelta = new Vector2(880f, 510f);
+            card.sizeDelta = new Vector2(880f, 524f);
             _resultCardRt = card;
             _resultCg = card.gameObject.AddComponent<CanvasGroup>();
 
-            _resultTitleText = CreateLabel("ResultTitle", card, "VICTORY!", 48, TextAnchor.MiddleCenter, Color.white, 820f);
-            _resultTitleText.rectTransform.anchorMin = new Vector2(0f, 0.71f);
+            _resultTitleText = CreateTmpLabel("ResultTitle", card, "VICTORY!", 46f, TextAlignmentOptions.Midline, Color.white, _displayFont, _displayOutlineMat);
+            _resultTitleText.rectTransform.anchorMin = new Vector2(0f, 0.72f);
             _resultTitleText.rectTransform.anchorMax = new Vector2(1f, 0.93f);
             _resultTitleText.rectTransform.offsetMin = Vector2.zero;
             _resultTitleText.rectTransform.offsetMax = Vector2.zero;
 
-            _resultDescText = CreateDarkLabel("ResultDesc", card, "", 20, TextAnchor.MiddleCenter, InkMuted, 820f);
+            _resultDescText = CreateTmpLabel("ResultDesc", card, string.Empty, 17f, TextAlignmentOptions.Midline, InkMuted, _uiSemiFont, null);
             _resultDescText.rectTransform.anchorMin = new Vector2(0.04f, 0.58f);
-            _resultDescText.rectTransform.anchorMax = new Vector2(0.96f, 0.70f);
+            _resultDescText.rectTransform.anchorMax = new Vector2(0.96f, 0.71f);
             _resultDescText.rectTransform.offsetMin = Vector2.zero;
             _resultDescText.rectTransform.offsetMax = Vector2.zero;
 
-            RectTransform statsPill = CreatePanel("RunStatsPill", card, pillSprite, new Color(0.90f, 0.94f, 0.99f, 1f));
+            RectTransform statsPill = CreateFramedPanel("RunStatsPill", card, new Color(0.796f, 0.835f, 0.882f, 1f), new Color(0.937f, 0.957f, 0.980f, 1f), 1.5f, true, out UnityEngine.UI.Image statsFill);
             statsPill.anchorMin = new Vector2(0.06f, 0.44f);
             statsPill.anchorMax = new Vector2(0.94f, 0.56f);
             statsPill.offsetMin = Vector2.zero;
             statsPill.offsetMax = Vector2.zero;
-            statsPill.GetComponent<Image>().raycastTarget = false;
-            _resultStatsText = CreateDarkLabel("RunStatsText", statsPill, "SCORE 0", 19, TextAnchor.MiddleCenter, InkDark, 760f);
+            statsPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            statsFill.raycastTarget = false;
+            _resultStatsText = CreateTmpLabel("RunStatsText", statsPill, "SCORE 0", 17f, TextAlignmentOptions.Midline, InkDark, _uiBoldFont, null);
+            _resultStatsText.richText = true;
             StretchFull(_resultStatsText.rectTransform);
 
             // Nickname + Register Score Row
             var regRow = new GameObject("RegisterRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             regRow.transform.SetParent(card, false);
             var regRt = regRow.GetComponent<RectTransform>();
-            regRt.anchorMin = new Vector2(0.5f, 0.24f);
+            regRt.anchorMin = new Vector2(0.5f, 0.25f);
             regRt.anchorMax = new Vector2(0.5f, 0.40f);
-            regRt.sizeDelta = new Vector2(780f, 68f);
+            regRt.sizeDelta = new Vector2(780f, 64f);
             var regHlg = regRow.GetComponent<HorizontalLayoutGroup>();
-            regHlg.spacing = 18f;
+            regHlg.spacing = 16f;
             regHlg.childAlignment = TextAnchor.MiddleCenter;
             regHlg.childControlWidth = false;
             regHlg.childControlHeight = false;
+            regHlg.childForceExpandWidth = false;
+            regHlg.childForceExpandHeight = false;
 
-            _nicknameInput = CreateNicknameInput(regRt, 420f, 64f);
-            _submitScoreBtn = CreateGlossyButton("RegisterBtn", regRt, "REGISTER RANK", 22, new Color(0.16f, 0.58f, 0.96f, 1f), 320f, 64f, HandleSubmitScoreClicked);
-            _submitScoreBtnBg = _submitScoreBtn.GetComponent<Image>();
-            _submitScoreBtnText = _submitScoreBtn.GetComponentInChildren<Text>();
+            _nicknameInput = CreateNicknameInput(regRt, 420f, 60f);
+            _submitScoreBtn = CreateArcadeButton("RegisterBtn", regRt, "REGISTER RANK", 20f, new Color(0.114f, 0.549f, 0.973f, 1f), 300f, 60f,
+                HandleSubmitScoreClicked, false, out _submitScoreBtnFace, out _submitScoreBtnText);
 
             // Bottom Action Buttons Row
             var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -1808,59 +2172,68 @@ namespace MergeDefence.Gameplay.UI
             rowRt.anchorMin = new Vector2(0.5f, 0f);
             rowRt.anchorMax = new Vector2(0.5f, 0f);
             rowRt.pivot = new Vector2(0.5f, 0f);
-            rowRt.anchoredPosition = new Vector2(0f, 22f);
-            rowRt.sizeDelta = new Vector2(820f, 88f);
+            rowRt.anchoredPosition = new Vector2(0f, 24f);
+            rowRt.sizeDelta = new Vector2(820f, 80f);
 
             var hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 18f;
+            hlg.spacing = 16f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
-            Button endlessBtn = CreateGlossyButton("EndlessBtn", rowRt, "CHALLENGE +10W", 21, new Color(0.66f, 0.34f, 0.96f, 1f), 255f, 80f, () =>
+            UnityEngine.UI.Button endlessBtn = CreateArcadeButton("EndlessBtn", rowRt, "CHALLENGE +10W", 19f, new Color(0.576f, 0.200f, 0.918f, 1f), 256f, 72f, () =>
             {
                 if (gameManager == null) return;
                 if (!gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves)
                     gameManager.StartChallenge10Waves();
                 else
                     gameManager.ContinueEndlessMode();
-            });
+            }, false, out _, out _endlessBtnText);
             _endlessBtnObj = endlessBtn.gameObject;
-            _endlessBtnText = endlessBtn.GetComponentInChildren<Text>();
 
-            CreateGlossyButton("LeaderboardBtn", rowRt, "LEADERBOARD", 21, new Color(0.28f, 0.38f, 0.52f, 1f), 245f, 80f, () =>
+            CreateArcadeButton("LeaderboardBtn", rowRt, "LEADERBOARD", 19f, new Color(0.278f, 0.333f, 0.412f, 1f), 248f, 72f, () =>
             {
                 gameManager?.ReturnToLeaderboardTitle();
-            });
+            }, false, out _, out _);
 
-            CreateGlossyButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 23, new Color(0.16f, 0.78f, 0.38f, 1f), 255f, 80f, () => gameManager?.StartNewGame());
+            CreateArcadeButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 24f, new Color(0.086f, 0.639f, 0.290f, 1f), 256f, 72f,
+                () => gameManager?.StartNewGame(), true, out _, out _);
         }
 
-        private InputField CreateNicknameInput(RectTransform parent, float w, float h)
+        private TMP_InputField CreateNicknameInput(RectTransform parent, float w, float h)
         {
-            RectTransform box = CreatePanel("NicknameInput", parent, _fallbackRounded, new Color(0.95f, 0.97f, 1.0f, 1f));
+            RectTransform box = CreateFramedPanel("NicknameInput", parent, new Color(0.796f, 0.835f, 0.882f, 1f), Color.white, 2f, false, out UnityEngine.UI.Image fillImg);
             SetLayoutSize(box.gameObject, w, h);
+            fillImg.raycastTarget = false;
 
-            var input = box.gameObject.AddComponent<InputField>();
-            input.characterLimit = 12;
-            input.lineType = InputField.LineType.SingleLine;
-            input.contentType = InputField.ContentType.Standard;
-            input.keyboardType = TouchScreenKeyboardType.Default;
+            var viewportGo = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+            viewportGo.transform.SetParent(box, false);
+            var vpRt = viewportGo.GetComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = new Vector2(16f, 6f);
+            vpRt.offsetMax = new Vector2(-16f, -6f);
 
-            Text placeholder = CreateDarkLabel("Placeholder", box, "ENTER NICKNAME (2-12)...", 19, TextAnchor.MiddleLeft, new Color(0.55f, 0.62f, 0.72f, 1f), w - 28f);
-            placeholder.supportRichText = false;
+            TextMeshProUGUI placeholder = CreateTmpLabel("Placeholder", vpRt, "ENTER NICKNAME (2-12)...", 18f, TextAlignmentOptions.MidlineLeft, SlateMuted, _uiSemiFont, null);
+            placeholder.richText = false;
             StretchFull(placeholder.rectTransform);
-            placeholder.rectTransform.offsetMin = new Vector2(16f, 6f);
-            placeholder.rectTransform.offsetMax = new Vector2(-16f, -6f);
 
-            Text textComp = CreateDarkLabel("Text", box, "", 23, TextAnchor.MiddleLeft, InkDark, w - 28f);
-            textComp.supportRichText = false;
+            TextMeshProUGUI textComp = CreateTmpLabel("Text", vpRt, string.Empty, 20f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+            textComp.richText = false;
             StretchFull(textComp.rectTransform);
-            textComp.rectTransform.offsetMin = new Vector2(16f, 6f);
-            textComp.rectTransform.offsetMax = new Vector2(-16f, -6f);
 
+            var input = box.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = vpRt;
             input.placeholder = placeholder;
             input.textComponent = textComp;
+            if (_uiBoldFont != null) input.fontAsset = _uiBoldFont;
+            input.pointSize = 20f;
+            input.characterLimit = 12;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.contentType = TMP_InputField.ContentType.Standard;
+            input.keyboardType = TouchScreenKeyboardType.Default;
             input.SetTextWithoutNotify(LeaderboardService.GetSavedNickname());
             return input;
         }
@@ -1902,81 +2275,135 @@ namespace MergeDefence.Gameplay.UI
 
         private RectTransform CreatePanel(string objName, Transform parent, Sprite sprite, Color color)
         {
-            var go = new GameObject(objName, typeof(RectTransform), typeof(Image));
+            var go = new GameObject(objName, typeof(RectTransform), typeof(UnityEngine.UI.Image));
             go.transform.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.sprite = sprite != null ? sprite : _fallbackRounded;
-            img.type = Image.Type.Sliced;
+            var img = go.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite != null ? sprite : _cleanRounded;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
             img.color = color;
             return go.GetComponent<RectTransform>();
         }
 
-        private Text CreateLabel(string objName, Transform parent, string text, int fontSize, TextAnchor align, Color color, float width)
+        private RectTransform CreateFramedPanel(
+            string objName,
+            Transform parent,
+            Color borderColor,
+            Color fillColor,
+            float borderPx,
+            bool useCapsule,
+            out UnityEngine.UI.Image fillImg)
         {
-            var go = new GameObject(objName, typeof(RectTransform), typeof(Text), typeof(Outline));
+            Sprite spr = useCapsule ? _cleanCapsule : _cleanRounded;
+            RectTransform outer = CreatePanel(objName, parent, spr, borderColor);
+            RectTransform fill = CreatePanel("Fill", outer, spr, fillColor);
+            fill.anchorMin = Vector2.zero;
+            fill.anchorMax = Vector2.one;
+            fill.offsetMin = new Vector2(borderPx, borderPx);
+            fill.offsetMax = new Vector2(-borderPx, -borderPx);
+            fillImg = fill.GetComponent<UnityEngine.UI.Image>();
+            fillImg.raycastTarget = false;
+            return outer;
+        }
+
+        private TextMeshProUGUI CreateTmpLabel(
+            string objName,
+            Transform parent,
+            string text,
+            float fontSize,
+            TextAlignmentOptions align,
+            Color color,
+            TMP_FontAsset font,
+            Material sharedMaterial)
+        {
+            var go = new GameObject(objName, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(width, 50f);
+            rt.sizeDelta = new Vector2(200f, 44f);
 
-            var txt = go.GetComponent<Text>();
-            txt.font = _font;
+            var txt = go.GetComponent<TextMeshProUGUI>();
+            if (font != null)
+            {
+                txt.font = font;
+                if (sharedMaterial != null)
+                {
+                    txt.fontSharedMaterial = sharedMaterial;
+                }
+            }
             txt.text = text;
             txt.fontSize = fontSize;
-            txt.fontStyle = FontStyle.Bold;
             txt.alignment = align;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            txt.overflowMode = TextOverflowModes.Overflow;
             txt.color = color;
             txt.raycastTarget = false;
-
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.05f, 0.08f, 0.14f, 0.95f);
-            outline.effectDistance = new Vector2(2f, -2f);
             return txt;
         }
 
-        private Text CreateDarkLabel(string objName, Transform parent, string text, int fontSize, TextAnchor align, Color color, float width)
-        {
-            var go = new GameObject(objName, typeof(RectTransform), typeof(Text));
-            go.transform.SetParent(parent, false);
-            var rt = go.GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(width, 50f);
-
-            var txt = go.GetComponent<Text>();
-            txt.font = _font;
-            txt.text = text;
-            txt.fontSize = fontSize;
-            txt.fontStyle = FontStyle.Bold;
-            txt.alignment = align;
-            txt.color = color;
-            txt.raycastTarget = false;
-            return txt;
-        }
-
-        private Button CreateGlossyButton(
+        private UnityEngine.UI.Button CreateArcadeButton(
             string objName,
             Transform parent,
             string label,
-            int fontSize,
+            float fontSize,
             Color bgColor,
             float w,
             float h,
             Action onClick,
+            bool useDisplayFont,
+            out UnityEngine.UI.Image faceImg,
+            out TextMeshProUGUI labelTxt,
             Action<bool> onHover = null)
         {
-            Sprite btnSprite = _catalog != null && _catalog.UiBtnGlossy != null ? _catalog.UiBtnGlossy : _fallbackRounded;
-            RectTransform rt = CreatePanel(objName, parent, btnSprite, bgColor);
-            SetLayoutSize(rt.gameObject, w, h);
-            var btn = rt.gameObject.AddComponent<Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
-            rt.gameObject.AddComponent<CasualButtonJuice>().Configure(onHover);
+            RectTransform rootRt = CreatePanel(objName, parent, _cleanRounded, DarkenLip(bgColor));
+            SetLayoutSize(rootRt.gameObject, w, h);
 
+            var btn = rootRt.gameObject.AddComponent<UnityEngine.UI.Button>();
+            btn.onClick.AddListener(() => onClick?.Invoke());
+            rootRt.gameObject.AddComponent<CasualButtonJuice>().Configure(onHover);
+
+            RectTransform faceRt = CreatePanel("Face", rootRt, _cleanRounded, bgColor);
+            faceRt.anchorMin = Vector2.zero;
+            faceRt.anchorMax = Vector2.one;
+            faceRt.offsetMin = new Vector2(0f, 5f);
+            faceRt.offsetMax = Vector2.zero;
+            faceImg = faceRt.GetComponent<UnityEngine.UI.Image>();
+            faceImg.raycastTarget = false;
+
+            RectTransform glossRt = CreatePanel("Gloss", faceRt, _cleanRounded, new Color(1f, 1f, 1f, 0.09f));
+            glossRt.anchorMin = new Vector2(0f, 0.64f);
+            glossRt.anchorMax = Vector2.one;
+            glossRt.offsetMin = new Vector2(4f, 0f);
+            glossRt.offsetMax = new Vector2(-4f, -3f);
+            glossRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            labelTxt = null;
             if (!string.IsNullOrEmpty(label))
             {
-                Text txt = CreateLabel("Label", rt, label, fontSize, TextAnchor.MiddleCenter, Color.white, w - 12f);
-                StretchFull(txt.rectTransform);
-                txt.rectTransform.offsetMin = new Vector2(6f, 6f);
-                txt.rectTransform.offsetMax = new Vector2(-6f, -4f);
+                TMP_FontAsset font = useDisplayFont ? _displayFont : _uiBoldFont;
+                Material mat = useDisplayFont ? _displayOutlineMat : _uiBoldOutlineMat;
+                labelTxt = CreateTmpLabel("Label", faceRt, label, fontSize, TextAlignmentOptions.Midline, Color.white, font, mat);
+                StretchFull(labelTxt.rectTransform);
+                labelTxt.rectTransform.offsetMin = new Vector2(6f, 2f);
+                labelTxt.rectTransform.offsetMax = new Vector2(-6f, -2f);
             }
+
             return btn;
+        }
+
+        private static Color DarkenLip(Color c)
+        {
+            return new Color(c.r * 0.62f, c.g * 0.62f, c.b * 0.62f, c.a);
+        }
+
+        private static void SetArcadeButtonColor(UnityEngine.UI.Image faceImg, Color faceColor)
+        {
+            if (faceImg == null) return;
+            faceImg.color = faceColor;
+            Transform parent = faceImg.transform.parent;
+            if (parent != null)
+            {
+                var lip = parent.GetComponent<UnityEngine.UI.Image>();
+                if (lip != null) lip.color = DarkenLip(faceColor);
+            }
         }
 
         private static void SetLayoutSize(GameObject go, float w, float h)
@@ -2007,28 +2434,28 @@ namespace MergeDefence.Gameplay.UI
             return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
         }
 
-        private static Sprite CreateRoundedSprite()
+        private static Sprite CreateAntiAliasedRoundedSprite(int size, float radius, Vector4 border)
         {
-            const int size = 32;
-            const int radius = 8;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
             var pixels = new Color32[size * size];
+
+            float half = size * 0.5f;
+            float innerHalf = half - radius;
 
             for (int y = 0; y < size; y++)
             {
+                float py = y + 0.5f - half;
+                float dy = Mathf.Max(0f, Mathf.Abs(py) - innerHalf);
                 for (int x = 0; x < size; x++)
                 {
-                    int dx = 0;
-                    int dy = 0;
-                    if (x < radius) dx = radius - x;
-                    else if (x >= size - radius) dx = x - (size - radius - 1);
-                    if (y < radius) dy = radius - y;
-                    else if (y >= size - radius) dy = y - (size - radius - 1);
-
-                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                    byte alpha = dist <= radius ? (byte)255 : (byte)0;
-                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                    float px = x + 0.5f - half;
+                    float dx = Mathf.Max(0f, Mathf.Abs(px) - innerHalf);
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy) - radius;
+                    float alpha01 = Mathf.Clamp01(0.75f - dist / 1.5f);
+                    byte a = (byte)Mathf.RoundToInt(alpha01 * 255f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, a);
                 }
             }
 
@@ -2041,7 +2468,7 @@ namespace MergeDefence.Gameplay.UI
                 100f,
                 0,
                 SpriteMeshType.FullRect,
-                new Vector4(radius, radius, radius, radius));
+                border);
         }
     }
 }

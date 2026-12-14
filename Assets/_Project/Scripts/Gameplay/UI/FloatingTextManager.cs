@@ -1,6 +1,6 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace MergeDefence.Gameplay.UI
 {
@@ -9,20 +9,22 @@ namespace MergeDefence.Gameplay.UI
         private sealed class ActiveEntry
         {
             public RectTransform Rect;
-            public Text Label;
+            public TextMeshProUGUI Label;
             public Color BaseColor;
             public float Elapsed;
             public float Duration;
         }
 
         private readonly List<ActiveEntry> _entries = new List<ActiveEntry>(32);
-        private Font _font;
+        private TMP_FontAsset _font;
+        private Material _sharedOutlineMat;
         private Camera _cam;
         private RectTransform _canvasRect;
 
-        public void Initialize(Font font, Camera cam, RectTransform parentRect)
+        public void Initialize(TMP_FontAsset font, Material sharedOutlineMat, Camera cam, RectTransform parentRect)
         {
             _font = font;
+            _sharedOutlineMat = sharedOutlineMat;
             _cam = cam;
             _canvasRect = parentRect;
         }
@@ -39,7 +41,7 @@ namespace MergeDefence.Gameplay.UI
                 return;
             }
 
-            var go = new GameObject("FloatText", typeof(RectTransform), typeof(Text), typeof(Outline));
+            var go = new GameObject("FloatText", typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(transform, false);
 
             var rt = go.GetComponent<RectTransform>();
@@ -47,20 +49,25 @@ namespace MergeDefence.Gameplay.UI
             rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = localPos + new Vector2(Random.Range(-14f, 14f), 14f);
-            rt.sizeDelta = new Vector2(180f, 44f);
+            rt.sizeDelta = new Vector2(260f, 52f);
 
-            var lbl = go.GetComponent<Text>();
-            lbl.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var lbl = go.GetComponent<TextMeshProUGUI>();
+            TMP_FontAsset font = _font != null ? _font : TMP_Settings.defaultFontAsset;
+            if (font != null)
+            {
+                lbl.font = font;
+                if (_sharedOutlineMat != null)
+                {
+                    lbl.fontSharedMaterial = _sharedOutlineMat;
+                }
+            }
             lbl.text = text;
             lbl.fontSize = fontSize;
-            lbl.fontStyle = FontStyle.Bold;
-            lbl.alignment = TextAnchor.MiddleCenter;
+            lbl.alignment = TextAlignmentOptions.Midline;
+            lbl.textWrappingMode = TextWrappingModes.NoWrap;
+            lbl.overflowMode = TextOverflowModes.Overflow;
             lbl.color = color;
             lbl.raycastTarget = false;
-
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.04f, 0.06f, 0.10f, 0.95f);
-            outline.effectDistance = new Vector2(2f, -2f);
 
             _entries.Add(new ActiveEntry
             {
