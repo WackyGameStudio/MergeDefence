@@ -19,6 +19,39 @@ namespace MergeDefence.Core
         public string createdAtUtc;
     }
 
+    public readonly struct LeaderboardDisplayRow
+    {
+        public readonly bool IsEllipsis;
+        public readonly int Rank;
+        public readonly int SkippedCount;
+        public readonly LeaderboardEntry Entry;
+        public readonly bool IsHighlighted;
+
+        private LeaderboardDisplayRow(
+            bool isEllipsis,
+            int rank,
+            int skippedCount,
+            LeaderboardEntry entry,
+            bool isHighlighted)
+        {
+            IsEllipsis = isEllipsis;
+            Rank = rank;
+            SkippedCount = skippedCount;
+            Entry = entry;
+            IsHighlighted = isHighlighted;
+        }
+
+        public static LeaderboardDisplayRow ForEntry(int rank, LeaderboardEntry entry, bool isHighlighted)
+        {
+            return new LeaderboardDisplayRow(false, rank, 0, entry, isHighlighted);
+        }
+
+        public static LeaderboardDisplayRow ForEllipsis(int skippedCount)
+        {
+            return new LeaderboardDisplayRow(true, 0, Math.Max(1, skippedCount), null, false);
+        }
+    }
+
     public static class LeaderboardScoreCalculator
     {
         public static long CalculateScore(int clearedWave, int remainingLives, int totalSpEarned)
@@ -105,6 +138,93 @@ namespace MergeDefence.Core
                 }
             }
             return -1;
+        }
+
+        public static List<LeaderboardDisplayRow> BuildSummaryRows(
+            IReadOnlyList<LeaderboardEntry> entries,
+            string highlightId,
+            int registeredRank,
+            LeaderboardEntry fallbackMyEntry = null,
+            int maxVisibleRows = 8)
+        {
+            var result = new List<LeaderboardDisplayRow>(maxVisibleRows);
+            if (entries == null || entries.Count == 0)
+            {
+                return result;
+            }
+
+            int myIndex = -1;
+            if (!string.IsNullOrEmpty(highlightId))
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (entries[i] != null && entries[i].id == highlightId)
+                    {
+                        myIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            int effectiveRank = myIndex >= 0 ? (myIndex + 1) : registeredRank;
+
+            // Within top window or unranked -> contiguous #1..#N
+            if (effectiveRank <= 0 || (myIndex >= 0 && effectiveRank <= maxVisibleRows))
+            {
+                int count = Math.Min(maxVisibleRows, entries.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    result.Add(LeaderboardDisplayRow.ForEntry(i + 1, entries[i], i == myIndex));
+                }
+                return result;
+            }
+
+            // Pin Top 3
+            int topPinned = Math.Min(3, entries.Count);
+            for (int i = 0; i < topPinned; i++)
+            {
+                result.Add(LeaderboardDisplayRow.ForEntry(i + 1, entries[i], false));
+            }
+
+            // Show ellipsis + 4-row neighborhood around player when inside loaded list
+            if (myIndex >= 0)
+            {
+                const int windowSize = 4;
+                int winStart = myIndex - 1;
+                winStart = Math.Min(winStart, entries.Count - windowSize);
+                winStart = Math.Max(topPinned, winStart);
+
+                int skipped = winStart - topPinned;
+                if (skipped > 0)
+                {
+                    result.Add(LeaderboardDisplayRow.ForEllipsis(skipped));
+                }
+
+                int winEnd = Math.Min(entries.Count, winStart + windowSize);
+                for (int i = winStart; i < winEnd; i++)
+                {
+                    result.Add(LeaderboardDisplayRow.ForEntry(i + 1, entries[i], i == myIndex));
+                }
+                return result;
+            }
+
+            // Player rank falls outside loaded window but fallback entry is available
+            if (effectiveRank > entries.Count && fallbackMyEntry != null)
+            {
+                int skipped = Math.Max(1, effectiveRank - 1 - topPinned);
+                result.Add(LeaderboardDisplayRow.ForEllipsis(skipped));
+                result.Add(LeaderboardDisplayRow.ForEntry(effectiveRank, fallbackMyEntry, true));
+                return result;
+            }
+
+            // Fallback contiguous rows if no valid entry exists for effectiveRank
+            result.Clear();
+            int fallbackCount = Math.Min(maxVisibleRows, entries.Count);
+            for (int i = 0; i < fallbackCount; i++)
+            {
+                result.Add(LeaderboardDisplayRow.ForEntry(i + 1, entries[i], false));
+            }
+            return result;
         }
 
         public static List<LeaderboardEntry> CreateDefaultSeedEntries()

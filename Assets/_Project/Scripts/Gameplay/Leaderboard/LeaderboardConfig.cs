@@ -13,7 +13,7 @@ namespace MergeDefence.Gameplay.Leaderboard
         public string appKey = "DICEPOP_V1";
 
         [Header("Behavior & Offline Fallback")]
-        [Range(5, 50)]
+        [Range(5, 500)]
         public int topLimit = 20;
 
         [Range(3, 20)]

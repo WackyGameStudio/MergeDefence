@@ -162,7 +162,7 @@ namespace MergeDefence.Gameplay.Leaderboard
             if (_entries.Count == 0) LoadLocalCache();
             _entries.Add(newEntry);
             LeaderboardScoreCalculator.SortEntries(_entries);
-            int limit = config != null ? Mathf.Clamp(config.topLimit, 5, 50) : 20;
+            int limit = config != null ? Mathf.Clamp(config.topLimit, 5, 500) : 20;
             if (_entries.Count > limit)
             {
                 _entries.RemoveRange(limit, _entries.Count - limit);
@@ -192,7 +192,7 @@ namespace MergeDefence.Gameplay.Leaderboard
             LastStatusMessage = "SYNCING SHEETS...";
             OnEntriesUpdated?.Invoke();
 
-            int limit = config != null ? Mathf.Clamp(config.topLimit, 5, 50) : 20;
+            int limit = config != null ? Mathf.Clamp(config.topLimit, 5, 500) : 20;
             string sep = config.webAppUrl.Contains("?") ? "&" : "?";
             string url = $"{config.webAppUrl.Trim()}{sep}limit={limit}";
 

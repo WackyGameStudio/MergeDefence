@@ -341,6 +341,73 @@ namespace MergeDefence.Tests.EditMode
         }
 
         [Test]
+        public void Leaderboard_SummaryWindow_PinsTop3AndShowsMyNeighborhoodWithEllipsis()
+        {
+            var entries300 = new List<LeaderboardEntry>(300);
+            for (int i = 0; i < 300; i++)
+            {
+                entries300.Add(new LeaderboardEntry
+                {
+                    id = $"p_{i + 1}",
+                    nickname = $"P{i + 1}",
+                    score = 500000 - i * 1000,
+                    clearedWave = 50
+                });
+            }
+
+            // 1. Rank 230 of 300 -> #1,#2,#3, Ellipsis(225), #229,#230(me),#231,#232
+            List<LeaderboardDisplayRow> midRows = LeaderboardScoreCalculator.BuildSummaryRows(entries300, "p_230", 230);
+            Assert.AreEqual(8, midRows.Count);
+            Assert.AreEqual(1, midRows[0].Rank);
+            Assert.AreEqual(2, midRows[1].Rank);
+            Assert.AreEqual(3, midRows[2].Rank);
+            Assert.IsTrue(midRows[3].IsEllipsis);
+            Assert.AreEqual(225, midRows[3].SkippedCount);
+            Assert.AreEqual(229, midRows[4].Rank);
+            Assert.AreEqual(230, midRows[5].Rank);
+            Assert.IsTrue(midRows[5].IsHighlighted);
+            Assert.AreEqual(231, midRows[6].Rank);
+            Assert.AreEqual(232, midRows[7].Rank);
+
+            // 2. Last rank 300 of 300 -> #1,#2,#3, Ellipsis(293), #297,#298,#299,#300(me)
+            List<LeaderboardDisplayRow> tailRows = LeaderboardScoreCalculator.BuildSummaryRows(entries300, "p_300", 300);
+            Assert.AreEqual(8, tailRows.Count);
+            Assert.IsTrue(tailRows[3].IsEllipsis);
+            Assert.AreEqual(293, tailRows[3].SkippedCount);
+            Assert.AreEqual(297, tailRows[4].Rank);
+            Assert.AreEqual(300, tailRows[7].Rank);
+            Assert.IsTrue(tailRows[7].IsHighlighted);
+
+            // 3. Rank 5 -> contiguous #1..#8 with #5 highlighted and no ellipsis
+            List<LeaderboardDisplayRow> topRows = LeaderboardScoreCalculator.BuildSummaryRows(entries300, "p_5", 5);
+            Assert.AreEqual(8, topRows.Count);
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.IsFalse(topRows[i].IsEllipsis);
+                Assert.AreEqual(i + 1, topRows[i].Rank);
+                Assert.AreEqual(i == 4, topRows[i].IsHighlighted);
+            }
+
+            // 4. Unranked with 20 entries -> contiguous #1..#8
+            List<LeaderboardDisplayRow> unrankedRows = LeaderboardScoreCalculator.BuildSummaryRows(entries300.GetRange(0, 20), null, -1);
+            Assert.AreEqual(8, unrankedRows.Count);
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.IsFalse(unrankedRows[i].IsEllipsis);
+                Assert.AreEqual(i + 1, unrankedRows[i].Rank);
+            }
+
+            // 5. Out-of-window rank 230 with 20 loaded entries + fallback entry -> #1,#2,#3, Ellipsis(226), #230(me)
+            var fallbackMe = new LeaderboardEntry { id = "me_230", nickname = "ME", score = 12345, clearedWave = 12 };
+            List<LeaderboardDisplayRow> fallbackRows = LeaderboardScoreCalculator.BuildSummaryRows(entries300.GetRange(0, 20), "me_230", 230, fallbackMe);
+            Assert.AreEqual(5, fallbackRows.Count);
+            Assert.IsTrue(fallbackRows[3].IsEllipsis);
+            Assert.AreEqual(226, fallbackRows[3].SkippedCount);
+            Assert.AreEqual(230, fallbackRows[4].Rank);
+            Assert.IsTrue(fallbackRows[4].IsHighlighted);
+        }
+
+        [Test]
         public void Localization_SwitchesBetweenKoreanAndEnglish_AndCoversAllTowersAndSkills()
         {
             GameLanguage original = GameLocalization.Current;
