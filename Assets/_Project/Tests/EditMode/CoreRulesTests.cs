@@ -1,0 +1,243 @@
+using System;
+using System.Collections.Generic;
+using MergeDefence.Core;
+using NUnit.Framework;
+
+namespace MergeDefence.Tests.EditMode
+{
+    public class CoreRulesTests
+    {
+        [Test]
+        public void GridMap_DimensionsAndCounts_MatchGdd()
+        {
+            Assert.AreEqual(12, GridMapDefinition.Width);
+            Assert.AreEqual(6, GridMapDefinition.Height);
+            Assert.AreEqual(21, GridMapDefinition.PathCells.Count);
+            Assert.AreEqual(16, GridMapDefinition.SlotCount);
+
+            int primeCount = 0;
+            for (int i = 0; i < GridMapDefinition.SlotCount; i++)
+            {
+                GridCoord c = GridMapDefinition.GetSlotCoord(i);
+                Assert.AreEqual(TileType.TowerSlot, GridMapDefinition.GetTile(c.X, c.Y));
+                Assert.AreEqual(i, GridMapDefinition.GetSlotIndex(c));
+                if (GridMapDefinition.IsPrimeSlot(c))
+                {
+                    primeCount++;
+                }
+
+                (float wx, float wy) = GridMapDefinition.CellToWorld(c);
+                Assert.IsTrue(GridMapDefinition.TryWorldToCell(wx, wy, out GridCoord roundTrip));
+                Assert.AreEqual(c, roundTrip);
+            }
+
+            Assert.AreEqual(8, primeCount);
+            Assert.AreEqual(new GridCoord(0, 4), GridMapDefinition.PathCells[0]);
+            Assert.AreEqual(new GridCoord(11, 1), GridMapDefinition.PathCells[GridMapDefinition.PathCells.Count - 1]);
+        }
+
+        [Test]
+        public void Economy_SummonPowerUpAndPrepReset_WorkAsExpected()
+        {
+            var eco = new EconomyState();
+            Assert.AreEqual(100, eco.Sp);
+            Assert.AreEqual(20, eco.Lives);
+            Assert.AreEqual(10, eco.GetSummonCost());
+
+            var board = new BoardState(new Random(42));
+            Assert.IsTrue(board.TrySummonRandom(eco, out _, out TowerUnit first));
+            Assert.AreEqual(1, first.Pip);
+            Assert.AreEqual(90, eco.Sp);
+            Assert.AreEqual(20, eco.GetSummonCost());
+
+            eco.AddSp(2000);
+            Assert.AreEqual(100, eco.GetPowerUpCost(TowerType.Dart));
+            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
+            Assert.AreEqual(2, eco.GetPowerUpLevel(TowerType.Dart));
+            Assert.AreEqual(200, eco.GetPowerUpCost(TowerType.Dart));
+            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
+            Assert.AreEqual(400, eco.GetPowerUpCost(TowerType.Dart));
+            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
+            Assert.AreEqual(700, eco.GetPowerUpCost(TowerType.Dart));
+            Assert.IsTrue(eco.TryPowerUp(TowerType.Dart));
+            Assert.AreEqual(5, eco.GetPowerUpLevel(TowerType.Dart));
+            Assert.AreEqual(-1, eco.GetPowerUpCost(TowerType.Dart));
+            Assert.IsFalse(eco.TryPowerUp(TowerType.Dart));
+
+            Assert.AreEqual(0, eco.GetNextRelocateCost());
+            Assert.IsTrue(eco.TryConsumeRelocate());
+            Assert.AreEqual(20, eco.GetNextRelocateCost());
+            Assert.IsTrue(eco.TryConsumeRelocate());
+            Assert.AreEqual(40, eco.GetNextRelocateCost());
+
+            Assert.AreEqual(15, eco.GetNextShuffleCost());
+            Assert.IsTrue(eco.TryConsumeShuffle());
+            Assert.AreEqual(25, eco.GetNextShuffleCost());
+
+            eco.ResetPrepPhaseCounters();
+            Assert.AreEqual(0, eco.GetNextRelocateCost());
+            Assert.AreEqual(15, eco.GetNextShuffleCost());
+        }
+
+        [Test]
+        public void StandardMerge_MergesIntoPipPlusOne_AndBlocksPip7()
+        {
+            var board = new BoardState(new Random(123));
+            var eco = new EconomyState();
+
+            board.SetSlotForTest(0, TowerType.Dart, 2);
+            board.SetSlotForTest(5, TowerType.Dart, 2);
+
+            Assert.IsTrue(board.TryExecuteDrag(0, 5, GamePhase.Combat, eco, out DragActionType action, out TowerUnit result));
+            Assert.AreEqual(DragActionType.StandardMerge, action);
+            Assert.IsNull(board.GetSlot(0));
+            Assert.IsNotNull(board.GetSlot(5));
+            Assert.AreEqual(3, result.Pip);
+            Assert.AreEqual(100, eco.Sp);
+
+            // Joker + Joker merges normally
+            board.SetSlotForTest(1, TowerType.Joker, 3);
+            board.SetSlotForTest(2, TowerType.Joker, 3);
+            Assert.IsTrue(board.TryExecuteDrag(1, 2, GamePhase.Combat, eco, out DragActionType jokerMerge, out TowerUnit jokerRes));
+            Assert.AreEqual(DragActionType.StandardMerge, jokerMerge);
+            Assert.AreEqual(4, jokerRes.Pip);
+
+            // Pip 7 cannot merge
+            board.SetSlotForTest(3, TowerType.Bomb, 7);
+            board.SetSlotForTest(4, TowerType.Bomb, 7);
+            DragEvaluation eval7 = board.EvaluateDrag(3, 4, GamePhase.Combat, eco);
+            Assert.AreEqual(DragActionType.None, eval7.Action);
+            Assert.IsFalse(eval7.IsAllowed);
+        }
+
+        [Test]
+        public void JokerCopy_DuplicatesTargetTypeInPlace_EvenAtPip7_AndIsOneWay()
+        {
+            var board = new BoardState(new Random(77));
+            var eco = new EconomyState();
+
+            board.SetSlotForTest(0, TowerType.Joker, 7);
+            board.SetSlotForTest(6, TowerType.Bomb, 7);
+
+            // Dragging Dart/Bomb onto Joker is NOT Joker Copy
+            DragEvaluation reverse = board.EvaluateDrag(6, 0, GamePhase.Combat, eco);
+            Assert.IsFalse(reverse.IsAllowed);
+
+            // Dragging Joker(7) onto Bomb(7) copies Bomb onto Joker slot and leaves Bomb intact
+            Assert.IsTrue(board.TryExecuteDrag(0, 6, GamePhase.Combat, eco, out DragActionType action, out TowerUnit affected));
+            Assert.AreEqual(DragActionType.JokerCopy, action);
+            Assert.AreEqual(TowerType.Bomb, board.GetSlot(0).Type);
+            Assert.AreEqual(7, board.GetSlot(0).Pip);
+            Assert.AreEqual(TowerType.Bomb, board.GetSlot(6).Type);
+            Assert.AreEqual(7, board.GetSlot(6).Pip);
+            Assert.AreSame(board.GetSlot(0), affected);
+        }
+
+        [Test]
+        public void RelocationAndShuffle_BlockedInCombat_WorkWithRerollCostsInPrep()
+        {
+            var board = new BoardState(new Random(99));
+            var eco = new EconomyState(startingSp: 100);
+
+            board.SetSlotForTest(8, TowerType.Dart, 1);
+            board.SetSlotForTest(9, TowerType.Bomb, 2);
+
+            // Combat phase blocks move, swap, and shuffle
+            Assert.IsFalse(board.EvaluateDrag(8, 0, GamePhase.Combat, eco).IsAllowed);
+            Assert.IsFalse(board.EvaluateDrag(8, 9, GamePhase.Combat, eco).IsAllowed);
+            Assert.IsFalse(board.TryShuffleBoard(GamePhase.Combat, eco));
+
+            // Prep phase: 1st relocate is free (move to empty prime slot 0)
+            Assert.IsTrue(board.TryExecuteDrag(8, 0, GamePhase.Prep, eco, out DragActionType moveAction, out _));
+            Assert.AreEqual(DragActionType.RelocateMove, moveAction);
+            Assert.IsNull(board.GetSlot(8));
+            Assert.AreEqual(TowerType.Dart, board.GetSlot(0).Type);
+            Assert.AreEqual(100, eco.Sp);
+
+            // 2nd relocate (swap slot 0 Dart with slot 9 Bomb) costs 20 SP
+            Assert.IsTrue(board.TryExecuteDrag(0, 9, GamePhase.Prep, eco, out DragActionType swapAction, out _));
+            Assert.AreEqual(DragActionType.RelocateSwap, swapAction);
+            Assert.AreEqual(TowerType.Bomb, board.GetSlot(0).Type);
+            Assert.AreEqual(TowerType.Dart, board.GetSlot(9).Type);
+            Assert.AreEqual(80, eco.Sp);
+
+            // 3rd relocate costs 40 SP
+            Assert.AreEqual(40, eco.GetNextRelocateCost());
+
+            // Shuffle in Prep costs 15 -> 25 and preserves exact tower IDs
+            var beforeIds = new HashSet<int> { board.GetSlot(0).Id, board.GetSlot(9).Id };
+            Assert.IsTrue(board.TryShuffleBoard(GamePhase.Prep, eco));
+            Assert.AreEqual(65, eco.Sp);
+            Assert.AreEqual(25, eco.GetNextShuffleCost());
+            Assert.AreEqual(2, board.OccupiedCount);
+
+            var afterIds = new HashSet<int>();
+            for (int i = 0; i < BoardState.SlotCount; i++)
+            {
+                if (board.GetSlot(i) != null)
+                {
+                    afterIds.Add(board.GetSlot(i).Id);
+                }
+            }
+            Assert.IsTrue(beforeIds.SetEquals(afterIds));
+        }
+
+        [Test]
+        public void BalloonDamage_HandlesAccumulationOverkillArmorAndSplits()
+        {
+            // 0.5 Ice damage on Red reduces layer HP to 0.5 without popping; next 0.5 pops
+            DamageOutcome ice1 = BalloonLayerLogic.ApplyDamage(BalloonTier.Red, 1.0f, 0.5f, false);
+            Assert.IsFalse(ice1.IsDestroyed);
+            Assert.AreEqual(0, ice1.LayersPopped);
+            Assert.AreEqual(0.5f, ice1.RemainingHp, 0.001f);
+
+            DamageOutcome ice2 = BalloonLayerLogic.ApplyDamage(ice1.ResultingTier, ice1.RemainingHp, 0.5f, false);
+            Assert.IsTrue(ice2.IsDestroyed);
+            Assert.AreEqual(1, ice2.LayersPopped);
+            Assert.AreEqual(3, ice2.SpEarned);
+
+            // 3.0 damage on Green destroys all 3 layers (+9 SP)
+            DamageOutcome greenPop = BalloonLayerLogic.ApplyDamage(BalloonTier.Green, 1.0f, 3.0f, false);
+            Assert.IsTrue(greenPop.IsDestroyed);
+            Assert.AreEqual(3, greenPop.LayersPopped);
+            Assert.AreEqual(9, greenPop.SpEarned);
+
+            // 2.0 damage on Pink drops to Green (+6 SP)
+            DamageOutcome pinkDrop = BalloonLayerLogic.ApplyDamage(BalloonTier.Pink, 1.0f, 2.0f, false);
+            Assert.IsFalse(pinkDrop.IsDestroyed);
+            Assert.AreEqual(BalloonTier.Green, pinkDrop.ResultingTier);
+            Assert.AreEqual(2, pinkDrop.LayersPopped);
+            Assert.AreEqual(6, pinkDrop.SpEarned);
+
+            // Ceramic takes 2x damage from Bomb and splits into 2 Pink
+            DamageOutcome ceram1 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, 8.0f, 2.0f, true);
+            Assert.IsFalse(ceram1.IsDestroyed);
+            Assert.AreEqual(4.0f, ceram1.RemainingHp, 0.001f);
+
+            DamageOutcome ceram2 = BalloonLayerLogic.ApplyDamage(BalloonTier.Ceramic, ceram1.RemainingHp, 2.0f, true);
+            Assert.IsTrue(ceram2.IsDestroyed);
+            Assert.AreEqual(18, ceram2.SpEarned);
+            Assert.AreEqual(BalloonTier.Pink, ceram2.SplitChildTier);
+            Assert.AreEqual(2, ceram2.SplitChildCount);
+
+            // MOAB splits into Ceramic x 3
+            DamageOutcome moabKill = BalloonLayerLogic.ApplyDamage(BalloonTier.Moab, 10.0f, 10.0f, false, 3, 150);
+            Assert.IsTrue(moabKill.IsDestroyed);
+            Assert.AreEqual(150, moabKill.SpEarned);
+            Assert.AreEqual(BalloonTier.Ceramic, moabKill.SplitChildTier);
+            Assert.AreEqual(3, moabKill.SplitChildCount);
+        }
+
+        [Test]
+        public void WaveDatabase_CoversAll20WavesAndEndlessScaling()
+        {
+            for (int w = 1; w <= 25; w++)
+            {
+                WaveDefinition def = WaveDatabase.GetWave(w);
+                Assert.AreEqual(w, def.WaveNumber);
+                Assert.IsTrue(def.Entries.Count > 0);
+                Assert.AreEqual((w % 5) == 0, def.IsBossWave);
+            }
+        }
+    }
+}
