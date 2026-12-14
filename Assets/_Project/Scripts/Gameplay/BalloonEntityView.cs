@@ -181,8 +181,9 @@ namespace MergeDefence.Gameplay
                 if (_ghostHpRatio < targetRatio) _ghostHpRatio = targetRatio;
                 else _ghostHpRatio = Mathf.MoveTowards(_ghostHpRatio, targetRatio, Time.unscaledDeltaTime * 1.4f);
 
-                float width = Tier == BalloonTier.Zomg ? 1.75f : (Tier == BalloonTier.Bfb ? 1.55f : (Tier == BalloonTier.Moab ? 1.35f : 0.74f));
-                _hpGhostFill.transform.localScale = new Vector3(width * _ghostHpRatio, 0.08f, 1f);
+                float tileScaleRatio = TileScaleRatio;
+                float width = (Tier == BalloonTier.Zomg ? 1.75f : (Tier == BalloonTier.Bfb ? 1.55f : (Tier == BalloonTier.Moab ? 1.35f : 0.74f))) * tileScaleRatio;
+                _hpGhostFill.transform.localScale = new Vector3(width * _ghostHpRatio, 0.08f * tileScaleRatio, 1f);
                 _hpGhostFill.transform.localPosition = new Vector3(-width * 0.5f * (1f - _ghostHpRatio), 0f, 0f);
             }
 
@@ -328,6 +329,12 @@ namespace MergeDefence.Gameplay
             _hpBg.transform.localScale = new Vector3(width, 0.11f * tileScaleRatio, 1f);
             _hpFill.transform.localScale = new Vector3(width * ratio, 0.08f * tileScaleRatio, 1f);
             _hpFill.transform.localPosition = new Vector3(-width * 0.5f * (1f - ratio), 0f, 0f);
+            _ghostHpRatio = Mathf.Max(_ghostHpRatio, ratio);
+            if (_hpGhostFill != null)
+            {
+                _hpGhostFill.transform.localScale = new Vector3(width * _ghostHpRatio, 0.08f * tileScaleRatio, 1f);
+                _hpGhostFill.transform.localPosition = new Vector3(-width * 0.5f * (1f - _ghostHpRatio), 0f, 0f);
+            }
 
             switch (Tier)
             {
@@ -354,10 +361,11 @@ namespace MergeDefence.Gameplay
             _hpBg = bgGo.AddComponent<SpriteRenderer>();
             _hpBg.sprite = px;
             _hpBg.color = new Color(0.08f, 0.10f, 0.14f, 0.88f);
-            _hpBg.sortingOrder = 22;
+            _hpBg.sortingOrder = 21;
 
             var ghostGo = new GameObject("GhostFill");
             ghostGo.transform.SetParent(_hpBarRoot, false);
+            ghostGo.transform.localScale = Vector3.zero;
             _hpGhostFill = ghostGo.AddComponent<SpriteRenderer>();
             _hpGhostFill.sprite = px;
             _hpGhostFill.color = new Color(1f, 0.96f, 0.72f, 0.92f);

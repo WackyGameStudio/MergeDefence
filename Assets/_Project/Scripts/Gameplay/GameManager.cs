@@ -112,6 +112,7 @@ namespace MergeDefence.Gameplay
 
         private void Awake()
         {
+            Application.runInBackground = true;
             _boardView = GetComponent<GridBoardView>();
             _balloonManager = GetComponent<BalloonManager>();
             _projectileManager = GetComponent<ProjectileManager>();

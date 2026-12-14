@@ -191,10 +191,12 @@ namespace MergeDefence.Gameplay
             int count = scale >= 0.8f ? 10 : 7;
             for (int i = 0; i < count; i++)
             {
+                float startScale = scale >= 0.8f ? 0.22f : 0.16f;
                 float angle = (i * (360f / count) + Random.Range(-18f, 18f)) * Mathf.Deg2Rad;
                 var go = new GameObject("VfxDot");
                 go.transform.SetParent(transform, false);
                 go.transform.position = pos;
+                go.transform.localScale = new Vector3(startScale, startScale, 1f);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = _catalog.PipDot;
                 sr.sortingOrder = 26;
@@ -206,7 +208,7 @@ namespace MergeDefence.Gameplay
                     Renderer = sr,
                     Velocity = new Vector3(Mathf.Cos(angle) * spd, Mathf.Sin(angle) * spd + 0.45f, 0f),
                     Gravity = 3.2f,
-                    StartScale = scale >= 0.8f ? 0.22f : 0.16f,
+                    StartScale = startScale,
                     EndScale = 0.01f,
                     SpinSpeed = 0f,
                     Elapsed = 0f,
@@ -225,9 +227,11 @@ namespace MergeDefence.Gameplay
             for (int i = 0; i < count; i++)
             {
                 Color col = ConfettiPalette[i % ConfettiPalette.Length];
+                float startS = Random.Range(0.14f, 0.24f);
                 var go = new GameObject("VfxConfetti");
                 go.transform.SetParent(transform, false);
                 go.transform.position = center + new Vector3(Random.Range(-0.45f, 0.45f), Random.Range(-0.2f, 0.2f), 0f);
+                go.transform.localScale = new Vector3(startS, startS, 1f);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = spr;
                 sr.sortingOrder = 29;
@@ -235,7 +239,6 @@ namespace MergeDefence.Gameplay
 
                 float angle = Random.Range(35f, 145f) * Mathf.Deg2Rad;
                 float spd = Random.Range(3.2f, 6.4f);
-                float startS = Random.Range(0.14f, 0.24f);
                 _dots.Add(new ActiveDot
                 {
                     Renderer = sr,
