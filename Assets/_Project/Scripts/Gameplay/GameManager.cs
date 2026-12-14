@@ -29,6 +29,7 @@ namespace MergeDefence.Gameplay
 
         private readonly TowerEntityView[] _towerViews = new TowerEntityView[BoardState.SlotCount];
         private readonly List<ActiveSpawnStream> _spawnStreams = new List<ActiveSpawnStream>(8);
+        private float _hitStopRemaining;
 
         public EconomyState Economy { get; private set; }
         public BoardState Board { get; private set; }
@@ -45,6 +46,7 @@ namespace MergeDefence.Gameplay
 
         public event Action OnStateChanged;
         public event Action<string, Color> OnToast;
+        public event Action<string, string, Color> OnMilestoneBanner;
 
         public void SetSpriteCatalog(GameSpriteCatalog catalog)
         {
@@ -88,11 +90,43 @@ namespace MergeDefence.Gameplay
 
         private void Start()
         {
+            NotifyStateChanged();
+        }
+
+        private void OnDisable()
+        {
+            ResetHitStop();
+        }
+
+        private void TriggerHitStop(float duration = 0.05f)
+        {
+            _hitStopRemaining = Mathf.Max(_hitStopRemaining, duration);
+            Time.timeScale = 0.25f;
+        }
+
+        private void ResetHitStop()
+        {
+            _hitStopRemaining = 0f;
+            if (Time.timeScale != 1f) Time.timeScale = 1f;
+        }
+
+        private void NotifyStateChanged()
+        {
+            _boardView?.SetPrepPhaseVisuals(Phase == GamePhase.Prep);
             OnStateChanged?.Invoke();
         }
 
         private void Update()
         {
+            if (_hitStopRemaining > 0f)
+            {
+                _hitStopRemaining -= Time.unscaledDeltaTime;
+                if (_hitStopRemaining <= 0f)
+                {
+                    ResetHitStop();
+                }
+            }
+
             float rawDt = Time.deltaTime;
             float simDt = rawDt * GameSpeed;
 
@@ -202,6 +236,7 @@ namespace MergeDefence.Gameplay
             ClearTowerViews();
             _spawnStreams.Clear();
 
+            ResetHitStop();
             Economy = new EconomyState();
             Board = new BoardState();
             CurrentWave = 1;
@@ -215,11 +250,12 @@ namespace MergeDefence.Gameplay
             Phase = GamePhase.Prep;
 
             OnToast?.Invoke("SUMMON TOWERS & PRESS START W1!", new Color(0.98f, 0.85f, 0.25f, 1f));
-            OnStateChanged?.Invoke();
+            NotifyStateChanged();
         }
 
         public void ReturnToLeaderboardTitle()
         {
+            ResetHitStop();
             _dragController?.CancelDrag();
             _balloonManager?.ClearAll();
             _projectileManager?.ClearAll();
@@ -230,7 +266,7 @@ namespace MergeDefence.Gameplay
             _spawnStreams.Clear();
 
             Phase = GamePhase.Title;
-            OnStateChanged?.Invoke();
+            NotifyStateChanged();
         }
 
         public void StartNextWave()
@@ -258,13 +294,14 @@ namespace MergeDefence.Gameplay
                 _audioManager?.SetBossMusicActive(true);
                 _cameraShake?.Shake(0.14f, 0.28f);
                 OnToast?.Invoke($"BOSS INCOMING! WAVE {CurrentWave}", new Color(0.95f, 0.30f, 0.30f, 1f));
+                OnMilestoneBanner?.Invoke($"BOSS WAVE {CurrentWave}!", "HOLD THE PRIME CORNERS!", new Color(0.95f, 0.28f, 0.32f, 1f));
             }
             else
             {
                 _audioManager?.SetBossMusicActive(false);
                 OnToast?.Invoke($"WAVE {CurrentWave} STARTED!", new Color(0.35f, 0.85f, 1f, 1f));
             }
-            OnStateChanged?.Invoke();
+            NotifyStateChanged();
         }
 
         public void StartChallenge10Waves()
@@ -275,7 +312,8 @@ namespace MergeDefence.Gameplay
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
             OnToast?.Invoke("APEX CHALLENGE W51-60! EXTREME DIFFICULTY", new Color(1.0f, 0.45f, 0.22f, 1f));
-            OnStateChanged?.Invoke();
+            OnMilestoneBanner?.Invoke("APEX CHALLENGE!", "WAVES 51 - 60 UNLOCKED", new Color(0.98f, 0.52f, 0.16f, 1f));
+            NotifyStateChanged();
         }
 
         public void ContinueEndlessMode()
@@ -287,7 +325,7 @@ namespace MergeDefence.Gameplay
             Economy.ResetPrepPhaseCounters();
             Phase = GamePhase.Prep;
             OnToast?.Invoke("ENDLESS MODE! RELOCATE & PREPARE", new Color(0.75f, 0.52f, 0.99f, 1f));
-            OnStateChanged?.Invoke();
+            NotifyStateChanged();
         }
 
         public void ToggleSpeed()
@@ -369,9 +407,15 @@ namespace MergeDefence.Gameplay
             Vector3 fxPos = _boardView.GetSlotWorldPosition(fxSlot);
             if (action == DragActionType.StandardMerge)
             {
-                _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.99f, 0.88f, 0.28f, 1f), 0.85f);
+                _vfxSpawner?.SpawnPopBurst(fxPos, new Color(0.99f, 0.88f, 0.28f, 1f), 0.90f);
                 _audioManager?.PlayMerge();
-                OnToast?.Invoke($"MERGED! {affected.Type.ToString().ToUpper()} {(affected.Pip == 7 ? "★" : affected.Pip + "-PIP")}", new Color(0.99f, 0.88f, 0.28f, 1f));
+                string pipLabel = affected.Pip == 7 ? "★7" : $"{affected.Pip}-PIP";
+                OnToast?.Invoke($"MERGED! {affected.Type.ToString().ToUpper()} {pipLabel}", new Color(0.99f, 0.88f, 0.28f, 1f));
+                if (affected.Pip >= 5)
+                {
+                    _vfxSpawner?.SpawnConfettiBurst(fxPos, 18);
+                    OnMilestoneBanner?.Invoke($"{pipLabel} {affected.Type.ToString().ToUpper()}!", "ULTIMATE SKILL UNLOCKED!", GameSpriteCatalog.GetTowerAccentColor(affected.Type));
+                }
             }
             else if (action == DragActionType.JokerCopy)
             {
@@ -435,8 +479,9 @@ namespace MergeDefence.Gameplay
             {
                 Phase = GamePhase.Victory;
                 _audioManager?.PlayVictory();
+                _vfxSpawner?.SpawnConfettiBurst(Vector3.zero, 42);
                 OnToast?.Invoke($"CAMPAIGN CLEARED! +{cleared.ClearBonusSp} SP", new Color(0.22f, 0.88f, 0.45f, 1f));
-                OnStateChanged?.Invoke();
+                NotifyStateChanged();
                 return;
             }
 
@@ -444,8 +489,9 @@ namespace MergeDefence.Gameplay
             {
                 Phase = GamePhase.Victory;
                 _audioManager?.PlayVictory();
+                _vfxSpawner?.SpawnConfettiBurst(Vector3.zero, 52);
                 OnToast?.Invoke($"APEX 60W CLEARED! +{cleared.ClearBonusSp} SP", new Color(1.0f, 0.78f, 0.22f, 1f));
-                OnStateChanged?.Invoke();
+                NotifyStateChanged();
                 return;
             }
 
@@ -454,7 +500,7 @@ namespace MergeDefence.Gameplay
             Phase = GamePhase.Prep;
             _audioManager?.PlayMerge();
             OnToast?.Invoke($"WAVE CLEARED! +{cleared.ClearBonusSp} SP · 1 FREE MOVE READY", new Color(0.22f, 0.88f, 0.45f, 1f));
-            OnStateChanged?.Invoke();
+            NotifyStateChanged();
         }
 
         private void HandleSpEarned(int amount)
@@ -469,9 +515,12 @@ namespace MergeDefence.Gameplay
             _audioManager?.PlayPop();
             if (wasBossKill)
             {
-                _cameraShake?.Shake(0.18f, 0.30f);
+                _cameraShake?.Shake(0.20f, 0.34f);
+                TriggerHitStop(0.055f);
+                _vfxSpawner?.SpawnConfettiBurst(worldPos, 24);
                 _audioManager?.SetBossMusicActive(false);
                 _floatingTexts?.SpawnWorldText(worldPos, $"BOSS +{spEarned} SP!", new Color(0.99f, 0.86f, 0.25f, 1f), 30);
+                OnMilestoneBanner?.Invoke("BOSS DEFEATED!", $"+{spEarned} SP BONUS", new Color(0.99f, 0.80f, 0.20f, 1f));
             }
             else if (spEarned >= 3)
             {

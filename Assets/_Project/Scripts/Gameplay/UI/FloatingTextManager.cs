@@ -100,6 +100,16 @@ namespace MergeDefence.Gameplay.UI
                 float t = Mathf.Clamp01(e.Elapsed / e.Duration);
                 e.Rect.anchoredPosition += new Vector2(0f, 68f * dt);
 
+                if (t < 0.22f)
+                {
+                    float pop = Mathf.LerpUnclamped(0.60f, 1.0f, Ease.OutBack(t / 0.22f));
+                    e.Rect.localScale = new Vector3(pop, pop, 1f);
+                }
+                else
+                {
+                    e.Rect.localScale = Vector3.one;
+                }
+
                 Color c = e.BaseColor;
                 c.a = t < 0.35f ? 1f : Mathf.Lerp(1f, 0f, (t - 0.35f) / 0.65f);
                 e.Label.color = c;

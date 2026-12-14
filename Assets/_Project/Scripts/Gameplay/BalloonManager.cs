@@ -361,6 +361,7 @@ namespace MergeDefence.Gameplay
             else
             {
                 target.SetTierAndHp(outcome.ResultingTier, outcome.RemainingHp);
+                target.PlayHitFeedback();
                 if (slowFactor > 0f)
                 {
                     target.ApplySlow(slowFactor, slowDuration);

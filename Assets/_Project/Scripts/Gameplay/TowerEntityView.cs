@@ -39,10 +39,12 @@ namespace MergeDefence.Gameplay
 
         private GameSpriteCatalog _catalog;
         private SpriteRenderer _baseRenderer;
+        private SpriteRenderer _shadowRenderer;
         private SpriteRenderer _buffAuraRenderer;
         private float _cooldownTimer;
         private float _animTimer;
-        private float _animScaleBoost = 1f;
+        private float _animDuration = 0.22f;
+        private bool _animIsPopIn;
         private bool _isDragging;
         private int _lastPip = -1;
 
@@ -64,11 +66,23 @@ namespace MergeDefence.Gameplay
             _baseRenderer = baseGo.AddComponent<SpriteRenderer>();
             _baseRenderer.sortingOrder = 10;
 
+            if (_catalog != null && _catalog.PipDot != null)
+            {
+                var shadowGo = new GameObject("GroundShadow");
+                shadowGo.transform.SetParent(transform, false);
+                shadowGo.transform.localPosition = new Vector3(0.03f, -0.43f, 0f);
+                shadowGo.transform.localScale = new Vector3(0.84f, 0.34f, 1f);
+                _shadowRenderer = shadowGo.AddComponent<SpriteRenderer>();
+                _shadowRenderer.sprite = _catalog.PipDot;
+                _shadowRenderer.color = new Color(0.04f, 0.08f, 0.05f, 0.44f);
+                _shadowRenderer.sortingOrder = 8;
+            }
+
             if (_catalog != null && _catalog.RangeCircle != null)
             {
                 var auraGo = new GameObject("BuffAura");
                 auraGo.transform.SetParent(transform, false);
-                auraGo.transform.localScale = new Vector3(0.68f, 0.68f, 1f);
+                auraGo.transform.localScale = new Vector3(0.72f, 0.72f, 1f);
                 _buffAuraRenderer = auraGo.AddComponent<SpriteRenderer>();
                 _buffAuraRenderer.sprite = _catalog.RangeCircle;
                 _buffAuraRenderer.color = new Color(0.99f, 0.85f, 0.25f, 0.72f);
@@ -181,6 +195,11 @@ namespace MergeDefence.Gameplay
                 }
             }
 
+            if (_buffAuraRenderer != null)
+            {
+                _buffAuraRenderer.enabled = _speedBuffTimer > 0f || Unit.Pip >= 5;
+            }
+
             RefreshSkillIndicatorDots();
         }
 
@@ -219,6 +238,7 @@ namespace MergeDefence.Gameplay
             int baseOrder = dragging ? 30 : 10;
             int pipOrder = dragging ? 32 : 12;
             if (_baseRenderer != null) _baseRenderer.sortingOrder = baseOrder;
+            if (_shadowRenderer != null) _shadowRenderer.enabled = !dragging;
             for (int i = 0; i < _pipRenderers.Count; i++)
             {
                 if (_pipRenderers[i] != null) _pipRenderers[i].sortingOrder = pipOrder;
@@ -232,14 +252,17 @@ namespace MergeDefence.Gameplay
 
         public void PlayPopIn()
         {
-            _animTimer = 0.22f;
-            _animScaleBoost = 1.28f;
+            _animIsPopIn = true;
+            _animDuration = 0.28f;
+            _animTimer = _animDuration;
         }
 
         public void PlayAttackRecoil()
         {
-            _animTimer = 0.12f;
-            _animScaleBoost = 1.13f;
+            if (_animIsPopIn && _animTimer > 0.08f) return;
+            _animIsPopIn = false;
+            _animDuration = 0.13f;
+            _animTimer = _animDuration;
         }
 
         public void TickVisual(float dt)
@@ -249,20 +272,38 @@ namespace MergeDefence.Gameplay
             if (_animTimer > 0f)
             {
                 _animTimer = Mathf.Max(0f, _animTimer - dt);
-                float t = _animTimer / 0.22f;
-                float s = Mathf.Lerp(1f, _animScaleBoost, t);
-                transform.localScale = new Vector3(s, s, 1f);
+                float progress = 1f - (_animTimer / Mathf.Max(0.001f, _animDuration));
+                if (_animIsPopIn)
+                {
+                    float s = Mathf.LerpUnclamped(0.45f, 1.0f, Ease.OutBack(progress));
+                    transform.localScale = new Vector3(s, s, 1f);
+                }
+                else
+                {
+                    float punch = Mathf.Sin(progress * Mathf.PI);
+                    transform.localScale = new Vector3(1f + 0.14f * punch, 1f - 0.11f * punch, 1f);
+                }
             }
-            else if (Unit != null && Unit.Pip >= 7 && _pipRenderers.Count > 0 && _pipRenderers[0] != null)
+            else
             {
-                float pulse = 0.36f + Mathf.Sin(Time.time * 4.5f) * 0.03f;
-                _pipRenderers[0].transform.localScale = new Vector3(pulse, pulse, 1f);
+                float breath = Mathf.Sin(Time.unscaledTime * 2.6f + SlotIndex * 0.72f);
+                transform.localScale = new Vector3(1f + breath * 0.018f, 1f - breath * 0.018f, 1f);
+
+                if (Unit != null && Unit.Pip >= 7 && _pipRenderers.Count > 0 && _pipRenderers[0] != null)
+                {
+                    float pulse = 0.36f + Mathf.Sin(Time.unscaledTime * 4.5f) * 0.035f;
+                    _pipRenderers[0].transform.localScale = new Vector3(pulse, pulse, 1f);
+                }
             }
 
             if (_buffAuraRenderer != null && _buffAuraRenderer.enabled)
             {
-                float a = 0.45f + 0.25f * Mathf.Sin(Time.time * 6f);
-                _buffAuraRenderer.color = new Color(0.99f, 0.85f, 0.25f, a);
+                bool hasSpeedBuff = _speedBuffTimer > 0f;
+                float freq = hasSpeedBuff ? 6.5f : 3.0f;
+                float a = (hasSpeedBuff ? 0.42f : 0.20f) + 0.18f * Mathf.Sin(Time.unscaledTime * freq + SlotIndex * 0.5f);
+                _buffAuraRenderer.color = hasSpeedBuff
+                    ? new Color(0.42f, 0.94f, 1f, a)
+                    : new Color(0.99f, 0.85f, 0.25f, a);
             }
         }
 
@@ -284,7 +325,7 @@ namespace MergeDefence.Gameplay
                 {
                     _speedBuffTimer = 0f;
                     _speedBuffBonus = 0f;
-                    if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = false;
+                    if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = Unit.Pip >= 5;
                 }
             }
 

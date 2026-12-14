@@ -15,6 +15,8 @@ namespace MergeDefence.Gameplay
             public float RadiusMultiplier;
             public bool ForceArmorBonus;
             public float Speed;
+            public float TrailTimer;
+            public Color TrailColor;
             public BalloonEntityView Target;
             public Vector3 LastTargetPos;
         }
@@ -86,6 +88,9 @@ namespace MergeDefence.Gameplay
                 speed = 18f;
             }
 
+            Color trailCol = customTint.HasValue ? customTint.Value : GameSpriteCatalog.GetTowerAccentColor(sourceType);
+            _vfx?.SpawnMuzzleFlash(startPos, trailCol);
+
             _projectiles.Add(new ActiveProjectile
             {
                 Renderer = sr,
@@ -95,6 +100,8 @@ namespace MergeDefence.Gameplay
                 RadiusMultiplier = Mathf.Max(0.5f, radiusMultiplier),
                 ForceArmorBonus = forceArmorBonus,
                 Speed = speed,
+                TrailTimer = 0.02f,
+                TrailColor = trailCol,
                 Target = target,
                 LastTargetPos = target.transform.position
             });
@@ -135,7 +142,14 @@ namespace MergeDefence.Gameplay
                 }
                 else
                 {
-                    p.Renderer.transform.position = pos + (toTarget / dist) * step;
+                    Vector3 nextPos = pos + (toTarget / dist) * step;
+                    p.Renderer.transform.position = nextPos;
+                    p.TrailTimer -= dt;
+                    if (p.TrailTimer <= 0f)
+                    {
+                        p.TrailTimer = 0.032f;
+                        _vfx?.SpawnTrailDot(nextPos, p.TrailColor, p.SourceType == TowerType.Bomb ? 0.13f : 0.09f);
+                    }
                 }
             }
         }

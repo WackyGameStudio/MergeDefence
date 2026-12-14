@@ -30,8 +30,15 @@ namespace MergeDefence.Gameplay.UI
         private Text _waveText;
         private Image _phaseBadgeBg;
         private Text _phaseBadgeText;
+        private RectTransform _livesPillRt;
         private Text _livesText;
+        private RectTransform _spPillRt;
         private Text _spText;
+        private float _displayedSp = 100f;
+        private int _targetSp = 100;
+        private int _lastObservedLives = -1;
+        private float _spPopTimer;
+        private float _livesPopTimer;
         private Text _relocateText;
         private Image _muteBtnBg;
         private Image _muteIconImg;
@@ -40,8 +47,22 @@ namespace MergeDefence.Gameplay.UI
 
         // Boss HP Bar
         private GameObject _bossBarObj;
+        private Image _bossGhostFillImg;
         private Image _bossFillImg;
+        private float _bossGhostRatio = 1f;
         private Text _bossLabelText;
+
+        // Vignette & Milestone Banner
+        private Image _damageVignetteImg;
+        private float _vignetteTimer;
+        private GameObject _milestoneObj;
+        private CanvasGroup _milestoneCg;
+        private RectTransform _milestoneRt;
+        private Image _milestoneBg;
+        private Text _milestoneTitleText;
+        private Text _milestoneSubText;
+        private float _milestoneElapsed;
+        private float _milestoneDuration;
 
         // Tower Targeting & Skill Inspector
         private GameObject _inspectorObj;
@@ -106,6 +127,10 @@ namespace MergeDefence.Gameplay.UI
         }
 
         private GameObject _titleOverlay;
+        private RectTransform _titleCardRt;
+        private CanvasGroup _titleCg;
+        private float _titlePopTimer;
+        private bool _wasTitleVisible;
         private Image _lbStatusPill;
         private Text _lbStatusText;
         private Button _lbRefreshBtn;
@@ -115,6 +140,10 @@ namespace MergeDefence.Gameplay.UI
         private readonly List<LeaderboardRowView> _lbRows = new List<LeaderboardRowView>(20);
 
         private GameObject _resultOverlay;
+        private RectTransform _resultCardRt;
+        private CanvasGroup _resultCg;
+        private float _resultPopTimer;
+        private bool _wasResultVisible;
         private Text _resultTitleText;
         private Text _resultDescText;
         private Text _resultStatsText;
@@ -143,6 +172,7 @@ namespace MergeDefence.Gameplay.UI
             {
                 gameManager.OnStateChanged += Refresh;
                 gameManager.OnToast += ShowToast;
+                gameManager.OnMilestoneBanner += ShowMilestoneBanner;
             }
             if (_dragController != null)
             {
@@ -162,6 +192,7 @@ namespace MergeDefence.Gameplay.UI
             {
                 gameManager.OnStateChanged -= Refresh;
                 gameManager.OnToast -= ShowToast;
+                gameManager.OnMilestoneBanner -= ShowMilestoneBanner;
             }
             if (_dragController != null)
             {
@@ -175,17 +206,135 @@ namespace MergeDefence.Gameplay.UI
 
         private void Update()
         {
+            float dt = Time.unscaledDeltaTime;
+
             if (_toastTimer > 0f && _toastObj != null)
             {
-                _toastTimer -= Time.unscaledDeltaTime;
+                _toastTimer -= dt;
                 if (_toastTimer <= 0f)
                 {
                     _toastObj.SetActive(false);
                 }
             }
 
+            // Rolling SP counter + pop
+            if (_spText != null)
+            {
+                if (Mathf.Abs(_displayedSp - _targetSp) > 0.5f)
+                {
+                    float speed = Mathf.Max(45f, Mathf.Abs(_targetSp - _displayedSp) * 10f);
+                    _displayedSp = Mathf.MoveTowards(_displayedSp, _targetSp, speed * dt);
+                    _spText.text = Mathf.RoundToInt(_displayedSp).ToString();
+                }
+                else if (_displayedSp != _targetSp)
+                {
+                    _displayedSp = _targetSp;
+                    _spText.text = _targetSp.ToString();
+                }
+
+                if (_spPopTimer > 0f && _spPillRt != null)
+                {
+                    _spPopTimer = Mathf.Max(0f, _spPopTimer - dt);
+                    float s = 1f + 0.12f * Mathf.Sin((_spPopTimer / 0.18f) * Mathf.PI);
+                    _spPillRt.localScale = new Vector3(s, s, 1f);
+                }
+            }
+
+            // Lives pill punch + damage vignette fade
+            if (_livesPopTimer > 0f && _livesPillRt != null)
+            {
+                _livesPopTimer = Mathf.Max(0f, _livesPopTimer - dt);
+                float s = 1f + 0.22f * Mathf.Sin((_livesPopTimer / 0.24f) * Mathf.PI);
+                _livesPillRt.localScale = new Vector3(s, s, 1f);
+            }
+
+            if (_vignetteTimer > 0f && _damageVignetteImg != null)
+            {
+                _vignetteTimer = Mathf.Max(0f, _vignetteTimer - dt);
+                float t = _vignetteTimer / 0.34f;
+                _damageVignetteImg.color = new Color(0.92f, 0.14f, 0.18f, 0.36f * t);
+                if (_vignetteTimer <= 0f) _damageVignetteImg.gameObject.SetActive(false);
+            }
+
+            // Gentle CTA pulse on START W# button during Prep (color glow + label pulse without fighting button juice)
+            if (_nextWaveText != null && _nextWaveBtnBg != null && gameManager != null && gameManager.Phase == GamePhase.Prep)
+            {
+                float s01 = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 4.5f);
+                float pulse = 1f + 0.04f * s01;
+                _nextWaveText.transform.localScale = new Vector3(pulse, pulse, 1f);
+                _nextWaveBtnBg.color = Color.Lerp(new Color(0.14f, 0.74f, 0.36f, 1f), new Color(0.26f, 0.90f, 0.48f, 1f), s01);
+            }
+            else if (_nextWaveText != null && _nextWaveText.transform.localScale != Vector3.one)
+            {
+                _nextWaveText.transform.localScale = Vector3.one;
+            }
+
+            // Overlay OutBack pop-in transitions
+            TickOverlayTransition(_titleOverlay, _titleCardRt, _titleCg, ref _titlePopTimer, dt);
+            TickOverlayTransition(_resultOverlay, _resultCardRt, _resultCg, ref _resultPopTimer, dt);
+
+            // Center Milestone Banner animation
+            TickMilestoneBanner(dt);
+
             UpdateBossBar();
             UpdateInspectorSkillCooldowns();
+        }
+
+        private static void TickOverlayTransition(GameObject overlay, RectTransform cardRt, CanvasGroup cg, ref float timer, float dt)
+        {
+            if (overlay == null || !overlay.activeSelf || cardRt == null || cg == null || timer <= 0f) return;
+            timer = Mathf.Max(0f, timer - dt);
+            float p = 1f - (timer / 0.26f);
+            float s = Mathf.LerpUnclamped(0.84f, 1.0f, Ease.OutBack(p));
+            cardRt.localScale = new Vector3(s, s, 1f);
+            cg.alpha = Ease.OutCubic(p);
+        }
+
+        public void ShowMilestoneBanner(string title, string subtitle, Color accent)
+        {
+            EnsureBuilt();
+            if (_milestoneObj == null) return;
+            _milestoneTitleText.text = title;
+            _milestoneTitleText.color = accent;
+            _milestoneSubText.text = subtitle;
+            _milestoneElapsed = 0f;
+            _milestoneDuration = 1.55f;
+            _milestoneObj.SetActive(true);
+            _milestoneRt.localScale = new Vector3(0.7f, 0.7f, 1f);
+            _milestoneCg.alpha = 0f;
+        }
+
+        private void TickMilestoneBanner(float dt)
+        {
+            if (_milestoneObj == null || !_milestoneObj.activeSelf) return;
+            _milestoneElapsed += dt;
+            if (_milestoneElapsed >= _milestoneDuration)
+            {
+                _milestoneObj.SetActive(false);
+                return;
+            }
+
+            float inDur = 0.26f;
+            float outStart = _milestoneDuration - 0.24f;
+            if (_milestoneElapsed < inDur)
+            {
+                float p = _milestoneElapsed / inDur;
+                float s = Mathf.LerpUnclamped(0.68f, 1.0f, Ease.OutBack(p));
+                _milestoneRt.localScale = new Vector3(s, s, 1f);
+                _milestoneCg.alpha = Ease.OutCubic(p);
+            }
+            else if (_milestoneElapsed >= outStart)
+            {
+                float p = (_milestoneElapsed - outStart) / 0.24f;
+                float s = Mathf.Lerp(1.0f, 0.90f, p);
+                _milestoneRt.localScale = new Vector3(s, s, 1f);
+                _milestoneCg.alpha = 1f - p;
+            }
+            else
+            {
+                _milestoneRt.localScale = Vector3.one;
+                _milestoneCg.alpha = 1f;
+            }
         }
 
         public void ShowToast(string msg, Color accentColor)
@@ -302,14 +451,29 @@ namespace MergeDefence.Gameplay.UI
                 _scoreSubmittedThisRun = false;
             }
 
-            _titleOverlay.SetActive(phase == GamePhase.Title);
-            if (phase == GamePhase.Title)
+            bool showTitle = phase == GamePhase.Title;
+            _titleOverlay.SetActive(showTitle);
+            if (showTitle)
             {
+                if (!_wasTitleVisible)
+                {
+                    _titlePopTimer = 0.26f;
+                    if (_titleCardRt != null) _titleCardRt.localScale = new Vector3(0.84f, 0.84f, 1f);
+                    if (_titleCg != null) _titleCg.alpha = 0f;
+                }
                 RefreshLeaderboardTable();
             }
+            _wasTitleVisible = showTitle;
 
             bool isResult = phase == GamePhase.Victory || phase == GamePhase.GameOver;
             _resultOverlay.SetActive(isResult);
+            if (isResult && !_wasResultVisible)
+            {
+                _resultPopTimer = 0.26f;
+                if (_resultCardRt != null) _resultCardRt.localScale = new Vector3(0.84f, 0.84f, 1f);
+                if (_resultCg != null) _resultCg.alpha = 0f;
+            }
+            _wasResultVisible = isResult;
 
             if (isResult)
             {
@@ -364,8 +528,26 @@ namespace MergeDefence.Gameplay.UI
                 ? "INF"
                 : (gameManager.IsChallengeMode ? WaveDatabase.TotalChallengeWaves.ToString() : WaveDatabase.TotalCampaignWaves.ToString());
             _waveText.text = $"WAVE {gameManager.CurrentWave}/{waveCap}";
+
+            if (_lastObservedLives >= 0 && eco.Lives < _lastObservedLives)
+            {
+                _livesPopTimer = 0.24f;
+                _vignetteTimer = 0.34f;
+                if (_damageVignetteImg != null) _damageVignetteImg.gameObject.SetActive(true);
+            }
+            _lastObservedLives = eco.Lives;
             _livesText.text = eco.Lives.ToString();
-            _spText.text = eco.Sp.ToString();
+
+            if (eco.Sp > _targetSp)
+            {
+                _spPopTimer = 0.18f;
+            }
+            else if (eco.Sp < _targetSp && eco.Sp == EconomyState.StartingSp)
+            {
+                _displayedSp = eco.Sp;
+                _spText.text = eco.Sp.ToString();
+            }
+            _targetSp = eco.Sp;
 
             bool isBoss = WaveDatabase.GetWave(gameManager.CurrentWave).IsBossWave;
             if (phase == GamePhase.Prep)
@@ -562,13 +744,21 @@ namespace MergeDefence.Gameplay.UI
                 return;
             }
 
-            if (!_bossBarObj.activeSelf) _bossBarObj.SetActive(true);
+            if (!_bossBarObj.activeSelf)
+            {
+                _bossBarObj.SetActive(true);
+                _bossGhostRatio = 1f;
+            }
             float ratio = Mathf.Clamp01(boss.CurrentHp / Mathf.Max(1f, boss.MaxHp));
-            _bossFillImg.fillAmount = ratio;
+            _bossFillImg.fillAmount = Mathf.Lerp(_bossFillImg.fillAmount, ratio, Mathf.Clamp01(Time.unscaledDeltaTime * 16f));
+            if (_bossGhostRatio < ratio) _bossGhostRatio = ratio;
+            else _bossGhostRatio = Mathf.MoveTowards(_bossGhostRatio, ratio, Time.unscaledDeltaTime * 0.65f);
+            if (_bossGhostFillImg != null) _bossGhostFillImg.fillAmount = _bossGhostRatio;
+
             _bossFillImg.color = boss.Tier == BalloonTier.Zomg
                 ? new Color(0.18f, 0.82f, 0.42f, 1f)
                 : (boss.Tier == BalloonTier.Bfb ? new Color(0.92f, 0.22f, 0.28f, 1f) : new Color(0.18f, 0.68f, 0.96f, 1f));
-            _bossLabelText.text = $"{BalloonLayerLogic.GetBossDisplayName(boss.Tier)}  {Mathf.CeilToInt(boss.CurrentHp)} / {Mathf.CeilToInt(boss.MaxHp)}";
+            _bossLabelText.text = $"{BalloonLayerLogic.GetBossDisplayName(boss.Tier)}  {Mathf.CeilToInt(boss.CurrentHp):N0} / {Mathf.CeilToInt(boss.MaxHp):N0}";
         }
 
         private void ResolveDependencies()
@@ -600,12 +790,14 @@ namespace MergeDefence.Gameplay.UI
 
             ResolveDependencies();
             BuildFloatingTextLayer();
+            BuildDamageVignette();
             BuildTopBar();
             BuildBossHpBar();
             BuildTowerInspectorBar();
             BuildBottomBar();
             BuildTooltipPopup();
             BuildToastBanner();
+            BuildMilestoneBanner();
             BuildTitleOverlay();
             BuildResultOverlay();
         }
@@ -658,11 +850,11 @@ namespace MergeDefence.Gameplay.UI
             StretchFull(_phaseBadgeText.rectTransform);
 
             // Lives pill with Heart icon
-            RectTransform hpPill = CreateIconStatPill("LivesPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
+            _livesPillRt = CreateIconStatPill("LivesPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
                 _catalog != null ? _catalog.UiIconHeart : null, "20", new Color(0.99f, 0.48f, 0.48f, 1f), 135f, out _livesText);
 
             // SP pill with Coin icon
-            RectTransform spPill = CreateIconStatPill("SpPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
+            _spPillRt = CreateIconStatPill("SpPill", bar, pillSprite, new Color(0.22f, 0.28f, 0.40f, 1f),
                 _catalog != null ? _catalog.UiIconCoin : null, "100", new Color(0.99f, 0.86f, 0.25f, 1f), 165f, out _spText);
 
             _relocateText = CreateLabel("RelocateText", bar, "MOVE: FREE (1)", 22, TextAnchor.MiddleLeft, new Color(0.45f, 0.96f, 0.65f, 1f), 235f);
@@ -741,6 +933,20 @@ namespace MergeDefence.Gameplay.UI
             bar.anchoredPosition = new Vector2(0f, -94f);
             bar.sizeDelta = new Vector2(600f, 42f);
             _bossBarObj = bar.gameObject;
+
+            var ghostGo = new GameObject("GhostFill", typeof(RectTransform), typeof(Image));
+            ghostGo.transform.SetParent(bar, false);
+            var ghostRt = ghostGo.GetComponent<RectTransform>();
+            ghostRt.anchorMin = Vector2.zero;
+            ghostRt.anchorMax = Vector2.one;
+            ghostRt.offsetMin = new Vector2(14f, 8f);
+            ghostRt.offsetMax = new Vector2(-14f, -8f);
+            _bossGhostFillImg = ghostGo.GetComponent<Image>();
+            _bossGhostFillImg.sprite = _fallbackRounded;
+            _bossGhostFillImg.type = Image.Type.Filled;
+            _bossGhostFillImg.fillMethod = Image.FillMethod.Horizontal;
+            _bossGhostFillImg.color = new Color(1f, 0.96f, 0.72f, 0.90f);
+            _bossGhostFillImg.raycastTarget = false;
 
             var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(bar, false);
@@ -909,12 +1115,12 @@ namespace MergeDefence.Gameplay.UI
                 if (_catalog != null) iconImg.sprite = _catalog.GetTowerSprite(type);
 
                 // Name
-                Text title = CreateLabel("Name", cardRt, names[i], 20, TextAnchor.MiddleLeft, accent, 80f);
+                Text title = CreateLabel("Name", cardRt, names[i], 19, TextAnchor.MiddleLeft, accent, 82f);
                 title.rectTransform.anchorMin = new Vector2(0f, 1f);
                 title.rectTransform.anchorMax = new Vector2(1f, 1f);
                 title.rectTransform.pivot = new Vector2(0f, 1f);
-                title.rectTransform.offsetMin = new Vector2(88f, -40f);
-                title.rectTransform.offsetMax = new Vector2(-34f, -12f);
+                title.rectTransform.offsetMin = new Vector2(88f, -43f);
+                title.rectTransform.offsetMax = new Vector2(-34f, -15f);
 
                 // Level text
                 Text lvTxt = CreateLabel("Lv", cardRt, "LV.1", 17, TextAnchor.MiddleLeft, Color.white, 70f);
@@ -1184,12 +1390,53 @@ namespace MergeDefence.Gameplay.UI
             _toastObj.SetActive(false);
         }
 
+        private void BuildDamageVignette()
+        {
+            RectTransform rt = CreatePanel("DamageVignette", transform, _fallbackFlat, new Color(0.92f, 0.14f, 0.18f, 0f));
+            StretchFull(rt);
+            _damageVignetteImg = rt.GetComponent<Image>();
+            _damageVignetteImg.raycastTarget = false;
+            rt.gameObject.SetActive(false);
+        }
+
+        private void BuildMilestoneBanner()
+        {
+            Sprite barSprite = _catalog != null && _catalog.UiBarFrame != null ? _catalog.UiBarFrame : _fallbackRounded;
+            RectTransform rt = CreatePanel("MilestoneBanner", transform, barSprite, new Color(0.10f, 0.15f, 0.24f, 0.95f));
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 185f);
+            rt.sizeDelta = new Vector2(540f, 94f);
+            rt.GetComponent<Image>().raycastTarget = false;
+
+            _milestoneRt = rt;
+            _milestoneBg = rt.GetComponent<Image>();
+            _milestoneCg = rt.gameObject.AddComponent<CanvasGroup>();
+            _milestoneCg.blocksRaycasts = false;
+            _milestoneCg.interactable = false;
+
+            _milestoneTitleText = CreateLabel("Title", rt, "BOSS WAVE!", 30, TextAnchor.MiddleCenter, new Color(0.99f, 0.84f, 0.22f, 1f), 500f);
+            _milestoneTitleText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+            _milestoneTitleText.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            _milestoneTitleText.rectTransform.offsetMin = new Vector2(16f, 0f);
+            _milestoneTitleText.rectTransform.offsetMax = new Vector2(-16f, 0f);
+
+            _milestoneSubText = CreateLabel("Sub", rt, "HOLD THE PRIME CORNERS!", 17, TextAnchor.MiddleCenter, new Color(0.86f, 0.92f, 0.99f, 1f), 500f);
+            _milestoneSubText.rectTransform.anchorMin = new Vector2(0f, 0.10f);
+            _milestoneSubText.rectTransform.anchorMax = new Vector2(1f, 0.46f);
+            _milestoneSubText.rectTransform.offsetMin = new Vector2(16f, 0f);
+            _milestoneSubText.rectTransform.offsetMax = new Vector2(-16f, 0f);
+
+            _milestoneObj = rt.gameObject;
+            _milestoneObj.SetActive(false);
+        }
+
         private void BuildTitleOverlay()
         {
             Sprite creamSprite = _catalog != null && _catalog.UiPanelCream != null ? _catalog.UiPanelCream : _fallbackRounded;
             Sprite pillSprite = _catalog != null && _catalog.UiPillBadge != null ? _catalog.UiPillBadge : _fallbackRounded;
 
-            RectTransform bg = CreatePanel("TitleOverlay", transform, _fallbackFlat, new Color(0.04f, 0.07f, 0.12f, 0.78f));
+            RectTransform bg = CreatePanel("TitleOverlay", transform, _fallbackFlat, new Color(0.04f, 0.07f, 0.12f, 0.72f));
             StretchFull(bg);
             _titleOverlay = bg.gameObject;
 
@@ -1197,59 +1444,64 @@ namespace MergeDefence.Gameplay.UI
             card.anchorMin = new Vector2(0.5f, 0.5f);
             card.anchorMax = new Vector2(0.5f, 0.5f);
             card.sizeDelta = new Vector2(1060f, 610f);
+            _titleCardRt = card;
+            _titleCg = card.gameObject.AddComponent<CanvasGroup>();
 
-            // Top Header Strip: Compact 5-tower showcase + Title + Online Status & Refresh
-            var showcase = new GameObject("TowerShowcase", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            showcase.transform.SetParent(card, false);
-            var scRt = showcase.GetComponent<RectTransform>();
-            scRt.anchorMin = new Vector2(0f, 1f);
-            scRt.anchorMax = new Vector2(0f, 1f);
-            scRt.pivot = new Vector2(0f, 1f);
-            scRt.anchoredPosition = new Vector2(28f, -20f);
-            scRt.sizeDelta = new Vector2(250f, 52f);
-            var scLayout = showcase.GetComponent<HorizontalLayoutGroup>();
+            // Left Header Zone: Brand Title + Subtitle (non-crowded)
+            Text title = CreateLabel("TitleText", card, "DICE POP DEFENSE", 34, TextAnchor.MiddleLeft, new Color(0.98f, 0.65f, 0.06f, 1f), 420f);
+            title.rectTransform.anchorMin = new Vector2(0f, 1f);
+            title.rectTransform.anchorMax = new Vector2(0f, 1f);
+            title.rectTransform.pivot = new Vector2(0f, 1f);
+            title.rectTransform.anchoredPosition = new Vector2(30f, -15f);
+            title.rectTransform.sizeDelta = new Vector2(420f, 40f);
+
+            Text sub = CreateDarkLabel("Subtitle", card, "LIVE LEADERBOARD · MERGE & DEFEND W1-60", 14, TextAnchor.MiddleLeft, InkMuted, 420f);
+            sub.rectTransform.anchorMin = new Vector2(0f, 1f);
+            sub.rectTransform.anchorMax = new Vector2(0f, 1f);
+            sub.rectTransform.pivot = new Vector2(0f, 1f);
+            sub.rectTransform.anchoredPosition = new Vector2(32f, -56f);
+            sub.rectTransform.sizeDelta = new Vector2(420f, 22f);
+
+            // Center-Right Showcase Pill of all 5 Nano Banana Towers
+            RectTransform scWrap = CreatePanel("TowerShowcasePill", card, pillSprite, new Color(0.90f, 0.94f, 0.98f, 1f));
+            scWrap.anchorMin = new Vector2(0.5f, 1f);
+            scWrap.anchorMax = new Vector2(0.5f, 1f);
+            scWrap.pivot = new Vector2(0.5f, 1f);
+            scWrap.anchoredPosition = new Vector2(40f, -18f);
+            scWrap.sizeDelta = new Vector2(236f, 52f);
+            scWrap.GetComponent<Image>().raycastTarget = false;
+
+            var scLayout = scWrap.gameObject.AddComponent<HorizontalLayoutGroup>();
+            scLayout.padding = new RectOffset(10, 10, 4, 4);
             scLayout.spacing = 6f;
-            scLayout.childAlignment = TextAnchor.MiddleLeft;
+            scLayout.childAlignment = TextAnchor.MiddleCenter;
             scLayout.childControlWidth = false;
             scLayout.childControlHeight = false;
 
             for (int i = 0; i < 5; i++)
             {
                 var tGo = new GameObject($"Showcase_{i}", typeof(RectTransform), typeof(Image));
-                tGo.transform.SetParent(scRt, false);
-                SetLayoutSize(tGo, 44f, 44f);
+                tGo.transform.SetParent(scWrap, false);
+                SetLayoutSize(tGo, 38f, 38f);
                 var img = tGo.GetComponent<Image>();
                 img.preserveAspect = true;
                 img.raycastTarget = false;
                 if (_catalog != null) img.sprite = _catalog.GetTowerSprite((TowerType)i);
             }
 
-            Text title = CreateLabel("TitleText", card, "DICE POP DEFENSE", 38, TextAnchor.MiddleCenter, new Color(0.98f, 0.65f, 0.06f, 1f), 500f);
-            title.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            title.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            title.rectTransform.pivot = new Vector2(0.5f, 1f);
-            title.rectTransform.anchoredPosition = new Vector2(0f, -14f);
-            title.rectTransform.sizeDelta = new Vector2(520f, 44f);
-
-            Text sub = CreateDarkLabel("Subtitle", card, "LEADERBOARD RANKINGS · MERGE & DEFEND W1-60", 15, TextAnchor.MiddleCenter, InkMuted, 520f);
-            sub.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-            sub.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            sub.rectTransform.pivot = new Vector2(0.5f, 1f);
-            sub.rectTransform.anchoredPosition = new Vector2(0f, -58f);
-            sub.rectTransform.sizeDelta = new Vector2(520f, 24f);
-
+            // Far-Right Online Status Pill & Refresh Button
             RectTransform statusRt = CreatePanel("StatusPill", card, pillSprite, new Color(0.18f, 0.32f, 0.52f, 1f));
             statusRt.anchorMin = new Vector2(1f, 1f);
             statusRt.anchorMax = new Vector2(1f, 1f);
             statusRt.pivot = new Vector2(1f, 1f);
-            statusRt.anchoredPosition = new Vector2(-150f, -22f);
-            statusRt.sizeDelta = new Vector2(190f, 36f);
+            statusRt.anchoredPosition = new Vector2(-148f, -24f);
+            statusRt.sizeDelta = new Vector2(196f, 36f);
             statusRt.GetComponent<Image>().raycastTarget = false;
             _lbStatusPill = statusRt.GetComponent<Image>();
-            _lbStatusText = CreateLabel("StatusText", statusRt, "LOCAL ARCADE", 13, TextAnchor.MiddleCenter, Color.white, 180f);
+            _lbStatusText = CreateLabel("StatusText", statusRt, "LOCAL ARCADE", 13, TextAnchor.MiddleCenter, Color.white, 186f);
             StretchFull(_lbStatusText.rectTransform);
 
-            _lbRefreshBtn = CreateGlossyButton("RefreshBtn", card, "REFRESH", 16, new Color(0.18f, 0.56f, 0.92f, 1f), 114f, 42f, () =>
+            _lbRefreshBtn = CreateGlossyButton("RefreshBtn", card, "REFRESH", 15, new Color(0.18f, 0.56f, 0.92f, 1f), 110f, 42f, () =>
             {
                 _leaderboardService?.FetchTop();
             });
@@ -1257,7 +1509,7 @@ namespace MergeDefence.Gameplay.UI
             refRt.anchorMin = new Vector2(1f, 1f);
             refRt.anchorMax = new Vector2(1f, 1f);
             refRt.pivot = new Vector2(1f, 1f);
-            refRt.anchoredPosition = new Vector2(-28f, -19f);
+            refRt.anchoredPosition = new Vector2(-28f, -21f);
             _lbRefreshText = _lbRefreshBtn.GetComponentInChildren<Text>();
 
             // Leaderboard Table Container
@@ -1319,7 +1571,7 @@ namespace MergeDefence.Gameplay.UI
             sr.movementType = ScrollRect.MovementType.Clamped;
 
             // Footer: Rank Notice + PLAY GAME Button
-            _lbFooterHintText = CreateDarkLabel("FooterHint", card, "SUMMON RANDOM DICE · UNLOCK ★3/4/5 SKILLS · RELOCATE BETWEEN WAVES", 16, TextAnchor.MiddleLeft, InkMuted, 600f);
+            _lbFooterHintText = CreateDarkLabel("FooterHint", card, "① SUMMON   ▶   ② MERGE ★3~7   ▶   ③ MOVE IN PREP", 16, TextAnchor.MiddleLeft, InkMuted, 640f);
             _lbFooterHintText.rectTransform.anchorMin = new Vector2(0.03f, 0.03f);
             _lbFooterHintText.rectTransform.anchorMax = new Vector2(0.62f, 0.16f);
             _lbFooterHintText.rectTransform.offsetMin = Vector2.zero;
@@ -1446,7 +1698,7 @@ namespace MergeDefence.Gameplay.UI
                     : ((i % 2 == 0) ? Color.white : new Color(0.95f, 0.97f, 1.0f, 1f));
 
                 int rankNum = i + 1;
-                row.RankText.text = $"#{rankNum}";
+                row.RankText.text = rankNum == 1 ? "★#1" : $"#{rankNum}";
                 if (rankNum == 1) row.RankPill.color = new Color(0.95f, 0.68f, 0.08f, 1f);
                 else if (rankNum == 2) row.RankPill.color = new Color(0.55f, 0.62f, 0.72f, 1f);
                 else if (rankNum == 3) row.RankPill.color = new Color(0.76f, 0.45f, 0.22f, 1f);
@@ -1474,7 +1726,7 @@ namespace MergeDefence.Gameplay.UI
                 }
                 else
                 {
-                    _lbFooterHintText.text = "SUMMON RANDOM DICE · UNLOCK ★3/4/5 SKILLS · RELOCATE BETWEEN WAVES";
+                    _lbFooterHintText.text = "① SUMMON   ▶   ② MERGE ★3~7   ▶   ③ MOVE IN PREP";
                     _lbFooterHintText.color = InkMuted;
                 }
             }
@@ -1507,6 +1759,8 @@ namespace MergeDefence.Gameplay.UI
             card.anchorMax = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = new Vector2(0f, 28f);
             card.sizeDelta = new Vector2(880f, 510f);
+            _resultCardRt = card;
+            _resultCg = card.gameObject.AddComponent<CanvasGroup>();
 
             _resultTitleText = CreateLabel("ResultTitle", card, "VICTORY!", 48, TextAnchor.MiddleCenter, Color.white, 820f);
             _resultTitleText.rectTransform.anchorMin = new Vector2(0f, 0.71f);
