@@ -58,6 +58,7 @@ namespace MergeDefence.Gameplay.Leaderboard
         public string LastStatusMessage { get; private set; } = "LOCAL ARCADE";
         public string LastHighlightedEntryId { get; private set; }
         public int LastRegisteredRank { get; private set; } = -1;
+        public LeaderboardEntry LastSubmittedEntry { get; private set; }
 
         public event Action OnEntriesUpdated;
 
@@ -90,6 +91,7 @@ namespace MergeDefence.Gameplay.Leaderboard
         {
             LastHighlightedEntryId = null;
             LastRegisteredRank = -1;
+            LastSubmittedEntry = null;
         }
 
         public void FetchTop(Action<bool> onComplete = null)
@@ -169,6 +171,7 @@ namespace MergeDefence.Gameplay.Leaderboard
 
             LastHighlightedEntryId = newEntry.id;
             LastRegisteredRank = LeaderboardScoreCalculator.FindRank(_entries, newEntry.id);
+            LastSubmittedEntry = newEntry;
 
             if (config != null && config.HasValidWebAppUrl && gameObject.activeInHierarchy)
             {

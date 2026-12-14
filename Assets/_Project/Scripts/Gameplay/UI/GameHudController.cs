@@ -176,6 +176,21 @@ namespace MergeDefence.Gameplay.UI
             public TextMeshProUGUI ScoreText;
         }
 
+        private sealed class PodiumCardView
+        {
+            public GameObject Root;
+            public UnityEngine.UI.Image Border;
+            public UnityEngine.UI.Image Fill;
+            public UnityEngine.UI.Image AccentStrip;
+            public UnityEngine.UI.Image RankPill;
+            public TextMeshProUGUI RankText;
+            public UnityEngine.UI.Image BadgePill;
+            public TextMeshProUGUI BadgeText;
+            public TextMeshProUGUI PlayerText;
+            public TextMeshProUGUI WaveText;
+            public TextMeshProUGUI ScoreText;
+        }
+
         private GameObject _titleOverlay;
         private RectTransform _titleCardRt;
         private CanvasGroup _titleCg;
@@ -194,6 +209,16 @@ namespace MergeDefence.Gameplay.UI
         private TextMeshProUGUI _lbRefreshText;
         private GameObject _lbShowcaseGroup;
         private TextMeshProUGUI _lbRankBannerText;
+        private readonly PodiumCardView[] _lbPodiumCards = new PodiumCardView[3];
+        private RectTransform _lbScrollAreaRt;
+        private ScrollRect _lbScrollRect;
+        private RectTransform _lbScrollbarRt;
+        private Scrollbar _lbScrollbar;
+        private TextMeshProUGUI _lbEmptyListText;
+        private GameObject _lbStickyBarObj;
+        private LeaderboardRowView _lbStickyRow;
+        private int _lbStickyRank = -1;
+        private int _lbVisibleListCount;
         private RectTransform _lbListContent;
         private readonly List<LeaderboardRowView> _lbRows = new List<LeaderboardRowView>(20);
 
@@ -687,6 +712,7 @@ namespace MergeDefence.Gameplay.UI
             }
 
             if (_lbDiceMetaText != null) _lbDiceMetaText.text = ko ? "주사위 5종  ·  ★스킬 15종" : "5 DICE  ·  15 ★SKILLS";
+            if (_lbEmptyListText != null) _lbEmptyListText.text = ko ? "4위 이하 기록이 아직 없습니다 — 첫 도전자가 되어보세요!" : "NO RANKS #4–#20 YET — PLAY TO CLAIM A SPOT!";
             if (_playBtnText != null) _playBtnText.text = ko ? "게임 시작" : "PLAY GAME";
             if (_nicknamePlaceholderText != null) _nicknamePlaceholderText.text = ko ? "닉네임 입력 (2-12자)..." : "ENTER NICKNAME (2-12)...";
             if (_resultLeaderboardBtnText != null) _resultLeaderboardBtnText.text = ko ? "리더보드" : "LEADERBOARD";
@@ -724,6 +750,10 @@ namespace MergeDefence.Gameplay.UI
                     if (_titleCg != null) _titleCg.alpha = 0f;
                 }
                 RefreshLeaderboardTable();
+                if (!_wasTitleVisible && _lbScrollRect != null)
+                {
+                    _lbScrollRect.verticalNormalizedPosition = 1f;
+                }
             }
             _wasTitleVisible = showTitle;
 
@@ -1938,7 +1968,7 @@ namespace MergeDefence.Gameplay.UI
             var cardRoot = cardRootGo.GetComponent<RectTransform>();
             cardRoot.anchorMin = new Vector2(0.5f, 0.5f);
             cardRoot.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRoot.sizeDelta = new Vector2(1120f, 650f);
+            cardRoot.sizeDelta = new Vector2(1180f, 820f);
             _titleCardRt = cardRoot;
             _titleCg = cardRootGo.GetComponent<CanvasGroup>();
 
@@ -2006,8 +2036,8 @@ namespace MergeDefence.Gameplay.UI
             var lsRt = loopStrip.GetComponent<RectTransform>();
             lsRt.anchorMin = new Vector2(0f, 1f);
             lsRt.anchorMax = new Vector2(1f, 1f);
-            lsRt.offsetMin = new Vector2(28f, -158f);
-            lsRt.offsetMax = new Vector2(-28f, -100f);
+            lsRt.offsetMin = new Vector2(28f, -144f);
+            lsRt.offsetMax = new Vector2(-28f, -92f);
             var lsHlg = loopStrip.GetComponent<HorizontalLayoutGroup>();
             lsHlg.spacing = 12f;
             lsHlg.childControlWidth = true;
@@ -2030,18 +2060,38 @@ namespace MergeDefence.Gameplay.UI
                 _catalog != null ? _catalog.GetTowerSprite(TowerType.Joker) : null, null,
                 new Color(0.086f, 0.388f, 0.227f, 1f));
 
-            // Leaderboard Table Container
+            // Top 3 Olympic Podium Strip (#2 Left, #1 Center, #3 Right)
+            var podiumStrip = new GameObject("PodiumStrip", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            podiumStrip.transform.SetParent(card, false);
+            var podRt = podiumStrip.GetComponent<RectTransform>();
+            podRt.anchorMin = new Vector2(0f, 1f);
+            podRt.anchorMax = new Vector2(1f, 1f);
+            podRt.offsetMin = new Vector2(28f, -304f);
+            podRt.offsetMax = new Vector2(-28f, -156f);
+            var podHlg = podiumStrip.GetComponent<HorizontalLayoutGroup>();
+            podHlg.spacing = 14f;
+            podHlg.childAlignment = TextAnchor.LowerCenter;
+            podHlg.childControlWidth = true;
+            podHlg.childControlHeight = false;
+            podHlg.childForceExpandWidth = true;
+            podHlg.childForceExpandHeight = false;
+
+            _lbPodiumCards[1] = CreatePodiumCard(podRt, 1, 132f);
+            _lbPodiumCards[0] = CreatePodiumCard(podRt, 0, 148f);
+            _lbPodiumCards[2] = CreatePodiumCard(podRt, 2, 124f);
+
+            // Leaderboard Table Container (#4-#20 Scrollable + Sticky My Rank Bar)
             RectTransform boardBox = CreateFramedPanel("LeaderboardTable", card, TableBorder, TableFill, 1.5f, false, out _);
             boardBox.anchorMin = new Vector2(0f, 0f);
             boardBox.anchorMax = new Vector2(1f, 1f);
-            boardBox.offsetMin = new Vector2(28f, 104f);
-            boardBox.offsetMax = new Vector2(-28f, -170f);
+            boardBox.offsetMin = new Vector2(28f, 96f);
+            boardBox.offsetMax = new Vector2(-28f, -316f);
 
             RectTransform hdr = CreatePanel("HeaderStrip", boardBox, _fallbackFlat, TableHeaderBg);
             hdr.anchorMin = new Vector2(0f, 1f);
             hdr.anchorMax = new Vector2(1f, 1f);
             hdr.pivot = new Vector2(0.5f, 1f);
-            hdr.offsetMin = new Vector2(2f, -38f);
+            hdr.offsetMin = new Vector2(2f, -36f);
             hdr.offsetMax = new Vector2(-2f, -2f);
             var hdrColsGo = new GameObject("Cols", typeof(RectTransform));
             hdrColsGo.transform.SetParent(hdr, false);
@@ -2049,20 +2099,24 @@ namespace MergeDefence.Gameplay.UI
             hdrCols.anchorMin = Vector2.zero;
             hdrCols.anchorMax = Vector2.one;
             hdrCols.offsetMin = new Vector2(8f, 0f);
-            hdrCols.offsetMax = new Vector2(-8f, 0f);
+            hdrCols.offsetMax = new Vector2(-22f, 0f);
             _lbHeaderCols[0] = CreateHeaderCol(hdrCols, "RANK", 0.00f, 0.11f, TextAlignmentOptions.Midline);
             _lbHeaderCols[1] = CreateHeaderCol(hdrCols, "PLAYER", 0.11f, 0.44f, TextAlignmentOptions.MidlineLeft);
             _lbHeaderCols[2] = CreateHeaderCol(hdrCols, "WAVE", 0.44f, 0.60f, TextAlignmentOptions.Midline);
             _lbHeaderCols[3] = CreateHeaderCol(hdrCols, "MODE", 0.60f, 0.78f, TextAlignmentOptions.Midline);
             _lbHeaderCols[4] = CreateHeaderCol(hdrCols, "SCORE", 0.78f, 0.98f, TextAlignmentOptions.MidlineRight);
 
-            var scrollGo = new GameObject("ScrollArea", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
+            var scrollGo = new GameObject("ScrollArea", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(ScrollRect), typeof(RectMask2D));
             scrollGo.transform.SetParent(boardBox, false);
+            var scrollImg = scrollGo.GetComponent<UnityEngine.UI.Image>();
+            scrollImg.color = new Color(0f, 0f, 0f, 0f);
+            scrollImg.raycastTarget = true; // Required so ScrollRect captures mouse wheel & touch drags
             var scrollRt = scrollGo.GetComponent<RectTransform>();
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
             scrollRt.offsetMin = new Vector2(8f, 8f);
-            scrollRt.offsetMax = new Vector2(-8f, -40f);
+            scrollRt.offsetMax = new Vector2(-22f, -38f);
+            _lbScrollAreaRt = scrollRt;
 
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             contentGo.transform.SetParent(scrollRt, false);
@@ -2074,8 +2128,8 @@ namespace MergeDefence.Gameplay.UI
             _lbListContent.sizeDelta = Vector2.zero;
 
             var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 4f;
-            vlg.padding = new RectOffset(2, 2, 4, 4);
+            vlg.spacing = 6f;
+            vlg.padding = new RectOffset(2, 2, 6, 6);
             vlg.childControlWidth = true;
             vlg.childControlHeight = false;
             vlg.childForceExpandWidth = true;
@@ -2084,12 +2138,82 @@ namespace MergeDefence.Gameplay.UI
             var csf = contentGo.GetComponent<ContentSizeFitter>();
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
+            _lbEmptyListText = CreateTmpLabel("EmptyListText", scrollRt, "NO RANKS #4–#20 YET", 16f, TextAlignmentOptions.Midline, InkMuted, _uiSemiFont, null);
+            StretchFull(_lbEmptyListText.rectTransform);
+            _lbEmptyListText.gameObject.SetActive(false);
+
+            // Slim Right-Side Scrollbar
+            RectTransform sbTrack = CreatePanel("VerticalScrollbar", boardBox, _cleanCapsule, new Color(0.886f, 0.859f, 0.808f, 1f));
+            sbTrack.anchorMin = new Vector2(1f, 0f);
+            sbTrack.anchorMax = new Vector2(1f, 1f);
+            sbTrack.pivot = new Vector2(1f, 0.5f);
+            sbTrack.offsetMin = new Vector2(-16f, 12f);
+            sbTrack.offsetMax = new Vector2(-6f, -42f);
+            _lbScrollbarRt = sbTrack;
+
+            var sbSlidingArea = new GameObject("SlidingArea", typeof(RectTransform));
+            sbSlidingArea.transform.SetParent(sbTrack, false);
+            var sbSlideRt = sbSlidingArea.GetComponent<RectTransform>();
+            StretchFull(sbSlideRt);
+
+            RectTransform sbHandle = CreatePanel("Handle", sbSlideRt, _cleanCapsule, new Color(0.471f, 0.580f, 0.553f, 1f));
+            sbHandle.anchorMin = Vector2.zero;
+            sbHandle.anchorMax = Vector2.one;
+            sbHandle.offsetMin = Vector2.zero;
+            sbHandle.offsetMax = Vector2.zero;
+            var sbHandleImg = sbHandle.GetComponent<UnityEngine.UI.Image>();
+            sbHandleImg.raycastTarget = true;
+
+            _lbScrollbar = sbTrack.gameObject.AddComponent<Scrollbar>();
+            _lbScrollbar.targetGraphic = sbHandleImg;
+            _lbScrollbar.handleRect = sbHandle;
+            _lbScrollbar.direction = Scrollbar.Direction.BottomToTop;
+
             var sr = scrollGo.GetComponent<ScrollRect>();
             sr.viewport = scrollRt;
             sr.content = _lbListContent;
             sr.horizontal = false;
             sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.movementType = ScrollRect.MovementType.Elastic;
+            sr.elasticity = 0.08f;
+            sr.inertia = true;
+            sr.decelerationRate = 0.135f;
+            sr.scrollSensitivity = 36f;
+            sr.verticalScrollbar = _lbScrollbar;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            _lbScrollRect = sr;
+
+            // Sticky "My Rank" Footer Bar (shown when player's registered rank is #4-#20)
+            RectTransform stickyRt = CreateFramedPanel("MyRankStickyBar", boardBox, AccentGold, new Color(0.996f, 0.949f, 0.784f, 1f), 2f, false, out UnityEngine.UI.Image stickyFill);
+            stickyRt.anchorMin = new Vector2(0f, 0f);
+            stickyRt.anchorMax = new Vector2(1f, 0f);
+            stickyRt.pivot = new Vector2(0.5f, 0f);
+            stickyRt.offsetMin = new Vector2(8f, 6f);
+            stickyRt.offsetMax = new Vector2(-8f, 54f);
+            stickyRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+            stickyFill.raycastTarget = true;
+
+            RectTransform stickyTopLine = CreatePanel("TopDivider", stickyRt, _fallbackFlat, AccentGold);
+            stickyTopLine.anchorMin = new Vector2(0f, 1f);
+            stickyTopLine.anchorMax = new Vector2(1f, 1f);
+            stickyTopLine.offsetMin = new Vector2(2f, -2f);
+            stickyTopLine.offsetMax = new Vector2(-2f, 0f);
+            stickyTopLine.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            var stickyColsGo = new GameObject("Cols", typeof(RectTransform));
+            stickyColsGo.transform.SetParent(stickyRt, false);
+            var stickyColsRt = stickyColsGo.GetComponent<RectTransform>();
+            stickyColsRt.anchorMin = Vector2.zero;
+            stickyColsRt.anchorMax = Vector2.one;
+            stickyColsRt.offsetMin = Vector2.zero;
+            stickyColsRt.offsetMax = new Vector2(-14f, 0f);
+            _lbStickyRow = BuildRowColumns(stickyColsRt, stickyFill);
+
+            var stickyBtn = stickyRt.gameObject.AddComponent<UnityEngine.UI.Button>();
+            stickyBtn.onClick.AddListener(ScrollToStickyRank);
+            stickyRt.gameObject.AddComponent<CasualButtonJuice>().Configure();
+            _lbStickyBarObj = stickyRt.gameObject;
+            _lbStickyBarObj.SetActive(false);
 
             var showcaseGo = new GameObject("TowerShowcaseFooter", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             showcaseGo.transform.SetParent(card, false);
@@ -2097,7 +2221,7 @@ namespace MergeDefence.Gameplay.UI
             scRt.anchorMin = new Vector2(0f, 0f);
             scRt.anchorMax = new Vector2(0f, 0f);
             scRt.pivot = new Vector2(0f, 0f);
-            scRt.anchoredPosition = new Vector2(28f, 24f);
+            scRt.anchoredPosition = new Vector2(28f, 22f);
             scRt.sizeDelta = new Vector2(680f, 52f);
             var scHlg = showcaseGo.GetComponent<HorizontalLayoutGroup>();
             scHlg.spacing = 8f;
@@ -2134,11 +2258,11 @@ namespace MergeDefence.Gameplay.UI
             _lbRankBannerText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _lbRankBannerText.rectTransform.anchorMax = new Vector2(0f, 0f);
             _lbRankBannerText.rectTransform.pivot = new Vector2(0f, 0f);
-            _lbRankBannerText.rectTransform.anchoredPosition = new Vector2(28f, 24f);
-            _lbRankBannerText.rectTransform.sizeDelta = new Vector2(730f, 52f);
+            _lbRankBannerText.rectTransform.anchoredPosition = new Vector2(28f, 22f);
+            _lbRankBannerText.rectTransform.sizeDelta = new Vector2(780f, 52f);
             _lbRankBannerText.gameObject.SetActive(false);
 
-            UnityEngine.UI.Button playBtn = CreateArcadeButton("PlayBtn", card, "PLAY GAME", 30f, AccentEmerald, 290f, 68f, () =>
+            UnityEngine.UI.Button playBtn = CreateArcadeButton("PlayBtn", card, "PLAY GAME", 30f, AccentEmerald, 290f, 64f, () =>
             {
                 _leaderboardService?.ClearHighlight();
                 gameManager?.StartNewGame();
@@ -2147,7 +2271,7 @@ namespace MergeDefence.Gameplay.UI
             playRt.anchorMin = new Vector2(1f, 0f);
             playRt.anchorMax = new Vector2(1f, 0f);
             playRt.pivot = new Vector2(1f, 0f);
-            playRt.anchoredPosition = new Vector2(-28f, 18f);
+            playRt.anchoredPosition = new Vector2(-28f, 16f);
 
             RefreshLeaderboardTable();
         }
@@ -2222,70 +2346,187 @@ namespace MergeDefence.Gameplay.UI
             return txt;
         }
 
+        private PodiumCardView CreatePodiumCard(RectTransform parent, int rankIndex, float cardHeight)
+        {
+            GetPodiumColors(rankIndex, out Color borderCol, out Color fillCol, out Color pillCol);
+
+            RectTransform cardRt = CreateFramedPanel($"Podium_{rankIndex + 1}", parent, borderCol, fillCol, rankIndex == 0 ? 2.5f : 2f, false, out UnityEngine.UI.Image fillImg);
+            var le = cardRt.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = cardHeight;
+            le.minHeight = cardHeight;
+            cardRt.sizeDelta = new Vector2(300f, cardHeight);
+            cardRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            fillImg.raycastTarget = false;
+
+            RectTransform strip = CreatePanel("AccentStrip", cardRt, _fallbackFlat, borderCol);
+            strip.anchorMin = new Vector2(0f, 1f);
+            strip.anchorMax = new Vector2(1f, 1f);
+            strip.offsetMin = new Vector2(2f, -5f);
+            strip.offsetMax = new Vector2(-2f, -2f);
+            strip.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+
+            RectTransform rankPill = CreatePanel("RankPill", cardRt, _cleanCapsule, pillCol);
+            rankPill.anchorMin = new Vector2(0f, 1f);
+            rankPill.anchorMax = new Vector2(0f, 1f);
+            rankPill.pivot = new Vector2(0f, 1f);
+            rankPill.anchoredPosition = new Vector2(14f, -14f);
+            rankPill.sizeDelta = new Vector2(rankIndex == 0 ? 78f : 68f, 28f);
+            rankPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            TextMeshProUGUI rankTxt = CreateTmpLabel("RankTxt", rankPill, rankIndex == 0 ? "★ 1ST" : (rankIndex == 1 ? "#2" : "#3"), 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, _uiBoldOutlineMat);
+            StretchFull(rankTxt.rectTransform);
+
+            RectTransform badgePill = CreatePanel("BadgePill", cardRt, _cleanCapsule, AccentTeal);
+            badgePill.anchorMin = new Vector2(1f, 1f);
+            badgePill.anchorMax = new Vector2(1f, 1f);
+            badgePill.pivot = new Vector2(1f, 1f);
+            badgePill.anchoredPosition = new Vector2(-14f, -15f);
+            badgePill.sizeDelta = new Vector2(126f, 25f);
+            badgePill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            TextMeshProUGUI badgeTxt = CreateTmpLabel("BadgeTxt", badgePill, "DEFENSE", 12f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+            StretchFull(badgeTxt.rectTransform);
+
+            TextMeshProUGUI playerTxt = CreateTmpLabel("PlayerTxt", cardRt, "PLAYER", rankIndex == 0 ? 21f : 18f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+            playerTxt.overflowMode = TextOverflowModes.Ellipsis;
+            playerTxt.rectTransform.anchorMin = new Vector2(0f, 0.36f);
+            playerTxt.rectTransform.anchorMax = new Vector2(1f, 0.72f);
+            playerTxt.rectTransform.offsetMin = new Vector2(14f, 0f);
+            playerTxt.rectTransform.offsetMax = new Vector2(-14f, 0f);
+
+            TextMeshProUGUI waveTxt = CreateTmpLabel("WaveTxt", cardRt, "W50  ♥20", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiSemiFont, null);
+            waveTxt.richText = true;
+            waveTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
+            waveTxt.rectTransform.anchorMax = new Vector2(0.46f, 0.38f);
+            waveTxt.rectTransform.offsetMin = new Vector2(14f, 8f);
+            waveTxt.rectTransform.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI scoreTxt = CreateTmpLabel("ScoreTxt", cardRt, "0", rankIndex == 0 ? 24f : 20f, TextAlignmentOptions.MidlineRight, InkDark, _uiBoldFont, null);
+            scoreTxt.rectTransform.anchorMin = new Vector2(0.42f, 0f);
+            scoreTxt.rectTransform.anchorMax = new Vector2(1f, 0.38f);
+            scoreTxt.rectTransform.offsetMin = Vector2.zero;
+            scoreTxt.rectTransform.offsetMax = new Vector2(-14f, 8f);
+
+            return new PodiumCardView
+            {
+                Root = cardRt.gameObject,
+                Border = cardRt.GetComponent<UnityEngine.UI.Image>(),
+                Fill = fillImg,
+                AccentStrip = strip.GetComponent<UnityEngine.UI.Image>(),
+                RankPill = rankPill.GetComponent<UnityEngine.UI.Image>(),
+                RankText = rankTxt,
+                BadgePill = badgePill.GetComponent<UnityEngine.UI.Image>(),
+                BadgeText = badgeTxt,
+                PlayerText = playerTxt,
+                WaveText = waveTxt,
+                ScoreText = scoreTxt
+            };
+        }
+
+        private static void GetPodiumColors(int rankIndex, out Color borderCol, out Color fillCol, out Color pillCol)
+        {
+            switch (rankIndex)
+            {
+                case 0:
+                    borderCol = new Color(0.847f, 0.651f, 0.220f, 1f); // Gold
+                    fillCol = new Color(0.996f, 0.969f, 0.875f, 1f);
+                    pillCol = new Color(0.804f, 0.569f, 0.114f, 1f);
+                    break;
+                case 1:
+                    borderCol = new Color(0.569f, 0.643f, 0.651f, 1f); // Silver
+                    fillCol = new Color(0.949f, 0.965f, 0.969f, 1f);
+                    pillCol = new Color(0.435f, 0.506f, 0.514f, 1f);
+                    break;
+                default:
+                    borderCol = new Color(0.761f, 0.502f, 0.286f, 1f); // Bronze
+                    fillCol = new Color(0.988f, 0.949f, 0.910f, 1f);
+                    pillCol = new Color(0.678f, 0.396f, 0.165f, 1f);
+                    break;
+            }
+        }
+
+        private LeaderboardRowView BuildRowColumns(RectTransform rowRt, UnityEngine.UI.Image bgImg)
+        {
+            RectTransform rankPill = CreatePanel("RankPill", rowRt, _cleanCapsule, TableHeaderBg);
+            rankPill.anchorMin = new Vector2(0.055f, 0.5f);
+            rankPill.anchorMax = new Vector2(0.055f, 0.5f);
+            rankPill.pivot = new Vector2(0.5f, 0.5f);
+            rankPill.anchoredPosition = Vector2.zero;
+            rankPill.sizeDelta = new Vector2(60f, 26f);
+            rankPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            TextMeshProUGUI rankTxt = CreateTmpLabel("RankTxt", rankPill, "#4", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+            StretchFull(rankTxt.rectTransform);
+
+            TextMeshProUGUI playerTxt = CreateTmpLabel("PlayerTxt", rowRt, "PLAYER", 17f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
+            playerTxt.overflowMode = TextOverflowModes.Ellipsis;
+            playerTxt.rectTransform.anchorMin = new Vector2(0.11f, 0f);
+            playerTxt.rectTransform.anchorMax = new Vector2(0.44f, 1f);
+            playerTxt.rectTransform.offsetMin = new Vector2(8f, 0f);
+            playerTxt.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+            TextMeshProUGUI waveTxt = CreateTmpLabel("WaveTxt", rowRt, "W50", 16f, TextAlignmentOptions.Midline, InkDark, _uiSemiFont, null);
+            waveTxt.richText = true;
+            waveTxt.rectTransform.anchorMin = new Vector2(0.44f, 0f);
+            waveTxt.rectTransform.anchorMax = new Vector2(0.60f, 1f);
+            waveTxt.rectTransform.offsetMin = Vector2.zero;
+            waveTxt.rectTransform.offsetMax = Vector2.zero;
+
+            RectTransform badgePill = CreatePanel("BadgePill", rowRt, _cleanCapsule, AccentTeal);
+            badgePill.anchorMin = new Vector2(0.69f, 0.5f);
+            badgePill.anchorMax = new Vector2(0.69f, 0.5f);
+            badgePill.pivot = new Vector2(0.5f, 0.5f);
+            badgePill.anchoredPosition = Vector2.zero;
+            badgePill.sizeDelta = new Vector2(134f, 26f);
+            badgePill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            TextMeshProUGUI badgeTxt = CreateTmpLabel("BadgeTxt", badgePill, "DEFENSE", 13f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
+            StretchFull(badgeTxt.rectTransform);
+
+            TextMeshProUGUI scoreTxt = CreateTmpLabel("ScoreTxt", rowRt, "0", 18f, TextAlignmentOptions.MidlineRight, InkDark, _uiBoldFont, null);
+            scoreTxt.rectTransform.anchorMin = new Vector2(0.78f, 0f);
+            scoreTxt.rectTransform.anchorMax = new Vector2(0.98f, 1f);
+            scoreTxt.rectTransform.offsetMin = new Vector2(4f, 0f);
+            scoreTxt.rectTransform.offsetMax = new Vector2(-8f, 0f);
+
+            return new LeaderboardRowView
+            {
+                Root = rowRt.gameObject,
+                Bg = bgImg,
+                RankPill = rankPill.GetComponent<UnityEngine.UI.Image>(),
+                RankText = rankTxt,
+                PlayerText = playerTxt,
+                WaveText = waveTxt,
+                BadgePill = badgePill.GetComponent<UnityEngine.UI.Image>(),
+                BadgeText = badgeTxt,
+                ScoreText = scoreTxt
+            };
+        }
+
         private LeaderboardRowView GetOrCreateLeaderboardRow(int index)
         {
             while (_lbRows.Count <= index)
             {
                 int rowIdx = _lbRows.Count;
-
                 RectTransform rowRt = CreatePanel($"Row_{rowIdx}", _lbListContent, _cleanRounded, Color.white);
-                SetLayoutSize(rowRt.gameObject, 980f, 40f);
-                rowRt.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-
-                RectTransform rankPill = CreatePanel("RankPill", rowRt, _cleanCapsule, TableHeaderBg);
-                rankPill.anchorMin = new Vector2(0.055f, 0.5f);
-                rankPill.anchorMax = new Vector2(0.055f, 0.5f);
-                rankPill.pivot = new Vector2(0.5f, 0.5f);
-                rankPill.anchoredPosition = Vector2.zero;
-                rankPill.sizeDelta = new Vector2(60f, 26f);
-                rankPill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-                TextMeshProUGUI rankTxt = CreateTmpLabel("RankTxt", rankPill, "#1", 14f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
-                StretchFull(rankTxt.rectTransform);
-
-                TextMeshProUGUI playerTxt = CreateTmpLabel("PlayerTxt", rowRt, "PLAYER", 17f, TextAlignmentOptions.MidlineLeft, InkDark, _uiBoldFont, null);
-                playerTxt.overflowMode = TextOverflowModes.Ellipsis;
-                playerTxt.rectTransform.anchorMin = new Vector2(0.11f, 0f);
-                playerTxt.rectTransform.anchorMax = new Vector2(0.44f, 1f);
-                playerTxt.rectTransform.offsetMin = new Vector2(8f, 0f);
-                playerTxt.rectTransform.offsetMax = new Vector2(-6f, 0f);
-
-                TextMeshProUGUI waveTxt = CreateTmpLabel("WaveTxt", rowRt, "W50", 16f, TextAlignmentOptions.Midline, InkDark, _uiSemiFont, null);
-                waveTxt.richText = true;
-                waveTxt.rectTransform.anchorMin = new Vector2(0.44f, 0f);
-                waveTxt.rectTransform.anchorMax = new Vector2(0.60f, 1f);
-                waveTxt.rectTransform.offsetMin = Vector2.zero;
-                waveTxt.rectTransform.offsetMax = Vector2.zero;
-
-                RectTransform badgePill = CreatePanel("BadgePill", rowRt, _cleanCapsule, AccentTeal);
-                badgePill.anchorMin = new Vector2(0.69f, 0.5f);
-                badgePill.anchorMax = new Vector2(0.69f, 0.5f);
-                badgePill.pivot = new Vector2(0.5f, 0.5f);
-                badgePill.anchoredPosition = Vector2.zero;
-                badgePill.sizeDelta = new Vector2(134f, 26f);
-                badgePill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-                TextMeshProUGUI badgeTxt = CreateTmpLabel("BadgeTxt", badgePill, "DEFENSE", 13f, TextAlignmentOptions.Midline, Color.white, _uiBoldFont, null);
-                StretchFull(badgeTxt.rectTransform);
-
-                TextMeshProUGUI scoreTxt = CreateTmpLabel("ScoreTxt", rowRt, "0", 18f, TextAlignmentOptions.MidlineRight, InkDark, _uiBoldFont, null);
-                scoreTxt.rectTransform.anchorMin = new Vector2(0.78f, 0f);
-                scoreTxt.rectTransform.anchorMax = new Vector2(0.98f, 1f);
-                scoreTxt.rectTransform.offsetMin = new Vector2(4f, 0f);
-                scoreTxt.rectTransform.offsetMax = new Vector2(-8f, 0f);
-
-                _lbRows.Add(new LeaderboardRowView
-                {
-                    Root = rowRt.gameObject,
-                    Bg = rowRt.GetComponent<UnityEngine.UI.Image>(),
-                    RankPill = rankPill.GetComponent<UnityEngine.UI.Image>(),
-                    RankText = rankTxt,
-                    PlayerText = playerTxt,
-                    WaveText = waveTxt,
-                    BadgePill = badgePill.GetComponent<UnityEngine.UI.Image>(),
-                    BadgeText = badgeTxt,
-                    ScoreText = scoreTxt
-                });
+                SetLayoutSize(rowRt.gameObject, 980f, 44f);
+                var bgImg = rowRt.GetComponent<UnityEngine.UI.Image>();
+                bgImg.raycastTarget = false;
+                _lbRows.Add(BuildRowColumns(rowRt, bgImg));
             }
             return _lbRows[index];
+        }
+
+        private void ScrollToStickyRank()
+        {
+            if (_lbScrollRect == null || _lbListContent == null || _lbScrollAreaRt == null) return;
+            if (_lbStickyRank < 4 || _lbVisibleListCount <= 0) return;
+
+            int listIndex = Mathf.Clamp(_lbStickyRank - 4, 0, _lbVisibleListCount - 1);
+            float contentHeight = _lbListContent.rect.height;
+            float viewportHeight = _lbScrollAreaRt.rect.height;
+            float scrollable = contentHeight - viewportHeight;
+            if (scrollable <= 1f) return;
+
+            float rowCenterFromTop = 6f + listIndex * 50f + 22f;
+            float desiredTop = Mathf.Clamp(rowCenterFromTop - viewportHeight * 0.5f, 0f, scrollable);
+            _lbScrollRect.verticalNormalizedPosition = Mathf.Clamp01(1f - (desiredTop / scrollable));
         }
 
         private void RefreshLeaderboardTable()
@@ -2313,40 +2554,109 @@ namespace MergeDefence.Gameplay.UI
             int myRank = _leaderboardService != null ? _leaderboardService.LastRegisteredRank : -1;
 
             int showCount = Mathf.Min(20, entries.Count);
-            for (int i = 0; i < showCount; i++)
+            LeaderboardEntry myEntry = null;
+
+            // 1. Populate Top 3 Podium Cards
+            for (int r = 0; r < 3; r++)
             {
-                LeaderboardEntry e = entries[i];
-                LeaderboardRowView row = GetOrCreateLeaderboardRow(i);
+                PodiumCardView card = _lbPodiumCards[r];
+                if (card == null) continue;
+
+                GetPodiumColors(r, out Color borderCol, out Color fillCol, out Color pillCol);
+                if (r < showCount)
+                {
+                    LeaderboardEntry e = entries[r];
+                    bool isMe = !string.IsNullOrEmpty(highlightId) && e.id == highlightId;
+                    if (isMe) myEntry = e;
+
+                    card.Border.color = isMe ? new Color(0.92f, 0.62f, 0.12f, 1f) : borderCol;
+                    card.Fill.color = isMe ? new Color(1f, 0.945f, 0.74f, 1f) : fillCol;
+                    card.AccentStrip.color = borderCol;
+                    card.RankPill.color = pillCol;
+                    card.RankText.text = r == 0 ? (ko ? "★ 1위" : "★ 1ST") : (ko ? $"{r + 1}위" : $"#{r + 1}");
+
+                    card.PlayerText.text = isMe
+                        ? (ko ? $"★ {e.nickname} (내 기록)" : $"★ {e.nickname} (YOU)")
+                        : e.nickname;
+                    card.PlayerText.color = isMe ? new Color(0.64f, 0.36f, 0.04f, 1f) : InkDark;
+                    card.WaveText.text = $"W{e.clearedWave}  <color=#DC4848>♥</color>{e.remainingLives}";
+
+                    string rawBadge = string.IsNullOrEmpty(e.modeBadge) ? "DEFENSE" : e.modeBadge;
+                    card.BadgePill.gameObject.SetActive(true);
+                    card.BadgeText.text = GameLocalization.GetModeBadgeLabel(rawBadge);
+                    card.BadgePill.color = GetModeBadgeColor(rawBadge);
+                    card.ScoreText.text = e.score.ToString("N0");
+                }
+                else
+                {
+                    card.Border.color = TableBorder;
+                    card.Fill.color = TableRowAlt;
+                    card.AccentStrip.color = TableBorder;
+                    card.RankPill.color = SlateMuted;
+                    card.RankText.text = ko ? $"{r + 1}위" : $"#{r + 1}";
+                    card.PlayerText.text = "—";
+                    card.PlayerText.color = InkMuted;
+                    card.WaveText.text = "—";
+                    card.BadgePill.gameObject.SetActive(false);
+                    card.ScoreText.text = "0";
+                }
+            }
+
+            // 2. Populate Scrollable Ranks #4-#20
+            int listCount = Mathf.Max(0, showCount - 3);
+            _lbVisibleListCount = listCount;
+            for (int idx = 0; idx < listCount; idx++)
+            {
+                LeaderboardEntry e = entries[idx + 3];
+                LeaderboardRowView row = GetOrCreateLeaderboardRow(idx);
                 row.Root.SetActive(true);
 
                 bool isMe = !string.IsNullOrEmpty(highlightId) && e.id == highlightId;
-                row.Bg.color = isMe
-                    ? new Color(0.996f, 0.945f, 0.788f, 1f)
-                    : ((i % 2 == 0) ? Color.white : TableRowAlt);
+                if (isMe) myEntry = e;
 
-                int rankNum = i + 1;
-                row.RankText.text = rankNum == 1 ? "★ 1" : $"#{rankNum}";
-                if (rankNum == 1) row.RankPill.color = AccentGold;
-                else if (rankNum == 2) row.RankPill.color = new Color(0.45f, 0.52f, 0.51f, 1f);
-                else if (rankNum == 3) row.RankPill.color = new Color(0.68f, 0.40f, 0.16f, 1f);
-                else row.RankPill.color = PillFill;
-
-                row.PlayerText.text = isMe
-                    ? (ko ? $"★ {e.nickname}  (내 기록)" : $"★ {e.nickname}  (NEW)")
-                    : e.nickname;
-                row.PlayerText.color = isMe ? new Color(0.64f, 0.36f, 0.04f, 1f) : InkDark;
-                row.WaveText.text = $"W{e.clearedWave}  <color=#DC4848>♥</color>{e.remainingLives}";
-
-                string rawBadge = string.IsNullOrEmpty(e.modeBadge) ? "DEFENSE" : e.modeBadge;
-                row.BadgeText.text = GameLocalization.GetModeBadgeLabel(rawBadge);
-                row.BadgePill.color = GetModeBadgeColor(rawBadge);
-                row.ScoreText.text = e.score.ToString("N0");
+                PopulateRowView(row, idx + 4, e, isMe, (idx % 2 == 0) ? Color.white : TableRowAlt, ko);
             }
 
-            for (int i = showCount; i < _lbRows.Count; i++)
+            for (int i = listCount; i < _lbRows.Count; i++)
             {
                 _lbRows[i].Root.SetActive(false);
             }
+
+            if (_lbEmptyListText != null)
+            {
+                _lbEmptyListText.gameObject.SetActive(listCount == 0);
+            }
+
+            // 3. Sticky "My Rank" Footer Bar (shown whenever player's registered rank is #4+)
+            if (myEntry == null && myRank > 0 && _leaderboardService != null)
+            {
+                myEntry = _leaderboardService.LastSubmittedEntry;
+            }
+
+            bool showSticky = _lbStickyBarObj != null && myRank >= 4 && myEntry != null;
+            _lbStickyRank = showSticky ? myRank : -1;
+            if (_lbStickyBarObj != null)
+            {
+                _lbStickyBarObj.SetActive(showSticky);
+                if (showSticky && _lbStickyRow != null)
+                {
+                    PopulateRowView(_lbStickyRow, myRank, myEntry, true, new Color(0.996f, 0.949f, 0.784f, 1f), ko);
+                }
+            }
+
+            // Keep exact zero-clip row math: 7 rows (362px) normally, 6 rows (310px) when sticky bar is visible
+            if (_lbScrollAreaRt != null)
+            {
+                _lbScrollAreaRt.offsetMin = new Vector2(8f, showSticky ? 60f : 8f);
+            }
+            if (_lbScrollbarRt != null)
+            {
+                _lbScrollbarRt.offsetMin = new Vector2(-16f, showSticky ? 64f : 12f);
+                int maxVisibleRows = showSticky ? 6 : 7;
+                _lbScrollbarRt.gameObject.SetActive(listCount > maxVisibleRows);
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_lbListContent);
 
             if (_lbRankBannerText != null && _lbShowcaseGroup != null)
             {
@@ -2360,6 +2670,23 @@ namespace MergeDefence.Gameplay.UI
                         : $"★ YOUR RUN REGISTERED AT RANK #{myRank}!  PRESS PLAY GAME TO BEAT IT!";
                 }
             }
+        }
+
+        private void PopulateRowView(LeaderboardRowView row, int rankNum, LeaderboardEntry e, bool isMe, Color rowBgColor, bool ko)
+        {
+            row.Bg.color = isMe ? new Color(0.996f, 0.945f, 0.788f, 1f) : rowBgColor;
+            row.RankText.text = $"#{rankNum}";
+            row.RankPill.color = isMe ? AccentGold : PillFill;
+            row.PlayerText.text = isMe
+                ? (ko ? $"★ {e.nickname}  (내 기록)" : $"★ {e.nickname}  (YOU)")
+                : e.nickname;
+            row.PlayerText.color = isMe ? new Color(0.64f, 0.36f, 0.04f, 1f) : InkDark;
+            row.WaveText.text = $"W{e.clearedWave}  <color=#DC4848>♥</color>{e.remainingLives}";
+
+            string rawBadge = string.IsNullOrEmpty(e.modeBadge) ? "DEFENSE" : e.modeBadge;
+            row.BadgeText.text = GameLocalization.GetModeBadgeLabel(rawBadge);
+            row.BadgePill.color = GetModeBadgeColor(rawBadge);
+            row.ScoreText.text = e.score.ToString("N0");
         }
 
         private static Color GetModeBadgeColor(string badge)
