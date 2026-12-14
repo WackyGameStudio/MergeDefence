@@ -4,6 +4,14 @@ using UnityEngine;
 
 namespace MergeDefence.Gameplay
 {
+    public interface ITowerSkillHost
+    {
+        void GrantSkillBonusSp(Vector3 worldPos, int amount, string label);
+        void BuffNearbyTowers(Vector3 center, float radius, float bonusSpeed, float duration);
+        void NotifySkillTriggered(Vector3 worldPos, string skillName, Color color);
+        void TriggerCameraShake(float intensity, float duration);
+    }
+
     public sealed class TowerEntityView : MonoBehaviour
     {
         private static readonly Vector2[][] PipOffsets = new Vector2[][]
@@ -17,17 +25,29 @@ namespace MergeDefence.Gameplay
             new Vector2[] { new Vector2(-0.26f, 0.31f), new Vector2(0f, 0.33f), new Vector2(0.26f, 0.31f), new Vector2(-0.26f, -0.31f), new Vector2(0f, -0.33f), new Vector2(0.26f, -0.31f) }
         };
 
+        private static readonly Color SkillReadyColor = new Color(0.28f, 0.96f, 0.52f, 1f);
+        private static readonly Color SkillChargingColor = new Color(0.25f, 0.30f, 0.38f, 0.85f);
+
         private readonly List<SpriteRenderer> _pipRenderers = new List<SpriteRenderer>(6);
+        private readonly SpriteRenderer[] _skillDots = new SpriteRenderer[TowerSkillDatabase.SkillSlotsPerTower];
+        private readonly float[] _skillTimers = new float[TowerSkillDatabase.SkillSlotsPerTower];
+
         private readonly List<BalloonEntityView> _chainQuery = new List<BalloonEntityView>(24);
         private readonly HashSet<int> _chainVisited = new HashSet<int>();
         private readonly List<Vector3> _chainPoints = new List<Vector3>(8);
+        private readonly List<BalloonEntityView> _skillTargets = new List<BalloonEntityView>(64);
 
         private GameSpriteCatalog _catalog;
         private SpriteRenderer _baseRenderer;
+        private SpriteRenderer _buffAuraRenderer;
         private float _cooldownTimer;
         private float _animTimer;
         private float _animScaleBoost = 1f;
         private bool _isDragging;
+        private int _lastPip = -1;
+
+        private float _speedBuffBonus;
+        private float _speedBuffTimer;
 
         public TowerUnit Unit { get; private set; }
         public int SlotIndex { get; private set; }
@@ -44,22 +64,76 @@ namespace MergeDefence.Gameplay
             _baseRenderer = baseGo.AddComponent<SpriteRenderer>();
             _baseRenderer.sortingOrder = 10;
 
+            if (_catalog != null && _catalog.RangeCircle != null)
+            {
+                var auraGo = new GameObject("BuffAura");
+                auraGo.transform.SetParent(transform, false);
+                auraGo.transform.localScale = new Vector3(0.68f, 0.68f, 1f);
+                _buffAuraRenderer = auraGo.AddComponent<SpriteRenderer>();
+                _buffAuraRenderer.sprite = _catalog.RangeCircle;
+                _buffAuraRenderer.color = new Color(0.99f, 0.85f, 0.25f, 0.72f);
+                _buffAuraRenderer.sortingOrder = 9;
+                _buffAuraRenderer.enabled = false;
+            }
+
+            ResetSkillTimersForPip(unit != null ? unit.Pip : 1);
             RefreshVisual();
             PlayPopIn();
         }
 
         public void SyncUnit(TowerUnit unit, int slotIndex, Vector3 worldPos, bool playPop)
         {
+            int newPip = unit != null ? unit.Pip : 1;
+            bool pipChanged = newPip != _lastPip;
             Unit = unit;
             SlotIndex = slotIndex;
             if (!_isDragging)
             {
                 transform.position = worldPos;
             }
+            if (pipChanged)
+            {
+                ResetSkillTimersForPip(newPip);
+            }
             RefreshVisual();
             if (playPop)
             {
                 PlayPopIn();
+            }
+        }
+
+        public float GetSkillRemainingCooldown(int slotIdx)
+        {
+            if (slotIdx < 0 || slotIdx >= _skillTimers.Length) return 0f;
+            return Mathf.Max(0f, _skillTimers[slotIdx]);
+        }
+
+        public float GetSkillMaxCooldown(int slotIdx, int pip)
+        {
+            return TowerSkillDatabase.GetEffectiveCooldown(Unit != null ? Unit.Type : TowerType.Dart, slotIdx, pip);
+        }
+
+        public void ApplySpeedBuff(float bonusRate, float duration)
+        {
+            if (bonusRate <= 0f || duration <= 0f) return;
+            if (bonusRate >= _speedBuffBonus)
+            {
+                _speedBuffBonus = bonusRate;
+                _speedBuffTimer = Mathf.Max(_speedBuffTimer, duration);
+            }
+            else
+            {
+                _speedBuffTimer = Mathf.Max(_speedBuffTimer, duration * 0.5f);
+            }
+            if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = true;
+        }
+
+        private void ResetSkillTimersForPip(int pip)
+        {
+            _lastPip = pip;
+            for (int s = 0; s < TowerSkillDatabase.SkillSlotsPerTower; s++)
+            {
+                _skillTimers[s] = 1.6f + s * 1.1f;
             }
         }
 
@@ -89,21 +163,53 @@ namespace MergeDefence.Gameplay
                 sr.sprite = _catalog.PipStar;
                 sr.sortingOrder = 12;
                 _pipRenderers.Add(sr);
-                return;
+            }
+            else
+            {
+                int pip = Mathf.Clamp(Unit.Pip, 1, 6);
+                Vector2[] offsets = PipOffsets[pip];
+                for (int i = 0; i < offsets.Length; i++)
+                {
+                    var dotGo = new GameObject($"Pip_{i}");
+                    dotGo.transform.SetParent(transform, false);
+                    dotGo.transform.localPosition = new Vector3(offsets[i].x, offsets[i].y, 0f);
+                    dotGo.transform.localScale = new Vector3(0.16f, 0.16f, 1f);
+                    var sr = dotGo.AddComponent<SpriteRenderer>();
+                    sr.sprite = _catalog.PipDot;
+                    sr.sortingOrder = 12;
+                    _pipRenderers.Add(sr);
+                }
             }
 
-            int pip = Mathf.Clamp(Unit.Pip, 1, 6);
-            Vector2[] offsets = PipOffsets[pip];
-            for (int i = 0; i < offsets.Length; i++)
+            RefreshSkillIndicatorDots();
+        }
+
+        private void RefreshSkillIndicatorDots()
+        {
+            int unlocked = Unit != null ? TowerSkillDatabase.GetUnlockedSkillCount(Unit.Pip) : 0;
+            for (int s = 0; s < TowerSkillDatabase.SkillSlotsPerTower; s++)
             {
-                var dotGo = new GameObject($"Pip_{i}");
-                dotGo.transform.SetParent(transform, false);
-                dotGo.transform.localPosition = new Vector3(offsets[i].x, offsets[i].y, 0f);
-                dotGo.transform.localScale = new Vector3(0.16f, 0.16f, 1f);
-                var sr = dotGo.AddComponent<SpriteRenderer>();
-                sr.sprite = _catalog.PipDot;
-                sr.sortingOrder = 12;
-                _pipRenderers.Add(sr);
+                if (_skillDots[s] == null && _catalog != null && _catalog.PipDot != null)
+                {
+                    var go = new GameObject($"SkillDot_{s}");
+                    go.transform.SetParent(transform, false);
+                    go.transform.localPosition = new Vector3((s - 1) * 0.18f, 0.48f, 0f);
+                    go.transform.localScale = new Vector3(0.11f, 0.11f, 1f);
+                    var sr = go.AddComponent<SpriteRenderer>();
+                    sr.sprite = _catalog.PipDot;
+                    sr.sortingOrder = 14;
+                    _skillDots[s] = sr;
+                }
+
+                if (_skillDots[s] != null)
+                {
+                    bool active = s < unlocked;
+                    _skillDots[s].enabled = active;
+                    if (active)
+                    {
+                        _skillDots[s].color = _skillTimers[s] <= 0.05f ? SkillReadyColor : SkillChargingColor;
+                    }
+                }
             }
         }
 
@@ -116,6 +222,10 @@ namespace MergeDefence.Gameplay
             for (int i = 0; i < _pipRenderers.Count; i++)
             {
                 if (_pipRenderers[i] != null) _pipRenderers[i].sortingOrder = pipOrder;
+            }
+            for (int s = 0; s < _skillDots.Length; s++)
+            {
+                if (_skillDots[s] != null) _skillDots[s].sortingOrder = dragging ? 34 : 14;
             }
             transform.localScale = dragging ? new Vector3(1.16f, 1.16f, 1f) : Vector3.one;
         }
@@ -148,6 +258,12 @@ namespace MergeDefence.Gameplay
                 float pulse = 0.36f + Mathf.Sin(Time.time * 4.5f) * 0.03f;
                 _pipRenderers[0].transform.localScale = new Vector3(pulse, pulse, 1f);
             }
+
+            if (_buffAuraRenderer != null && _buffAuraRenderer.enabled)
+            {
+                float a = 0.45f + 0.25f * Mathf.Sin(Time.time * 6f);
+                _buffAuraRenderer.color = new Color(0.99f, 0.85f, 0.25f, a);
+            }
         }
 
         public void TickCombat(
@@ -156,40 +272,371 @@ namespace MergeDefence.Gameplay
             BalloonManager balloons,
             ProjectileManager projectiles,
             SimpleVfxSpawner vfx,
-            AudioManager audio = null)
+            AudioManager audio = null,
+            ITowerSkillHost skillHost = null)
         {
             if (Unit == null || _isDragging || balloons == null) return;
 
-            _cooldownTimer -= dt;
+            if (_speedBuffTimer > 0f)
+            {
+                _speedBuffTimer -= dt;
+                if (_speedBuffTimer <= 0f)
+                {
+                    _speedBuffTimer = 0f;
+                    _speedBuffBonus = 0f;
+                    if (_buffAuraRenderer != null) _buffAuraRenderer.enabled = false;
+                }
+            }
+
+            float speedFactor = 1f + _speedBuffBonus;
+            float range = TowerStatsTable.GetRange(Unit.Type, powerUpLevel);
+            float baseDamage = TowerStatsTable.GetDamage(Unit.Type, powerUpLevel, Unit.Pip);
+
+            // 1. Tick unlocked 3/4/5-Pip Skills
+            int unlockedSkills = TowerSkillDatabase.GetUnlockedSkillCount(Unit.Pip);
+            for (int s = 0; s < unlockedSkills; s++)
+            {
+                if (_skillTimers[s] > 0f)
+                {
+                    _skillTimers[s] = Mathf.Max(0f, _skillTimers[s] - dt);
+                }
+
+                if (_skillTimers[s] <= 0f)
+                {
+                    if (TryCastSkill(s, powerUpLevel, range, baseDamage, balloons, projectiles, vfx, audio, skillHost))
+                    {
+                        _skillTimers[s] = TowerSkillDatabase.GetEffectiveCooldown(Unit.Type, s, Unit.Pip);
+                    }
+                }
+
+                if (_skillDots[s] != null)
+                {
+                    _skillDots[s].color = _skillTimers[s] <= 0.05f ? SkillReadyColor : SkillChargingColor;
+                }
+            }
+
+            // 2. Basic Attack
+            _cooldownTimer -= dt * speedFactor;
             if (_cooldownTimer > 0f) return;
 
-            float range = TowerStatsTable.GetRange(Unit.Type, powerUpLevel);
             BalloonEntityView target = balloons.FindTarget(transform.position, range, Unit.Targeting);
             if (target == null) return;
 
             _cooldownTimer = TowerStatsTable.GetCooldown(Unit.Type, powerUpLevel, Unit.Pip);
-            float damage = TowerStatsTable.GetDamage(Unit.Type, powerUpLevel, Unit.Pip);
             PlayAttackRecoil();
 
             if (Unit.Type == TowerType.Lightning)
             {
-                FireLightningChain(target, damage, powerUpLevel, balloons, vfx);
+                FireLightningChain(target, baseDamage, TowerStatsTable.GetChainTargets(powerUpLevel), balloons, vfx);
                 audio?.PlayLightning();
             }
             else
             {
-                projectiles.SpawnProjectile(Unit.Type, powerUpLevel, damage, transform.position, target);
+                projectiles.SpawnProjectile(Unit.Type, powerUpLevel, baseDamage, transform.position, target);
             }
+        }
+
+        private bool TryCastSkill(
+            int slotIdx,
+            int powerUpLevel,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            ProjectileManager projectiles,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost)
+        {
+            TowerSkillDefinition def = TowerSkillDatabase.GetSkill(Unit.Type, slotIdx);
+            Color accent = GameSpriteCatalog.GetTowerAccentColor(Unit.Type);
+
+            switch (Unit.Type)
+            {
+                case TowerType.Dart:
+                    return CastDartSkill(slotIdx, def, powerUpLevel, range, baseDamage, balloons, projectiles, vfx, audio, skillHost, accent);
+                case TowerType.Bomb:
+                    return CastBombSkill(slotIdx, def, powerUpLevel, range, baseDamage, balloons, projectiles, vfx, audio, skillHost, accent);
+                case TowerType.Ice:
+                    return CastIceSkill(slotIdx, def, powerUpLevel, range, baseDamage, balloons, vfx, audio, skillHost, accent);
+                case TowerType.Lightning:
+                    return CastLightningSkill(slotIdx, def, powerUpLevel, range, baseDamage, balloons, vfx, audio, skillHost, accent);
+                case TowerType.Joker:
+                    return CastJokerSkill(slotIdx, def, powerUpLevel, range, baseDamage, balloons, projectiles, vfx, audio, skillHost, accent);
+                default:
+                    return false;
+            }
+        }
+
+        private bool CastDartSkill(
+            int slotIdx,
+            TowerSkillDefinition def,
+            int lv,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            ProjectileManager projectiles,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost,
+            Color accent)
+        {
+            if (slotIdx == 0) // Triple Volley
+            {
+                balloons.FindStrongestTargets(transform.position, range, 3, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                for (int i = 0; i < 3; i++)
+                {
+                    BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage, transform.position, t, 1f, false, 1.1f, Color.white);
+                }
+            }
+            else if (slotIdx == 1) // Piercing Crit
+            {
+                balloons.FindStrongestTargets(transform.position, range * 1.15f, 1, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * 3.5f, transform.position, _skillTargets[0], 1f, true, 1.45f, new Color(1f, 0.90f, 0.35f, 1f));
+            }
+            else // Arrow Rain
+            {
+                balloons.FindStrongestTargets(transform.position, range * 1.35f, 7, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                for (int i = 0; i < 7; i++)
+                {
+                    BalloonEntityView t = _skillTargets[i % _skillTargets.Count];
+                    projectiles.SpawnProjectile(TowerType.Dart, lv, baseDamage * 1.15f, transform.position, t, 1f, false, 1.15f, new Color(0.60f, 0.85f, 1f, 1f));
+                }
+            }
+
+            PlayAttackRecoil();
+            vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
+            audio?.PlaySummon();
+            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            return true;
+        }
+
+        private bool CastBombSkill(
+            int slotIdx,
+            TowerSkillDefinition def,
+            int lv,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            ProjectileManager projectiles,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost,
+            Color accent)
+        {
+            if (slotIdx == 0) // Cluster Mine
+            {
+                BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
+                if (t == null) return false;
+                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 1.6f, transform.position, t, 1.30f, true, 1.25f, new Color(1f, 0.72f, 0.35f, 1f));
+            }
+            else if (slotIdx == 1) // Armor Breaker
+            {
+                balloons.FindStrongestTargets(transform.position, range, 1, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 4.0f, transform.position, _skillTargets[0], 1.15f, true, 1.40f, new Color(1f, 0.45f, 0.25f, 1f));
+            }
+            else // Mega Nuke
+            {
+                balloons.FindStrongestTargets(transform.position, range * 1.2f, 1, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                Vector3 center = _skillTargets[0].transform.position;
+                balloons.FindBalloonsInRadius(center, 3.2f, _skillTargets);
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    balloons.DamageBalloon(_skillTargets[i], baseDamage * 3.5f, true);
+                }
+                vfx?.SpawnExplosionRing(center, 3.2f, new Color(1f, 0.38f, 0.16f, 0.92f));
+                audio?.PlayBomb();
+                skillHost?.TriggerCameraShake(0.14f, 0.22f);
+            }
+
+            PlayAttackRecoil();
+            vfx?.SpawnPopBurst(transform.position, accent, 0.65f);
+            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            return true;
+        }
+
+        private bool CastIceSkill(
+            int slotIdx,
+            TowerSkillDefinition def,
+            int lv,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost,
+            Color accent)
+        {
+            if (slotIdx == 0) // Frost Nova
+            {
+                balloons.FindBalloonsInRadius(transform.position, range, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    BalloonEntityView b = _skillTargets[i];
+                    float slow = b.Tier == BalloonTier.Moab ? 0.30f : 0.55f;
+                    balloons.DamageBalloon(b, baseDamage, false, slow, 3.0f);
+                }
+                vfx?.SpawnExplosionRing(transform.position, range, new Color(0.25f, 0.92f, 1f, 0.85f));
+            }
+            else if (slotIdx == 1) // Deep Freeze
+            {
+                balloons.FindStrongestTargets(transform.position, range, 1, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                Vector3 center = _skillTargets[0].transform.position;
+                balloons.FindBalloonsInRadius(center, 1.6f, _skillTargets);
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    BalloonEntityView b = _skillTargets[i];
+                    float slow = b.Tier == BalloonTier.Moab ? 0.55f : 0.90f;
+                    balloons.DamageBalloon(b, baseDamage * 1.5f, false, slow, 2.2f);
+                }
+                vfx?.SpawnExplosionRing(center, 1.6f, new Color(0.45f, 0.96f, 1f, 0.92f));
+            }
+            else // Blizzard Storm (all balloons on track)
+            {
+                balloons.GetAllActiveBalloons(_skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    BalloonEntityView b = _skillTargets[i];
+                    float slow = b.Tier == BalloonTier.Moab ? 0.28f : 0.50f;
+                    balloons.DamageBalloon(b, baseDamage * 1.2f, false, slow, 3.5f);
+                }
+                vfx?.SpawnExplosionRing(transform.position, 4.5f, new Color(0.40f, 0.94f, 1f, 0.78f));
+            }
+
+            PlayAttackRecoil();
+            audio?.PlayIce();
+            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            return true;
+        }
+
+        private bool CastLightningSkill(
+            int slotIdx,
+            TowerSkillDefinition def,
+            int lv,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost,
+            Color accent)
+        {
+            if (slotIdx == 0) // Forked Arc
+            {
+                BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
+                if (t == null) return false;
+                FireLightningChain(t, baseDamage * 1.4f, TowerStatsTable.GetChainTargets(lv) + 3, balloons, vfx);
+                audio?.PlayLightning();
+            }
+            else if (slotIdx == 1) // Overcharge
+            {
+                if (balloons.ActiveCount == 0) return false;
+                ApplySpeedBuff(0.65f, 4.0f);
+                vfx?.SpawnExplosionRing(transform.position, 1.2f, new Color(1f, 0.92f, 0.28f, 0.90f));
+                audio?.PlayJokerCopy();
+            }
+            else // Thunderstorm (5 targets anywhere on track)
+            {
+                balloons.FindStrongestTargets(transform.position, 50f, 5, _skillTargets);
+                if (_skillTargets.Count == 0) return false;
+                _chainPoints.Clear();
+                _chainPoints.Add(transform.position);
+                for (int i = 0; i < _skillTargets.Count; i++)
+                {
+                    BalloonEntityView b = _skillTargets[i];
+                    if (b == null) continue;
+                    _chainPoints.Add(b.transform.position);
+                    balloons.DamageBalloon(b, baseDamage * 2.8f, false);
+                }
+                vfx?.SpawnLightningChain(_chainPoints);
+                audio?.PlayLightning();
+                skillHost?.TriggerCameraShake(0.09f, 0.16f);
+            }
+
+            PlayAttackRecoil();
+            skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            return true;
+        }
+
+        private bool CastJokerSkill(
+            int slotIdx,
+            TowerSkillDefinition def,
+            int lv,
+            float range,
+            float baseDamage,
+            BalloonManager balloons,
+            ProjectileManager projectiles,
+            SimpleVfxSpawner vfx,
+            AudioManager audio,
+            ITowerSkillHost skillHost,
+            Color accent)
+        {
+            if (slotIdx == 0) // Lucky Coin
+            {
+                if (balloons.ActiveCount == 0) return false;
+                int bonus = 12 + (lv - 1) * 3;
+                skillHost?.GrantSkillBonusSp(transform.position, bonus, $"LUCKY +{bonus} SP!");
+                vfx?.SpawnPopBurst(transform.position, new Color(0.99f, 0.86f, 0.25f, 1f), 0.75f);
+                audio?.PlayJokerCopy();
+            }
+            else if (slotIdx == 1) // Wild Volley
+            {
+                int roll = Random.Range(0, 3);
+                if (roll == 0)
+                {
+                    BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
+                    if (t == null) return false;
+                    projectiles.SpawnProjectile(TowerType.Bomb, lv, baseDamage * 1.6f, transform.position, t, 1.25f, true, 1.25f, accent);
+                }
+                else if (roll == 1)
+                {
+                    balloons.FindBalloonsInRadius(transform.position, range, _skillTargets);
+                    if (_skillTargets.Count == 0) return false;
+                    for (int i = 0; i < _skillTargets.Count; i++)
+                    {
+                        BalloonEntityView b = _skillTargets[i];
+                        balloons.DamageBalloon(b, baseDamage * 0.8f, false, b.Tier == BalloonTier.Moab ? 0.25f : 0.50f, 2.8f);
+                    }
+                    vfx?.SpawnExplosionRing(transform.position, range, new Color(0.55f, 0.88f, 1f, 0.85f));
+                    audio?.PlayIce();
+                }
+                else
+                {
+                    BalloonEntityView t = balloons.FindTarget(transform.position, range, Unit.Targeting);
+                    if (t == null) return false;
+                    FireLightningChain(t, baseDamage * 1.3f, 5, balloons, vfx);
+                    audio?.PlayLightning();
+                }
+                skillHost?.NotifySkillTriggered(transform.position, def.Name.ToUpper() + "!", accent);
+            }
+            else // Jackpot Aura
+            {
+                if (balloons.ActiveCount == 0) return false;
+                skillHost?.BuffNearbyTowers(transform.position, 2.75f, 0.50f, 4.5f);
+                skillHost?.GrantSkillBonusSp(transform.position, 25, "JACKPOT +25 SP!");
+                vfx?.SpawnExplosionRing(transform.position, 2.75f, new Color(0.85f, 0.55f, 0.99f, 0.85f));
+                audio?.PlayJokerCopy();
+            }
+
+            PlayAttackRecoil();
+            return true;
         }
 
         private void FireLightningChain(
             BalloonEntityView firstTarget,
             float damage,
-            int powerUpLevel,
+            int maxTargets,
             BalloonManager balloons,
             SimpleVfxSpawner vfx)
         {
-            int maxTargets = TowerStatsTable.GetChainTargets(powerUpLevel);
             float chainRadius = TowerStatsTable.GetChainRadius();
 
             _chainVisited.Clear();

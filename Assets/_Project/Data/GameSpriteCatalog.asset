@@ -35,3 +35,14 @@ MonoBehaviour:
   ProjIce: {fileID: 21300000, guid: 973c7e4e90434de48a53ccddf8484108, type: 3}
   ProjLightning: {fileID: 21300000, guid: fdf21741699c3df488c6efae6797852d, type: 3}
   ProjJoker: {fileID: 21300000, guid: 24f8f86aff4e86148b6855cefe20a329, type: 3}
+  UiBtnGlossy: {fileID: 21300000, guid: 75695c6c62fac174c8827f38c26aa07b, type: 3}
+  UiCardGlossy: {fileID: 21300000, guid: ab3323c343b02914e85e0a7be5de87ee, type: 3}
+  UiPanelCream: {fileID: 21300000, guid: 2071cc6f90b49d0418dd68f0acf09a15, type: 3}
+  UiBarFrame: {fileID: 21300000, guid: fae3996f1a0a4034a80fbf1c34cf20e5, type: 3}
+  UiPillBadge: {fileID: 21300000, guid: 0626f9ecc23c44e4ca8be481a1bd7d36, type: 3}
+  UiIconHeart: {fileID: 21300000, guid: 98d169bc961826f4e889f5a8306cfdf8, type: 3}
+  UiIconCoin: {fileID: 21300000, guid: f7e127cac672b5a43a4a2d1293511590, type: 3}
+  UiIconShuffle: {fileID: 21300000, guid: 54e13c078a3852a4fae0fe200446b93e, type: 3}
+  UiIconSoundOn: {fileID: 21300000, guid: 16da5b95d640c8f42ab1019ba7f29ab5, type: 3}
+  UiIconSoundOff: {fileID: 21300000, guid: 2b5b9396890884e4c9c86f00a7ea2c30, type: 3}
+  UiIconInfo: {fileID: 21300000, guid: 49f84a9ad6df86b418831d17f55685e3, type: 3}

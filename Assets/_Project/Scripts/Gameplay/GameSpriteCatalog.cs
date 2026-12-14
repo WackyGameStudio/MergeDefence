@@ -39,6 +39,19 @@ namespace MergeDefence.Gameplay
         public Sprite ProjLightning;
         public Sprite ProjJoker;
 
+        [Header("Casual UI 9-Slice & Icons")]
+        public Sprite UiBtnGlossy;
+        public Sprite UiCardGlossy;
+        public Sprite UiPanelCream;
+        public Sprite UiBarFrame;
+        public Sprite UiPillBadge;
+        public Sprite UiIconHeart;
+        public Sprite UiIconCoin;
+        public Sprite UiIconShuffle;
+        public Sprite UiIconSoundOn;
+        public Sprite UiIconSoundOff;
+        public Sprite UiIconInfo;
+
         public Sprite GetTowerSprite(TowerType type)
         {
             switch (type)

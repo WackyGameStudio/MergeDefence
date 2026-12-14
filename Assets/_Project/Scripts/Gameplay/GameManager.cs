@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace MergeDefence.Gameplay
 {
-    public sealed class GameManager : MonoBehaviour
+    public sealed class GameManager : MonoBehaviour, ITowerSkillHost
     {
         private sealed class ActiveSpawnStream
         {
@@ -124,7 +124,7 @@ namespace MergeDefence.Gameplay
                 if (tv != null && tv.Unit != null)
                 {
                     int lv = Economy.GetPowerUpLevel(tv.Unit.Type);
-                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner, _audioManager);
+                    tv.TickCombat(simDt, lv, _balloonManager, _projectileManager, _vfxSpawner, _audioManager, this);
                 }
             }
 
@@ -138,6 +138,40 @@ namespace MergeDefence.Gameplay
         {
             if (slotIndex < 0 || slotIndex >= _towerViews.Length) return null;
             return _towerViews[slotIndex];
+        }
+
+        public void GrantSkillBonusSp(Vector3 worldPos, int amount, string label)
+        {
+            if (amount > 0)
+            {
+                Economy.AddSp(amount);
+                OnStateChanged?.Invoke();
+            }
+            _floatingTexts?.SpawnWorldText(worldPos + new Vector3(0f, 0.35f, 0f), label, new Color(0.99f, 0.86f, 0.25f, 1f), 24);
+        }
+
+        public void BuffNearbyTowers(Vector3 center, float radius, float bonusSpeed, float duration)
+        {
+            float rSq = radius * radius;
+            for (int i = 0; i < _towerViews.Length; i++)
+            {
+                TowerEntityView tv = _towerViews[i];
+                if (tv == null) continue;
+                if ((tv.transform.position - center).sqrMagnitude <= rSq)
+                {
+                    tv.ApplySpeedBuff(bonusSpeed, duration);
+                }
+            }
+        }
+
+        public void NotifySkillTriggered(Vector3 worldPos, string skillName, Color color)
+        {
+            _floatingTexts?.SpawnWorldText(worldPos + new Vector3(0f, 0.42f, 0f), skillName, color, 22);
+        }
+
+        public void TriggerCameraShake(float intensity, float duration)
+        {
+            _cameraShake?.Shake(intensity, duration);
         }
 
         public bool SetTowerTargeting(int slotIndex, TargetingMode mode)

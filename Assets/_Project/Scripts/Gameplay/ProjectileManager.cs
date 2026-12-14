@@ -12,6 +12,8 @@ namespace MergeDefence.Gameplay
             public TowerType SourceType;
             public int PowerUpLevel;
             public float Damage;
+            public float RadiusMultiplier;
+            public bool ForceArmorBonus;
             public float Speed;
             public BalloonEntityView Target;
             public Vector3 LastTargetPos;
@@ -56,21 +58,33 @@ namespace MergeDefence.Gameplay
             int powerUpLevel,
             float damage,
             Vector3 startPos,
-            BalloonEntityView target)
+            BalloonEntityView target,
+            float radiusMultiplier = 1f,
+            bool forceArmorBonus = false,
+            float scaleMultiplier = 1f,
+            Color? customTint = null)
         {
             if (_catalog == null || target == null) return;
 
             var go = new GameObject($"Proj_{sourceType}");
             go.transform.SetParent(transform, false);
             go.transform.position = startPos;
-            float scale = sourceType == TowerType.Bomb ? 0.34f : 0.30f;
+            float scale = (sourceType == TowerType.Bomb ? 0.34f : 0.30f) * scaleMultiplier;
             go.transform.localScale = new Vector3(scale, scale, 1f);
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = _catalog.GetProjectileSprite(sourceType);
             sr.sortingOrder = 21;
+            if (customTint.HasValue)
+            {
+                sr.color = customTint.Value;
+            }
 
             float speed = sourceType == TowerType.Dart ? 14f : (sourceType == TowerType.Bomb ? 9.5f : 11.5f);
+            if (scaleMultiplier > 1.15f && sourceType == TowerType.Dart)
+            {
+                speed = 18f;
+            }
 
             _projectiles.Add(new ActiveProjectile
             {
@@ -78,6 +92,8 @@ namespace MergeDefence.Gameplay
                 SourceType = sourceType,
                 PowerUpLevel = powerUpLevel,
                 Damage = damage,
+                RadiusMultiplier = Mathf.Max(0.5f, radiusMultiplier),
+                ForceArmorBonus = forceArmorBonus,
                 Speed = speed,
                 Target = target,
                 LastTargetPos = target.transform.position
@@ -130,7 +146,7 @@ namespace MergeDefence.Gameplay
 
             if (p.SourceType == TowerType.Bomb)
             {
-                float radius = TowerStatsTable.GetSplashRadius(TowerType.Bomb, p.PowerUpLevel);
+                float radius = TowerStatsTable.GetSplashRadius(TowerType.Bomb, p.PowerUpLevel) * p.RadiusMultiplier;
                 _balloons.FindBalloonsInRadius(p.LastTargetPos, radius, _splashBuffer);
                 for (int i = 0; i < _splashBuffer.Count; i++)
                 {
@@ -141,11 +157,11 @@ namespace MergeDefence.Gameplay
                     _vfx.SpawnExplosionRing(p.LastTargetPos, radius, new Color(1f, 0.45f, 0.22f, 0.85f));
                 }
                 _audio?.PlayBomb();
-                _shake?.Shake(0.06f, 0.10f);
+                _shake?.Shake(p.RadiusMultiplier > 1.15f ? 0.10f : 0.06f, 0.12f);
             }
             else if (p.SourceType == TowerType.Ice)
             {
-                float radius = TowerStatsTable.GetSplashRadius(TowerType.Ice, p.PowerUpLevel);
+                float radius = TowerStatsTable.GetSplashRadius(TowerType.Ice, p.PowerUpLevel) * p.RadiusMultiplier;
                 float slowDur = TowerStatsTable.GetSlowDuration(p.PowerUpLevel);
                 _balloons.FindBalloonsInRadius(p.LastTargetPos, radius, _splashBuffer);
                 for (int i = 0; i < _splashBuffer.Count; i++)
@@ -164,7 +180,7 @@ namespace MergeDefence.Gameplay
             {
                 if (p.Target != null)
                 {
-                    _balloons.DamageBalloon(p.Target, p.Damage, false);
+                    _balloons.DamageBalloon(p.Target, p.Damage, p.ForceArmorBonus);
                 }
             }
         }

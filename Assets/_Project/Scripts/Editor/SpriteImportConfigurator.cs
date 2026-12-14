@@ -11,10 +11,12 @@ namespace MergeDefence.Editor
     public sealed class SpriteImportConfigurator : AssetPostprocessor
     {
         private const string GeneratedArtFolder = "Assets/_Project/Art/Generated/";
+        private const string GeneratedUiFolder = "Assets/_Project/Art/Generated/UI/";
 
         private void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').StartsWith(GeneratedArtFolder))
+            string norm = assetPath.Replace('\\', '/');
+            if (!norm.StartsWith(GeneratedArtFolder))
             {
                 return;
             }
@@ -27,7 +29,35 @@ namespace MergeDefence.Editor
             importer.filterMode = FilterMode.Bilinear;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.spritePivot = new Vector2(0.5f, 0.5f);
-            importer.spritePixelsPerUnit = ResolvePixelsPerUnit(Path.GetFileNameWithoutExtension(assetPath));
+
+            string fileName = Path.GetFileNameWithoutExtension(assetPath);
+            if (norm.StartsWith(GeneratedUiFolder))
+            {
+                importer.spritePixelsPerUnit = 100f;
+                var texSettings = new TextureImporterSettings();
+                importer.ReadTextureSettings(texSettings);
+                texSettings.spriteMeshType = SpriteMeshType.FullRect;
+                importer.SetTextureSettings(texSettings);
+
+                if (fileName == "ui_pill_badge")
+                {
+                    importer.spriteBorder = new Vector4(28f, 20f, 28f, 20f);
+                }
+                else if (fileName == "ui_btn_glossy" ||
+                         fileName == "ui_card_glossy" ||
+                         fileName == "ui_panel_cream" ||
+                         fileName == "ui_bar_frame")
+                {
+                    importer.spriteBorder = new Vector4(28f, 28f, 28f, 28f);
+                }
+                else
+                {
+                    importer.spriteBorder = Vector4.zero;
+                }
+                return;
+            }
+
+            importer.spritePixelsPerUnit = ResolvePixelsPerUnit(fileName);
         }
 
         private static float ResolvePixelsPerUnit(string fileName)

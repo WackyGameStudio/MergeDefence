@@ -210,6 +210,47 @@ namespace MergeDefence.Gameplay
             }
         }
 
+        public void FindStrongestTargets(Vector3 origin, float range, int maxCount, List<BalloonEntityView> results)
+        {
+            results.Clear();
+            if (maxCount <= 0) return;
+
+            float rangeSq = range * range;
+            for (int i = 0; i < _active.Count; i++)
+            {
+                BalloonEntityView b = _active[i];
+                if (b == null) continue;
+                if ((b.transform.position - origin).sqrMagnitude <= rangeSq)
+                {
+                    results.Add(b);
+                }
+            }
+
+            results.Sort((a, b) =>
+            {
+                float sa = (int)a.Tier * 10000f + a.CurrentHp * 10f + a.PathDistance;
+                float sb = (int)b.Tier * 10000f + b.CurrentHp * 10f + b.PathDistance;
+                return sb.CompareTo(sa);
+            });
+
+            if (results.Count > maxCount)
+            {
+                results.RemoveRange(maxCount, results.Count - maxCount);
+            }
+        }
+
+        public void GetAllActiveBalloons(List<BalloonEntityView> results)
+        {
+            results.Clear();
+            for (int i = 0; i < _active.Count; i++)
+            {
+                if (_active[i] != null)
+                {
+                    results.Add(_active[i]);
+                }
+            }
+        }
+
         public void DamageBalloon(
             BalloonEntityView target,
             float rawDamage,

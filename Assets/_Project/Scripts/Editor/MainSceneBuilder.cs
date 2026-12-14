@@ -15,6 +15,7 @@ namespace MergeDefence.Editor
     public static class MainSceneBuilder
     {
         private const string ArtDir = "Assets/_Project/Art/Generated";
+        private const string UiArtDir = "Assets/_Project/Art/Generated/UI";
         private const string BgmDir = "Assets/_Project/Audio/BGM";
         private const string SfxDir = "Assets/_Project/Audio/SFX";
         private const string DataDir = "Assets/_Project/Data";
@@ -148,6 +149,18 @@ namespace MergeDefence.Editor
             catalog.ProjLightning = LoadSprite("proj_lightning.png");
             catalog.ProjJoker = LoadSprite("proj_joker.png");
 
+            catalog.UiBtnGlossy = LoadUiSprite("ui_btn_glossy.png");
+            catalog.UiCardGlossy = LoadUiSprite("ui_card_glossy.png");
+            catalog.UiPanelCream = LoadUiSprite("ui_panel_cream.png");
+            catalog.UiBarFrame = LoadUiSprite("ui_bar_frame.png");
+            catalog.UiPillBadge = LoadUiSprite("ui_pill_badge.png");
+            catalog.UiIconHeart = LoadUiSprite("ui_icon_heart.png");
+            catalog.UiIconCoin = LoadUiSprite("ui_icon_coin.png");
+            catalog.UiIconShuffle = LoadUiSprite("ui_icon_shuffle.png");
+            catalog.UiIconSoundOn = LoadUiSprite("ui_icon_sound_on.png");
+            catalog.UiIconSoundOff = LoadUiSprite("ui_icon_sound_off.png");
+            catalog.UiIconInfo = LoadUiSprite("ui_icon_info.png");
+
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             return catalog;
@@ -200,6 +213,17 @@ namespace MergeDefence.Editor
             if (sprite == null)
             {
                 Debug.LogWarning("[MainSceneBuilder] Sprite not found at " + path);
+            }
+            return sprite;
+        }
+
+        private static Sprite LoadUiSprite(string fileName)
+        {
+            string path = $"{UiArtDir}/{fileName}";
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null)
+            {
+                Debug.LogWarning("[MainSceneBuilder] UI Sprite not found at " + path);
             }
             return sprite;
         }

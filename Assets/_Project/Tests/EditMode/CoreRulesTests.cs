@@ -239,5 +239,35 @@ namespace MergeDefence.Tests.EditMode
                 Assert.AreEqual((w % 5) == 0, def.IsBossWave);
             }
         }
+
+        [Test]
+        public void TowerSkills_UnlockAndCooldownScaling_MatchGdd()
+        {
+            int[] expectedCounts = { 0, 0, 1, 2, 3, 3, 3 };
+            for (int pip = 1; pip <= 7; pip++)
+            {
+                Assert.AreEqual(expectedCounts[pip - 1], TowerSkillDatabase.GetUnlockedSkillCount(pip));
+            }
+
+            foreach (TowerType t in Enum.GetValues(typeof(TowerType)))
+            {
+                TowerSkillDefinition[] skills = TowerSkillDatabase.GetSkills(t);
+                Assert.AreEqual(3, skills.Length);
+                Assert.IsFalse(string.IsNullOrEmpty(TowerSkillDatabase.GetTowerRoleTag(t)));
+
+                for (int s = 0; s < 3; s++)
+                {
+                    Assert.AreEqual(s + 3, skills[s].UnlockPip);
+                    Assert.IsFalse(string.IsNullOrEmpty(skills[s].Name));
+                    Assert.IsFalse(string.IsNullOrEmpty(skills[s].ShortDescription));
+                    Assert.Greater(skills[s].CooldownSeconds, 0f);
+                }
+
+                float baseCd = skills[0].CooldownSeconds;
+                Assert.AreEqual(baseCd, TowerSkillDatabase.GetEffectiveCooldown(t, 0, 5), 0.001f);
+                Assert.AreEqual(baseCd * 0.95f, TowerSkillDatabase.GetEffectiveCooldown(t, 0, 6), 0.001f);
+                Assert.AreEqual(baseCd * 0.90f, TowerSkillDatabase.GetEffectiveCooldown(t, 0, 7), 0.001f);
+            }
+        }
     }
 }
