@@ -45,15 +45,21 @@ namespace MergeDefence.Gameplay
         private CameraShake2D _cameraShake;
         private FloatingTextManager _floatingTexts;
 
+        private const float AutoMergeStepInterval = 0.1f;
+
         private readonly TowerEntityView[] _towerViews = new TowerEntityView[BoardState.SlotCount];
         private readonly List<ActiveSpawnStream> _spawnStreams = new List<ActiveSpawnStream>(8);
-        private readonly List<AutoMergeRecord> _autoMergeRecords = new List<AutoMergeRecord>(16);
         private float _hitStopRemaining;
         private int _livesLostThisWave;
         private bool _celebratedFirstStar3;
+        private bool _isAutoMerging;
+        private float _autoMergeTimer;
+        private int _autoMergeTotalSteps;
+        private int _autoMergeStar3Count;
 
         public EconomyState Economy { get; private set; }
         public BoardState Board { get; private set; }
+        public bool IsAutoMerging => _isAutoMerging;
         public GamePhase Phase { get; private set; } = GamePhase.Title;
         public int CurrentWave { get; private set; } = 1;
         public bool IsFirstWaveSummonOnly => CurrentWave <= 1;
@@ -174,10 +180,36 @@ namespace MergeDefence.Gameplay
 
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat)
             {
+                CancelAutoMerge();
                 return;
             }
 
             RunPlayTimeSeconds += rawDt;
+
+            if (_isAutoMerging)
+            {
+                _autoMergeTimer -= Time.unscaledDeltaTime;
+                if (_autoMergeTimer <= 0f)
+                {
+                    _autoMergeTimer = AutoMergeStepInterval;
+                    if (ExecuteSingleAutoMergeStep(out AutoMergeRecord stepRec))
+                    {
+                        _autoMergeTotalSteps++;
+                        if (stepRec.ResultTower.Pip == 3)
+                        {
+                            _autoMergeStar3Count++;
+                        }
+                        if (Board.CountAutoMergePairs(2) == 0)
+                        {
+                            FinishAutoMergeSequence();
+                        }
+                    }
+                    else
+                    {
+                        FinishAutoMergeSequence();
+                    }
+                }
+            }
 
             for (int i = 0; i < _towerViews.Length; i++)
             {
@@ -274,6 +306,7 @@ namespace MergeDefence.Gameplay
             _spawnStreams.Clear();
 
             ResetHitStop();
+            CancelAutoMerge();
             Economy = new EconomyState();
             Board = new BoardState();
             _boardView?.SyncPrimeSlots(Board);
@@ -300,6 +333,7 @@ namespace MergeDefence.Gameplay
         public void ReturnToLeaderboardTitle()
         {
             ResetHitStop();
+            CancelAutoMerge();
             _dragController?.CancelDrag();
             _balloonManager?.ClearAll();
             _projectileManager?.ClearAll();
@@ -499,13 +533,95 @@ namespace MergeDefence.Gameplay
             return true;
         }
 
+        private void CancelAutoMerge()
+        {
+            _isAutoMerging = false;
+            _autoMergeTimer = 0f;
+            _autoMergeTotalSteps = 0;
+            _autoMergeStar3Count = 0;
+        }
+
+        private bool ExecuteSingleAutoMergeStep(out AutoMergeRecord rec)
+        {
+            if (Board == null || !Board.TryAutoMergeOnePairBelowPip(3, Phase, out rec))
+            {
+                rec = default;
+                return false;
+            }
+
+            SyncAllTowerViews(playPop: false);
+
+            if (rec.ResultTower.Pip > PeakMaxPip) PeakMaxPip = rec.ResultTower.Pip;
+
+            TowerEntityView fxView = GetTowerView(rec.ToSlot);
+            fxView?.PlayPopIn();
+
+            Vector3 fxPos = _boardView != null ? _boardView.GetSlotWorldPosition(rec.ToSlot) : Vector3.zero;
+            Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(rec.ResultTower.Type);
+            _vfxSpawner?.SpawnPopBurst(
+                fxPos,
+                rec.ResultTower.Pip >= 3 ? new Color(0.99f, 0.88f, 0.28f, 1f) : towerAccent,
+                rec.ResultTower.Pip >= 3 ? 0.90f : 0.72f);
+            _audioManager?.PlayMerge();
+
+            if (rec.ResultTower.Pip == 3)
+            {
+                _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
+                string unlockedSkill = GameLocalization.GetSkillName(rec.ResultTower.Type, 0);
+                _floatingTexts?.SpawnWorldText(
+                    fxPos + new Vector3(0f, 0.36f, 0f),
+                    $"★3 {unlockedSkill}!",
+                    new Color(0.99f, 0.88f, 0.28f, 1f),
+                    24);
+
+                if (!_celebratedFirstStar3)
+                {
+                    _celebratedFirstStar3 = true;
+                    string towerName = GameLocalization.GetTowerName(rec.ResultTower.Type);
+                    OnMilestoneBanner?.Invoke(new AchievementBannerData(
+                        GameLocalization.L("★ 첫 스킬 해금!", "★ FIRST SKILL UNLOCKED!"),
+                        $"★3 {towerName}!",
+                        GameLocalization.L($"[{unlockedSkill}] 스킬이 자동 발동됩니다!", $"[{unlockedSkill}] SKILL NOW ACTIVE!"),
+                        towerAccent,
+                        2.00f));
+                }
+            }
+            else
+            {
+                _floatingTexts?.SpawnWorldText(
+                    fxPos + new Vector3(0f, 0.32f, 0f),
+                    $"★{rec.ResultTower.Pip}!",
+                    new Color(0.99f, 0.88f, 0.28f, 1f),
+                    21);
+            }
+
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        private void FinishAutoMergeSequence()
+        {
+            int totalSteps = _autoMergeTotalSteps;
+            int star3Count = _autoMergeStar3Count;
+            CancelAutoMerge();
+
+            if (totalSteps > 0)
+            {
+                OnToast?.Invoke(
+                    star3Count > 0
+                        ? GameLocalization.L($"3성 아래 {totalSteps}쌍 자동 합성! (★3 {star3Count}기 탄생)", $"AUTO-MERGED {totalSteps} PAIRS! ({star3Count} ★3 FORMED)")
+                        : GameLocalization.L($"3성 아래 {totalSteps}쌍 자동 합성 완료!", $"AUTO-MERGED {totalSteps} PAIRS BELOW ★3!"),
+                    new Color(0.99f, 0.88f, 0.28f, 1f));
+            }
+            OnStateChanged?.Invoke();
+        }
+
         public int TryAutoMergeBelowPip3()
         {
-            if (Board == null) return 0;
+            if (Board == null || _isAutoMerging) return 0;
             if (Phase != GamePhase.Prep && Phase != GamePhase.Combat) return 0;
 
-            int mergeCount = Board.AutoMergeBelowPip(3, Phase, _autoMergeRecords);
-            if (mergeCount == 0)
+            if (!ExecuteSingleAutoMergeStep(out AutoMergeRecord firstRec))
             {
                 OnToast?.Invoke(
                     GameLocalization.L("3성 아래 합성 가능한 쌍이 없습니다!", "NO PAIRS BELOW ★3 TO MERGE!"),
@@ -513,71 +629,20 @@ namespace MergeDefence.Gameplay
                 return 0;
             }
 
-            SyncAllTowerViews(playPop: false);
+            _autoMergeTotalSteps = 1;
+            _autoMergeStar3Count = firstRec.ResultTower.Pip == 3 ? 1 : 0;
 
-            int star3Count = 0;
-            AutoMergeRecord? firstStar3 = null;
-            for (int i = 0; i < _autoMergeRecords.Count; i++)
+            if (Board.CountAutoMergePairs(2) > 0)
             {
-                AutoMergeRecord rec = _autoMergeRecords[i];
-                if (rec.ResultTower.Pip > PeakMaxPip) PeakMaxPip = rec.ResultTower.Pip;
-
-                TowerEntityView fxView = GetTowerView(rec.ToSlot);
-                fxView?.PlayPopIn();
-
-                Vector3 fxPos = _boardView != null ? _boardView.GetSlotWorldPosition(rec.ToSlot) : Vector3.zero;
-                Color towerAccent = GameSpriteCatalog.GetTowerAccentColor(rec.ResultTower.Type);
-                _vfxSpawner?.SpawnPopBurst(
-                    fxPos,
-                    rec.ResultTower.Pip >= 3 ? new Color(0.99f, 0.88f, 0.28f, 1f) : towerAccent,
-                    rec.ResultTower.Pip >= 3 ? 0.90f : 0.72f);
-
-                if (rec.ResultTower.Pip == 3)
-                {
-                    star3Count++;
-                    if (!firstStar3.HasValue) firstStar3 = rec;
-                    _vfxSpawner?.SpawnConfettiBurst(fxPos, 10);
-                    string unlockedSkill = GameLocalization.GetSkillName(rec.ResultTower.Type, 0);
-                    _floatingTexts?.SpawnWorldText(
-                        fxPos + new Vector3(0f, 0.36f, 0f),
-                        $"★3 {unlockedSkill}!",
-                        new Color(0.99f, 0.88f, 0.28f, 1f),
-                        24);
-                }
-                else if (i < 6)
-                {
-                    _floatingTexts?.SpawnWorldText(
-                        fxPos + new Vector3(0f, 0.32f, 0f),
-                        $"★{rec.ResultTower.Pip}!",
-                        new Color(0.99f, 0.88f, 0.28f, 1f),
-                        21);
-                }
+                _isAutoMerging = true;
+                _autoMergeTimer = AutoMergeStepInterval;
+                OnStateChanged?.Invoke();
             }
-
-            _audioManager?.PlayMerge();
-
-            if (firstStar3.HasValue && !_celebratedFirstStar3)
+            else
             {
-                _celebratedFirstStar3 = true;
-                TowerUnit star3Tower = firstStar3.Value.ResultTower;
-                string towerName = GameLocalization.GetTowerName(star3Tower.Type);
-                string unlockedSkill = GameLocalization.GetSkillName(star3Tower.Type, 0);
-                OnMilestoneBanner?.Invoke(new AchievementBannerData(
-                    GameLocalization.L("★ 첫 스킬 해금!", "★ FIRST SKILL UNLOCKED!"),
-                    $"★3 {towerName}!",
-                    GameLocalization.L($"[{unlockedSkill}] 스킬이 자동 발동됩니다!", $"[{unlockedSkill}] SKILL NOW ACTIVE!"),
-                    GameSpriteCatalog.GetTowerAccentColor(star3Tower.Type),
-                    2.00f));
+                FinishAutoMergeSequence();
             }
-
-            OnToast?.Invoke(
-                star3Count > 0
-                    ? GameLocalization.L($"3성 아래 {mergeCount}쌍 자동 합성! (★3 {star3Count}기 탄생)", $"AUTO-MERGED {mergeCount} PAIRS! ({star3Count} ★3 FORMED)")
-                    : GameLocalization.L($"3성 아래 {mergeCount}쌍 자동 합성 완료!", $"AUTO-MERGED {mergeCount} PAIRS BELOW ★3!"),
-                new Color(0.99f, 0.88f, 0.28f, 1f));
-
-            OnStateChanged?.Invoke();
-            return mergeCount;
+            return 1;
         }
 
         public bool TryShuffle()

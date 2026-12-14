@@ -1142,13 +1142,16 @@ namespace MergeDefence.Gameplay.UI
             }
 
             int autoPairs = gameManager.Board.CountAutoMergePairs(2);
+            bool isAutoMerging = inMatch && gameManager.IsAutoMerging;
             bool canAutoMerge = inMatch && autoPairs > 0;
-            _autoMergeBtn.interactable = canAutoMerge;
-            _autoMergeSubText.text = canAutoMerge
-                ? (ko ? $"★1–2 · {autoPairs}쌍" : $"★1–2 · {autoPairs} READY")
-                : (ko ? "★1–2 · 없음" : "★1–2 · NONE");
-            _autoMergeSubText.color = canAutoMerge ? new Color(0.953f, 0.910f, 1f, 1f) : SlateMuted;
-            SetArcadeButtonColor(_autoMergeBtnFace, canAutoMerge
+            _autoMergeBtn.interactable = canAutoMerge && !isAutoMerging;
+            _autoMergeSubText.text = isAutoMerging
+                ? (ko ? $"합성 중 · {autoPairs}쌍" : $"MERGING · {autoPairs}")
+                : (canAutoMerge
+                    ? (ko ? $"★1–2 · {autoPairs}쌍" : $"★1–2 · {autoPairs} READY")
+                    : (ko ? "★1–2 · 없음" : "★1–2 · NONE"));
+            _autoMergeSubText.color = (canAutoMerge || isAutoMerging) ? new Color(0.953f, 0.910f, 1f, 1f) : SlateMuted;
+            SetArcadeButtonColor(_autoMergeBtnFace, (canAutoMerge || isAutoMerging)
                 ? AccentAmethyst
                 : CardFillLocked);
 

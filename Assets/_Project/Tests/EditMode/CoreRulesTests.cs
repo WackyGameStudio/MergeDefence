@@ -552,6 +552,25 @@ namespace MergeDefence.Tests.EditMode
             Assert.AreEqual(TowerType.Bomb, board.Slots[7].Type);
             // No pip 1-2 pairs remain after auto-merge
             Assert.AreEqual(0, board.CountAutoMergePairs(2));
+            Assert.IsFalse(board.TryAutoMergeOnePairBelowPip(3, GamePhase.Prep, out _));
+
+            // Step-by-step verification: merges exactly 1 pair per call (pip 1 before pip 2)
+            var stepBoard = new BoardState(new Random(11));
+            stepBoard.SetSlotForTest(0, TowerType.Dart, 1, TargetingMode.First);
+            stepBoard.SetSlotForTest(1, TowerType.Dart, 1, TargetingMode.First);
+            stepBoard.SetSlotForTest(2, TowerType.Ice, 2, TargetingMode.First);
+            stepBoard.SetSlotForTest(3, TowerType.Ice, 2, TargetingMode.First);
+            Assert.AreEqual(2, stepBoard.CountAutoMergePairs(2));
+
+            Assert.IsTrue(stepBoard.TryAutoMergeOnePairBelowPip(3, GamePhase.Prep, out AutoMergeRecord step1));
+            Assert.AreEqual(2, step1.ResultTower.Pip);
+            Assert.AreEqual(3, stepBoard.OccupiedCount);
+
+            Assert.IsTrue(stepBoard.TryAutoMergeOnePairBelowPip(3, GamePhase.Prep, out AutoMergeRecord step2));
+            Assert.AreEqual(3, step2.ResultTower.Pip);
+            Assert.AreEqual(2, stepBoard.OccupiedCount);
+
+            Assert.IsFalse(stepBoard.TryAutoMergeOnePairBelowPip(3, GamePhase.Prep, out _));
         }
     }
 }

@@ -380,67 +380,72 @@ namespace MergeDefence.Core
             return totalPairs;
         }
 
+        public bool TryAutoMergeOnePairBelowPip(int maxResultPip, GamePhase phase, out AutoMergeRecord record)
+        {
+            record = default;
+            if (phase != GamePhase.Prep && phase != GamePhase.Combat) return false;
+
+            int maxSourcePip = Math.Min(maxResultPip - 1, MaxPip - 1);
+            if (maxSourcePip < 1) return false;
+
+            for (int pip = 1; pip <= maxSourcePip; pip++)
+            {
+                for (int t = 0; t < TowerTypeCount; t++)
+                {
+                    var type = (TowerType)t;
+                    int firstSlot = -1;
+                    int secondSlot = -1;
+
+                    for (int i = 0; i < SlotCount; i++)
+                    {
+                        TowerUnit u = _slots[i];
+                        if (u == null || u.Type != type || u.Pip != pip) continue;
+
+                        if (firstSlot < 0)
+                        {
+                            firstSlot = i;
+                        }
+                        else
+                        {
+                            secondSlot = i;
+                            break;
+                        }
+                    }
+
+                    if (firstSlot >= 0 && secondSlot >= 0)
+                    {
+                        int destSlot = IsPrimeSlot(firstSlot) && !IsPrimeSlot(secondSlot)
+                            ? firstSlot
+                            : secondSlot;
+                        int srcSlot = destSlot == firstSlot ? secondSlot : firstSlot;
+
+                        TowerUnit destTower = _slots[destSlot];
+                        var resultType = (TowerType)_rng.Next(TowerTypeCount);
+                        var merged = new TowerUnit(_nextTowerId++, resultType, pip + 1)
+                        {
+                            Targeting = destTower.Targeting
+                        };
+                        _slots[destSlot] = merged;
+                        _slots[srcSlot] = null;
+
+                        record = new AutoMergeRecord(srcSlot, destSlot, merged);
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public int AutoMergeBelowPip(int maxResultPip, GamePhase phase, List<AutoMergeRecord> results = null)
         {
             results?.Clear();
-            if (phase != GamePhase.Prep && phase != GamePhase.Combat) return 0;
-
-            int maxSourcePip = Math.Min(maxResultPip - 1, MaxPip - 1);
-            if (maxSourcePip < 1) return 0;
-
             int totalMerges = 0;
-            for (int pip = 1; pip <= maxSourcePip; pip++)
+            while (TryAutoMergeOnePairBelowPip(maxResultPip, phase, out AutoMergeRecord rec))
             {
-                bool mergedThisTier;
-                do
-                {
-                    mergedThisTier = false;
-                    for (int t = 0; t < TowerTypeCount; t++)
-                    {
-                        var type = (TowerType)t;
-                        int firstSlot = -1;
-                        int secondSlot = -1;
-
-                        for (int i = 0; i < SlotCount; i++)
-                        {
-                            TowerUnit u = _slots[i];
-                            if (u == null || u.Type != type || u.Pip != pip) continue;
-
-                            if (firstSlot < 0)
-                            {
-                                firstSlot = i;
-                            }
-                            else
-                            {
-                                secondSlot = i;
-                                break;
-                            }
-                        }
-
-                        if (firstSlot >= 0 && secondSlot >= 0)
-                        {
-                            int destSlot = IsPrimeSlot(firstSlot) && !IsPrimeSlot(secondSlot)
-                                ? firstSlot
-                                : secondSlot;
-                            int srcSlot = destSlot == firstSlot ? secondSlot : firstSlot;
-
-                            TowerUnit destTower = _slots[destSlot];
-                            var resultType = (TowerType)_rng.Next(TowerTypeCount);
-                            var merged = new TowerUnit(_nextTowerId++, resultType, pip + 1)
-                            {
-                                Targeting = destTower.Targeting
-                            };
-                            _slots[destSlot] = merged;
-                            _slots[srcSlot] = null;
-
-                            results?.Add(new AutoMergeRecord(srcSlot, destSlot, merged));
-                            totalMerges++;
-                            mergedThisTier = true;
-                        }
-                    }
-                } while (mergedThisTier);
+                results?.Add(rec);
+                totalMerges++;
             }
-
             return totalMerges;
         }
     }
