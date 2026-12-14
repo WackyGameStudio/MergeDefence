@@ -92,6 +92,9 @@ namespace MergeDefence.Gameplay
         public void PlayBossWarning() => PlaySfx(audioCatalog != null ? audioCatalog.SfxBossWarn : null, 0.78f, 0f);
         public void PlayVictory() => PlaySfx(audioCatalog != null ? audioCatalog.SfxVictory : null, 0.80f, 0f);
         public void PlayGameOver() => PlaySfx(audioCatalog != null ? audioCatalog.SfxGameOver : null, 0.75f, 0f);
+        public void PlayWaveClearPerfect() => PlaySfxFixedPitch(audioCatalog != null ? audioCatalog.SfxVictory : null, 0.56f, 1.08f);
+        public void PlayWaveClearLeaked() => PlaySfxFixedPitch(audioCatalog != null ? audioCatalog.SfxMerge : null, 0.52f, 0.86f);
+        public void PlayAchievement() => PlaySfxFixedPitch(audioCatalog != null ? audioCatalog.SfxVictory : null, 0.66f, 1.12f);
 
         public void PlayBomb()
         {
@@ -118,6 +121,13 @@ namespace MergeDefence.Gameplay
         {
             if (IsMuted || clip == null || _sfxSource == null) return;
             _sfxSource.pitch = pitchJitter > 0f ? Random.Range(1f - pitchJitter, 1f + pitchJitter) : 1f;
+            _sfxSource.PlayOneShot(clip, volume);
+        }
+
+        private void PlaySfxFixedPitch(AudioClip clip, float volume, float pitch)
+        {
+            if (IsMuted || clip == null || _sfxSource == null) return;
+            _sfxSource.pitch = pitch;
             _sfxSource.PlayOneShot(clip, volume);
         }
 
