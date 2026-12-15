@@ -97,7 +97,7 @@ namespace MergeDefence.Core
             switch (type)
             {
                 case TowerType.Dart:
-                    return slotIdx == 0 ? "삼중 연사" : (slotIdx == 1 ? "관통 저격" : "팬텀 일제사격");
+                    return slotIdx == 0 ? "연속 사격" : (slotIdx == 1 ? "관통 저격" : "팬텀 일제사격");
                 case TowerType.Bomb:
                     return slotIdx == 0 ? "집속 폭격" : (slotIdx == 1 ? "장갑 파쇄" : "오메가 핵폭발");
                 case TowerType.Ice:
@@ -123,24 +123,24 @@ namespace MergeDefence.Core
             {
                 case TowerType.Dart:
                     if (slotIdx == 0) return "빠른 다트 4발 연사 (피해 1.45배)";
-                    if (slotIdx == 1) return "방어 무시 6.0배 저격 빔 (HP 35%↓ 처형 +40%)";
+                    if (slotIdx == 1) return "방어 무시 6.0배 저격 (체력 35% 이하 적 피해 +40%)";
                     return "방어 무시 다트 12발 (1.95배) + 공속 +30% (3.5초)";
                 case TowerType.Bomb:
-                    if (slotIdx == 0) return "2.0배 중폭탄 + 집속 자탄 3발 연쇄 폭발 (0.85배)";
-                    if (slotIdx == 1) return "최강 적 5.6배 폭격 & 장갑 파쇄 (피해증가 +25%, 5초)";
-                    return "반경 3.6 초대형 핵폭발 (5.6배) + 취약 +25% (5초)";
+                    if (slotIdx == 0) return "2.0배 강폭탄 + 작은 폭탄 3발 추가 폭발 (0.85배)";
+                    if (slotIdx == 1) return "최강 적 5.6배 폭격 + 받는 피해 +25% (5초)";
+                    return "초대형 핵폭발 (5.6배) + 받는 피해 +25% (5초)";
                 case TowerType.Ice:
                     if (slotIdx == 0) return "냉기 파동 (1.7배) + 58% 감속 (3.2초)";
-                    if (slotIdx == 1) return "92% 동결 폭발 (2.9배) + 취성 (피해증가 +20%, 4초)";
-                    return "맵 전체 빙하 폭격 (2.6배), 65% 감속 & 취성 +15%";
+                    if (slotIdx == 1) return "92% 동결 폭발 (2.9배) + 받는 피해 +20% (4초)";
+                    return "맵 전체 빙하 폭격 (2.6배) + 65% 감속 · 받는 피해 +15% (4초)";
                 case TowerType.Lightning:
-                    if (slotIdx == 0) return "추가 +3체 연쇄 전격 (피해 2.0배)";
+                    if (slotIdx == 0) return "최대 3명 추가 연쇄 번개 (피해 2.0배)";
                     if (slotIdx == 1) return "자신 +70% · 주변 +25% 가속 (4.5초) + 1.6배 충격파";
-                    return "전장 최강 6기 5.2배 천벌 낙뢰 + 스플래시 충격파";
+                    return "체력 높은 적 6기 5.2배 낙뢰 + 주변 범위 피해";
                 case TowerType.Joker:
                     if (slotIdx == 0) return "즉시 +16 SP (레벨당 +5 SP) 획득";
                     if (slotIdx == 1) return "고화력 폭탄(2.6배)·75% 동결·6연쇄 번개 랜덤 발동";
-                    return "주변 공속 +55% (5초), +55 SP(+8/Lv) & 2.6배 파동";
+                    return "주변 타워 공속 +55% (5초) + 55 SP(+8/Lv) · 2.6배 범위 피해";
                 default:
                     return def.ShortDescription;
             }
@@ -193,8 +193,8 @@ namespace MergeDefence.Core
 
             switch (rawBadge)
             {
-                case "APEX MASTER": return "에이펙스 마스터";
-                case "APEX": return "에이펙스";
+                case "APEX MASTER": return "극한 마스터";
+                case "APEX": return "극한 도전";
                 case "CLEAR": return "클리어";
                 case "ENDLESS": return "무한";
                 default: return "디펜스";

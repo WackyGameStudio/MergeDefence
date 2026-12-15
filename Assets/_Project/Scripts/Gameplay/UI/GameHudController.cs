@@ -603,7 +603,7 @@ namespace MergeDefence.Gameplay.UI
             if (cost < 0)
             {
                 _tooltipStatsText.text = GameLocalization.L(
-                    $"LV.{lv} (최대)  ·  공격 {dmgNow:0.0}  ·  공속 {cdNow:0.00}초  ·  사거리 {rngNow:0.0}",
+                    $"LV.{lv} (최대)  ·  공격 {dmgNow:0.0}  ·  공격 간격 {cdNow:0.00}초  ·  사거리 {rngNow:0.0}",
                     $"LV.{lv} (MAX)  ·  DMG {dmgNow:0.0}  ·  CD {cdNow:0.00}s  ·  RNG {rngNow:0.0}");
             }
             else
@@ -611,7 +611,7 @@ namespace MergeDefence.Gameplay.UI
                 float dmgNext = TowerStatsTable.GetDamage(type, nextLv, 1);
                 float cdNext = TowerStatsTable.GetCooldown(type, nextLv, 1);
                 _tooltipStatsText.text = GameLocalization.L(
-                    $"LV.{lv} -> LV.{nextLv} ({cost} SP)  ·  공격 {dmgNow:0.0} -> {dmgNext:0.0}  ·  공속 {cdNow:0.00}초 -> {cdNext:0.00}초  ·  사거리 {rngNow:0.0}",
+                    $"LV.{lv} -> LV.{nextLv} ({cost} SP)  ·  공격 {dmgNow:0.0} -> {dmgNext:0.0}  ·  공격 간격 {cdNow:0.00}초 -> {cdNext:0.00}초  ·  사거리 {rngNow:0.0}",
                     $"LV.{lv} -> LV.{nextLv} ({cost} SP)  ·  DMG {dmgNow:0.0} -> {dmgNext:0.0}  ·  CD {cdNow:0.00}s -> {cdNext:0.00}s  ·  RNG {rngNow:0.0}");
             }
 
@@ -836,7 +836,7 @@ namespace MergeDefence.Gameplay.UI
             if (_titleModeTagText != null)
             {
                 _titleModeTagText.text = ko
-                    ? "W1–50 캠페인  ·  W51–60 에이펙스  ·  랭킹 경쟁"
+                    ? "W1–50 기본 모드  ·  W51–60 극한 도전  ·  랭킹 경쟁"
                     : "W1–50 CAMPAIGN  ·  W51–60 APEX  ·  RANKINGS";
             }
 
@@ -930,7 +930,7 @@ namespace MergeDefence.Gameplay.UI
                     bool firstCampaignWin = !gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves;
                     _resultTitleText.text = firstCampaignWin
                         ? (ko ? "캠페인 승리! (W50)" : "CAMPAIGN VICTORY! (W50)")
-                        : (ko ? "에이펙스 정복! (W60)" : "APEX CONQUERED! (W60)");
+                        : (ko ? "극한 도전 정복! (W60)" : "APEX CONQUERED! (W60)");
                     _resultTitleText.color = firstCampaignWin ? AccentEmerald : AccentCaramelBtn;
                     if (_scoreSubmittedThisRun && _lastSubmittedRank > 0)
                     {
@@ -2788,7 +2788,7 @@ namespace MergeDefence.Gameplay.UI
                 bool online = _leaderboardService.LastSyncWasOnline;
                 bool busy = _leaderboardService.IsBusy;
                 _lbStatusText.text = online
-                    ? (ko ? "● 실시간 시트" : "● LIVE SHEETS")
+                    ? (ko ? "● 온라인 랭킹" : "● LIVE RANKING")
                     : (busy ? (ko ? "● 동기화 중..." : "● SYNCING...") : (ko ? "● 로컬 캐시" : "● LOCAL CACHE"));
                 _lbStatusPill.color = online ? AccentEmerald : (busy ? AccentGold : InkMuted);
                 if (_lbRefreshBtn != null) _lbRefreshBtn.interactable = !busy;
@@ -3339,7 +3339,7 @@ namespace MergeDefence.Gameplay.UI
             {
                 "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 1s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge ★1–2 pairs below ★3! Skills unlock at ★3/5/7.",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
-                "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
+                "Clearing a wave grants 2 Prep moves to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
                 "Click a bottom tower card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
             };
 
@@ -3352,11 +3352,11 @@ namespace MergeDefence.Gameplay.UI
 
             string[] diceDescsKo =
             {
-                "★3 삼중 연사 · ★5 관통 저격(처형) · ★7 팬텀 일제사격 — 단일 암살 딜러",
-                "★3 집속 폭격 · ★5 장갑 파쇄(취약) · ★7 오메가 핵폭발 — 광역 장갑 분쇄",
-                "★3 서리 파동 · ★5 절대 영도(취성) · ★7 빙하기 종말 — 전장 동결 제어",
-                "★3 갈래 전격 · ★5 과충전 쇄도 · ★7 천벌 낙뢰 — 다수 연쇄·가속",
-                "합성 복제 · ★3 행운 코인 · ★5 와일드 룰렛 · ★7 그랜드 잭팟(SP+오라)"
+                "★3 연속 사격 · ★5 관통 저격(처형) · ★7 팬텀 일제사격 — 단일 집중 딜러",
+                "★3 집속 폭격 · ★5 장갑 파쇄(받는 피해↑) · ★7 오메가 핵폭발 — 범위 폭발 · 장갑 파괴",
+                "★3 서리 파동 · ★5 절대 영도(받는 피해↑) · ★7 빙하기 종말 — 적 감속 · 동결 제어",
+                "★3 갈래 전격 · ★5 과충전 쇄도 · ★7 천벌 낙뢰 — 다수 연쇄 · 공속 버프",
+                "같은 별 타워 복제 · ★3 행운 코인 · ★5 와일드 룰렛 · ★7 그랜드 잭팟 (SP·공속 버프)"
             };
             string[] diceDescsEn =
             {
@@ -3379,8 +3379,8 @@ namespace MergeDefence.Gameplay.UI
             if (_helpTipsDescText != null)
             {
                 _helpTipsDescText.text = ko
-                    ? "• 매 10웨이브마다 보스가 등장하며, 클리어 시 새 ★명당이 1곳 추가됩니다.\n• 라이프 손실 없이 막으면 ★완벽 방어 보너스 & 연속 방어 기록이 쌓입니다.\n• W50 캠페인 클리어 후 극한 [도전 +10W (W51–60)] 및 무한 랭킹에 도전하세요!"
-                    : "• A Boss arrives every 10 waves; clearing it adds +1 golden ★Prime slot.\n• Clear waves with 0 leaks to build ★Perfect Defense streaks!\n• Beat Wave 50 to unlock extreme [CHALLENGE +10W] & Endless rankings.";
+                    ? "• 매 5웨이브마다 보스가 등장하며, 10웨이브 클리어마다 황금 ★명당이 1곳 추가됩니다.\n• 라이프 손실 없이 막으면 ★완벽 방어 보너스 & 연속 방어 기록이 쌓입니다.\n• W50 캠페인 클리어 후 극한 [도전 +10W (W51–60)] 및 무한 랭킹에 도전하세요!"
+                    : "• A Boss arrives every 5 waves; clearing every 10th wave adds +1 golden ★Prime slot.\n• Clear waves with 0 leaks to build ★Perfect Defense streaks!\n• Beat Wave 50 to unlock extreme [CHALLENGE +10W] & Endless rankings.";
             }
             if (_helpFooterTipText != null)
             {

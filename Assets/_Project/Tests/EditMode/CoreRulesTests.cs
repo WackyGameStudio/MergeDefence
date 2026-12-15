@@ -494,7 +494,7 @@ namespace MergeDefence.Tests.EditMode
                         Assert.IsFalse(string.IsNullOrEmpty(GameLocalization.GetSkillDescription(t, s)));
                     }
                 }
-                Assert.AreEqual("에이펙스", GameLocalization.GetModeBadgeLabel("APEX"));
+                Assert.AreEqual("극한 도전", GameLocalization.GetModeBadgeLabel("APEX"));
                 Assert.AreEqual("ZOMG 타이탄", GameLocalization.GetBossName(BalloonTier.Zomg));
 
                 GameLocalization.ToggleLanguage();
