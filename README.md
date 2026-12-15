@@ -6,10 +6,12 @@
 [![Language](https://img.shields.io/badge/Localization-KR_%7C_EN-2989C4)](#주요-기능)
 [![Tests](https://img.shields.io/badge/EditMode_QA-700_Matches_%7C_9%2F9_KPI_PASS-23A455)](#자동화-밸런스-qa--설계-하이라이트)
 [![Release](https://img.shields.io/badge/Release-v1.0.0_(WebGL_%2B_APK)-E5A938)](https://github.com/WackyGameStudio/MergeDefence/releases/tag/v1.0.0)
+[![itch.io](https://img.shields.io/badge/Play_on-itch.io-FA5C5C?logo=itch.io&logoColor=white)](https://parkgeunyeong.itch.io/merge-defence)
 
 | 바로 실행 & 다운로드 | 링크 |
 |---|---|
-| 🌐 **웹에서 바로 플레이 (GitHub Pages)** | **[https://wackygamestudio.github.io/MergeDefence/](https://wackygamestudio.github.io/MergeDefence/)** |
+| 🎮 **itch.io에서 바로 플레이 (HTML5 + APK)** | **[https://parkgeunyeong.itch.io/merge-defence](https://parkgeunyeong.itch.io/merge-defence)** |
+| 🌐 **GitHub Pages 웹 플레이 (WebGL)** | **[https://wackygamestudio.github.io/MergeDefence/](https://wackygamestudio.github.io/MergeDefence/)** |
 | 📱 **Android APK · WebGL ZIP 다운로드 (v1.0.0)** | **[GitHub Releases v1.0.0](https://github.com/WackyGameStudio/MergeDefence/releases/tag/v1.0.0)** |
 | 🎬 **게임플레이 하이라이트 영상 (`1280×720` MP4)** | **[MergeDefence-v1.0.0-Gameplay.mp4](https://github.com/WackyGameStudio/MergeDefence/releases/download/v1.0.0/MergeDefence-v1.0.0-Gameplay.mp4)** |
 
