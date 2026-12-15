@@ -245,10 +245,14 @@ namespace MergeDefence.Gameplay.UI
         private UnityEngine.UI.Image _submitScoreBtnFace;
         private TextMeshProUGUI _submitScoreBtnText;
         private GameObject _endlessBtnObj;
+        private UnityEngine.UI.Image _endlessBtnFace;
         private TextMeshProUGUI _endlessBtnText;
         private TextMeshProUGUI _resultLeaderboardBtnText;
+        private UnityEngine.UI.Image _resultPlayAgainBtnFace;
         private TextMeshProUGUI _resultPlayAgainBtnText;
         private bool _scoreSubmittedThisRun;
+        private int _lastSubmittedRank;
+        private bool _lastSubmitWasOnline;
 
         // Help Overlay
         private GameObject _helpOverlay;
@@ -876,9 +880,11 @@ namespace MergeDefence.Gameplay.UI
                 ClearMilestoneBanners();
             }
 
-            if (phase == GamePhase.Prep && gameManager.CurrentWave == 1 && !gameManager.IsChallengeMode && !gameManager.IsEndless)
+            if (phase == GamePhase.Prep)
             {
                 _scoreSubmittedThisRun = false;
+                _lastSubmittedRank = 0;
+                _lastSubmitWasOnline = false;
             }
 
             bool showTitle = phase == GamePhase.Title;
@@ -923,18 +929,40 @@ namespace MergeDefence.Gameplay.UI
                 {
                     bool firstCampaignWin = !gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves;
                     _resultTitleText.text = firstCampaignWin
-                        ? (ko ? "캠페인 승리!" : "CAMPAIGN VICTORY!")
-                        : (ko ? "에이펙스 정복!" : "APEX VICTORY!");
+                        ? (ko ? "캠페인 승리! (W50)" : "CAMPAIGN VICTORY! (W50)")
+                        : (ko ? "에이펙스 정복! (W60)" : "APEX CONQUERED! (W60)");
                     _resultTitleText.color = firstCampaignWin ? AccentEmerald : AccentCaramelBtn;
-                    _resultDescText.text = firstCampaignWin
-                        ? (ko
-                            ? $"{WaveDatabase.TotalCampaignWaves} 웨이브 정복! 랭킹을 등록하거나 극한 +10W (51-60)에 도전하세요."
-                            : $"ALL {WaveDatabase.TotalCampaignWaves} WAVES CLEARED! REGISTER OR TRY EXTREME +10W (51-60)?")
-                        : (ko
-                            ? $"{WaveDatabase.TotalChallengeWaves} 웨이브 완전 제패! 랭킹을 등록하거나 무한 W61+에 진입하세요."
-                            : $"ALL {WaveDatabase.TotalChallengeWaves} WAVES CONQUERED! REGISTER OR ENTER ENDLESS W61+?");
+                    if (_scoreSubmittedThisRun && _lastSubmittedRank > 0)
+                    {
+                        _resultDescText.text = firstCampaignWin
+                            ? (ko
+                                ? $"★ #{_lastSubmittedRank}위 랭킹 등록 완료! 현재 보드로 바로 극한 +10W (W51–60)에 도전하거나 리더보드를 확인하세요."
+                                : $"★ Rank #{_lastSubmittedRank} saved! Your board is kept — continue into Extreme +10W (W51–60) or view the leaderboard.")
+                            : (ko
+                                ? $"★ #{_lastSubmittedRank}위 랭킹 등록 완료! 현재 보드로 무한 W61+에 계속 도전하거나 리더보드를 확인하세요."
+                                : $"★ Rank #{_lastSubmittedRank} saved! Keep pushing into Endless W61+ with your board or view the leaderboard.");
+                    }
+                    else
+                    {
+                        _resultDescText.text = firstCampaignWin
+                            ? (ko
+                                ? "50 웨이브 클리어! 랭킹을 등록해도 보드가 유지되며, 바로 극한 +10W (W51–60)에 도전할 수 있습니다."
+                                : "W50 CLEARED! Registering keeps your board — you can immediately continue into Extreme +10W (W51–60)!")
+                            : (ko
+                                ? "60 웨이브 완전 제패! 랭킹을 등록한 뒤 현재 보드로 무한 W61+에 계속 도전할 수 있습니다."
+                                : "ALL 60 WAVES CONQUERED! Register your rank, then continue into Endless W61+ with your board!");
+                    }
+
                     if (_endlessBtnText != null)
-                        _endlessBtnText.text = firstCampaignWin ? (ko ? "도전 +10W" : "CHALLENGE +10W") : (ko ? "무한 W61+" : "ENDLESS W61+");
+                        _endlessBtnText.text = firstCampaignWin ? (ko ? "극한 도전 +10W →" : "CHALLENGE +10W →") : (ko ? "무한 모드 W61+ →" : "ENDLESS W61+ →");
+                    if (_endlessBtnFace != null)
+                        SetArcadeButtonColor(_endlessBtnFace, firstCampaignWin ? AccentEmerald : AccentAmethyst);
+                    if (_resultLeaderboardBtnText != null)
+                        _resultLeaderboardBtnText.text = ko ? "리더보드 보기" : "LEADERBOARD";
+                    if (_resultPlayAgainBtnText != null)
+                        _resultPlayAgainBtnText.text = ko ? "새 게임" : "NEW GAME";
+                    if (_resultPlayAgainBtnFace != null)
+                        SetArcadeButtonColor(_resultPlayAgainBtnFace, new Color(0.24f, 0.29f, 0.28f, 1f));
                 }
                 else
                 {
@@ -943,6 +971,12 @@ namespace MergeDefence.Gameplay.UI
                     _resultDescText.text = ko
                         ? $"웨이브 {gameManager.CurrentWave}에서 방어 실패  (클리어 W{clearedWave})"
                         : $"DEFENSE FALLEN AT WAVE {gameManager.CurrentWave}  (CLEARED W{clearedWave})";
+                    if (_resultLeaderboardBtnText != null)
+                        _resultLeaderboardBtnText.text = ko ? "리더보드" : "LEADERBOARD";
+                    if (_resultPlayAgainBtnText != null)
+                        _resultPlayAgainBtnText.text = ko ? "다시 하기" : "PLAY AGAIN";
+                    if (_resultPlayAgainBtnFace != null)
+                        SetArcadeButtonColor(_resultPlayAgainBtnFace, AccentEmerald);
                 }
 
                 if (_resultStatsText != null)
@@ -962,10 +996,14 @@ namespace MergeDefence.Gameplay.UI
                 {
                     bool busy = _leaderboardService != null && _leaderboardService.IsBusy;
                     _submitScoreBtn.interactable = !_scoreSubmittedThisRun && !busy;
-                    SetArcadeButtonColor(_submitScoreBtnFace, _scoreSubmittedThisRun ? new Color(0.35f, 0.43f, 0.41f, 1f) : AccentTeal);
+                    SetArcadeButtonColor(_submitScoreBtnFace, _scoreSubmittedThisRun ? AccentEmerald : AccentTeal);
                     _submitScoreBtnText.text = _scoreSubmittedThisRun
-                        ? (ko ? "등록 완료" : "REGISTERED")
-                        : (busy ? (ko ? "저장 중..." : "SAVING...") : (ko ? "랭킹 등록" : "REGISTER RANK"));
+                        ? (_lastSubmittedRank > 0
+                            ? (ko ? $"✓ #{_lastSubmittedRank}위 등록 완료" : $"✓ RANK #{_lastSubmittedRank} SAVED")
+                            : (ko ? "✓ 등록 완료" : "✓ REGISTERED"))
+                        : (busy
+                            ? (ko ? "저장 중..." : "SAVING...")
+                            : (win ? (ko ? "1. 랭킹 등록" : "1. REGISTER RANK") : (ko ? "랭킹 등록" : "REGISTER RANK")));
                 }
 
                 _endlessBtnObj.SetActive(win);
@@ -3014,23 +3052,23 @@ namespace MergeDefence.Gameplay.UI
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            UnityEngine.UI.Button endlessBtn = CreateArcadeButton("EndlessBtn", rowRt, "CHALLENGE +10W", 19f, AccentAmethyst, 256f, 72f, () =>
+            UnityEngine.UI.Button endlessBtn = CreateArcadeButton("EndlessBtn", rowRt, "CHALLENGE +10W →", 19f, AccentEmerald, 306f, 72f, () =>
             {
                 if (gameManager == null) return;
                 if (!gameManager.IsChallengeMode && !gameManager.IsEndless && gameManager.CurrentWave <= WaveDatabase.TotalCampaignWaves)
                     gameManager.StartChallenge10Waves();
                 else
                     gameManager.ContinueEndlessMode();
-            }, false, out _, out _endlessBtnText);
+            }, false, out _endlessBtnFace, out _endlessBtnText);
             _endlessBtnObj = endlessBtn.gameObject;
 
-            CreateArcadeButton("LeaderboardBtn", rowRt, "LEADERBOARD", 19f, PillFill, 248f, 72f, () =>
+            CreateArcadeButton("LeaderboardBtn", rowRt, "LEADERBOARD", 19f, PillFill, 230f, 72f, () =>
             {
                 gameManager?.ReturnToLeaderboardTitle();
             }, false, out _, out _resultLeaderboardBtnText);
 
-            CreateArcadeButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 24f, AccentEmerald, 256f, 72f,
-                () => gameManager?.StartNewGame(), true, out _, out _resultPlayAgainBtnText);
+            CreateArcadeButton("PlayAgainBtn", rowRt, "PLAY AGAIN", 21f, AccentEmerald, 220f, 72f,
+                () => gameManager?.StartNewGame(), true, out _resultPlayAgainBtnFace, out _resultPlayAgainBtnText);
         }
 
         private void BuildHelpOverlay()
@@ -3398,6 +3436,7 @@ namespace MergeDefence.Gameplay.UI
             _scoreSubmittedThisRun = true;
             string nick = _nicknameInput != null ? _nicknameInput.text : LeaderboardService.GetSavedNickname();
             bool win = gameManager.Phase == GamePhase.Victory;
+            bool stayOnVictory = win;
             int clearedWave = win ? gameManager.CurrentWave : gameManager.ClearedWaves;
             int lives = gameManager.Economy != null ? gameManager.Economy.Lives : 0;
             int pip = Mathf.Max(1, gameManager.PeakMaxPip);
@@ -3419,10 +3458,24 @@ namespace MergeDefence.Gameplay.UI
                 {
                     string modeTxt = GameLocalization.L(wasOnline ? "시트" : "로컬", wasOnline ? "SHEETS" : "LOCAL");
                     int safeRank = Mathf.Max(1, rank);
-                    ShowToast(
-                        GameLocalization.L($"#{safeRank}위 등록 완료 ({modeTxt})!", $"RANK #{safeRank} REGISTERED ({modeTxt})!"),
-                        AccentGold);
-                    gameManager?.ReturnToLeaderboardTitle();
+                    _lastSubmittedRank = safeRank;
+                    _lastSubmitWasOnline = wasOnline;
+                    if (stayOnVictory)
+                    {
+                        ShowToast(
+                            GameLocalization.L(
+                                $"#{safeRank}위 등록 완료 ({modeTxt})! 지금 바로 이어서 도전할 수 있습니다.",
+                                $"RANK #{safeRank} SAVED ({modeTxt})! Ready to continue!"),
+                            AccentGold);
+                        Refresh();
+                    }
+                    else
+                    {
+                        ShowToast(
+                            GameLocalization.L($"#{safeRank}위 등록 완료 ({modeTxt})!", $"RANK #{safeRank} REGISTERED ({modeTxt})!"),
+                            AccentGold);
+                        gameManager?.ReturnToLeaderboardTitle();
+                    }
                 });
         }
 
