@@ -233,7 +233,7 @@ namespace MergeDefence.Core
             {
                 new LeaderboardEntry
                 {
-                    id = "seed-1", nickname = "ACE_DICE", score = 5214240, clearedWave = 52,
+                    id = "seed-1", nickname = "ACE_TOWER", score = 5214240, clearedWave = 52,
                     modeBadge = "APEX", remainingLives = 14, maxPip = 7, totalSpEarned = 120000,
                     playTimeSec = 485f, createdAtUtc = "2026-12-14T00:00:00Z"
                 },

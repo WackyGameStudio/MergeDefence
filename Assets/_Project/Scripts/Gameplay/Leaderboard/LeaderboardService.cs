@@ -66,7 +66,7 @@ namespace MergeDefence.Gameplay.Leaderboard
 
         public static string GetSavedNickname()
         {
-            return PlayerPrefs.GetString(PrefLastNickname, "DICEHERO");
+            return PlayerPrefs.GetString(PrefLastNickname, "TOWERPRO");
         }
 
         public static void SaveNickname(string raw)

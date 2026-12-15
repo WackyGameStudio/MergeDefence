@@ -826,8 +826,8 @@ namespace MergeDefence.Gameplay.UI
             if (_titleSubText != null)
             {
                 _titleSubText.text = ko
-                    ? "주사위를 합쳐 ★스킬을 터뜨리고,\n명당(★) 재배치로 판을 뒤집는\n짜릿한 캐주얼 머지 디펜스"
-                    : "Merge dice to unleash ★Skills,\nreposition on golden ★Prime slots,\nand turn the tide every wave.";
+                    ? "타워를 합쳐 ★스킬을 터뜨리고,\n명당(★) 재배치로 판을 뒤집는\n짜릿한 캐주얼 머지 디펜스"
+                    : "Merge towers to unleash ★Skills,\nreposition on golden ★Prime slots,\nand turn the tide every wave.";
             }
             if (_titleModeTagText != null)
             {
@@ -851,7 +851,7 @@ namespace MergeDefence.Gameplay.UI
                 }
             }
 
-            if (_lbDiceMetaText != null) _lbDiceMetaText.text = ko ? "주사위 5종  ·  ★스킬 15종" : "5 DICE  ·  15 ★SKILLS";
+            if (_lbDiceMetaText != null) _lbDiceMetaText.text = ko ? "타워 5종  ·  ★스킬 15종" : "5 TOWERS  ·  15 ★SKILLS";
             if (_lbEmptyListText != null) _lbEmptyListText.text = ko ? "아직 등록된 기록이 없습니다 — 첫 도전자가 되어보세요!" : "NO SCORES RECORDED YET — PLAY TO CLAIM #1!";
             if (_lbJumpToMeText != null) _lbJumpToMeText.text = ko ? "내 순위로 이동" : "JUMP TO ME";
             if (_playBtnText != null) _playBtnText.text = ko ? "게임 시작" : "PLAY GAME";
@@ -2395,7 +2395,7 @@ namespace MergeDefence.Gameplay.UI
                 if (_catalog != null) img.sprite = _catalog.GetTowerSprite((TowerType)i);
             }
 
-            _lbDiceMetaText = CreateTmpLabel("DiceMeta", scRt, "5 DICE  ·  15 ★SKILLS", 12.5f, TextAlignmentOptions.MidlineLeft, new Color(0.651f, 0.745f, 0.718f, 1f), _uiSemiFont, null);
+            _lbDiceMetaText = CreateTmpLabel("DiceMeta", scRt, "5 TOWERS  ·  15 ★SKILLS", 12.5f, TextAlignmentOptions.MidlineLeft, new Color(0.651f, 0.745f, 0.718f, 1f), _uiSemiFont, null);
             SetLayoutSize(_lbDiceMetaText.gameObject, 152f, 38f);
 
             UnityEngine.UI.Button titleHelpBtn = CreateArcadeButton("TitleHelpBtn", leftSector, "? 게임 도움말", 15f, PillFill, 362f, 46f,
@@ -3156,7 +3156,7 @@ namespace MergeDefence.Gameplay.UI
             rightVlg.childForceExpandWidth = true;
             rightVlg.childForceExpandHeight = false;
 
-            _helpRightHeadingText = CreateTmpLabel("RightHeading", rightColRt, "주사위 5종 & ★3–5 스킬", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiBoldFont, null);
+            _helpRightHeadingText = CreateTmpLabel("RightHeading", rightColRt, "타워 5종 & ★3·5·7 스킬", 14f, TextAlignmentOptions.MidlineLeft, InkMuted, _uiBoldFont, null);
             SetLayoutSize(_helpRightHeadingText.gameObject, 536f, 24f);
 
             for (int i = 0; i < 5; i++)
@@ -3270,21 +3270,21 @@ namespace MergeDefence.Gameplay.UI
             if (_helpCloseTopText != null) _helpCloseTopText.text = ko ? "✕ 닫기" : "✕ CLOSE";
             if (_helpCloseBottomText != null) _helpCloseBottomText.text = ko ? "확인" : "GOT IT!";
             if (_helpLeftHeadingText != null) _helpLeftHeadingText.text = ko ? "조작 & 핵심 규칙" : "CONTROLS & CORE RULES";
-            if (_helpRightHeadingText != null) _helpRightHeadingText.text = ko ? "주사위 5종 & ★3·5·7 스킬" : "5 DICE & ★3/5/7 SKILLS";
+            if (_helpRightHeadingText != null) _helpRightHeadingText.text = ko ? "타워 5종 & ★3·5·7 스킬" : "5 TOWERS & ★3/5/7 SKILLS";
 
             string[] badgesKo = { "소환 · 합성", "★ 명당 버프", "준비 · 출격", "강화 · 타깃" };
             string[] badgesEn = { "ROLL & MERGE", "★ PRIME", "PREP & WAVE", "UPGRADE" };
 
             string[] titlesKo =
             {
-                "타워 소환 & 주사위 합성",
+                "타워 소환 & 합성",
                 "황금 ★명당 & 명당 셔플",
                 "웨이브 간 자리 이동 (2회) & 시작",
                 "하단 타워 강화 & 공격 대상"
             };
             string[] titlesEn =
             {
-                "Summon Towers & Dice Merge",
+                "Summon & Merge Towers",
                 "Golden ★Prime Slots & Reroll",
                 "2 Prep Moves Per Wave & Launch",
                 "Tower Power-Ups & Targeting"
@@ -3302,7 +3302,7 @@ namespace MergeDefence.Gameplay.UI
                 "Summon a random 1-Pip tower onto an open slot (hold [SUMMON] for 1s to rapid-summon every 0.1s!). Drag matching type & star towers to merge up to ★7, or use [AUTO MERGE] to merge ★1–2 pairs below ★3! Skills unlock at ★3/5/7.",
                 "Towers on golden ★Prime slots gain +15% DMG, +15% Attack Speed, and +10% Range! Start with 1 Prime slot, +1 every 10 waves. Use [PRIME ROLL] in Prep to reroll positions.",
                 "Clearing a wave grants 2 free moves during Prep to swap towers onto ★Prime slots or clear paths. Press [START W#] to lock the board and fight. (Wave 1 is summon-only)",
-                "Click a bottom dice card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
+                "Click a bottom tower card (unlocks W2) to upgrade all towers of that type up to LV.10 MAX. Tap any placed tower to switch targeting: First (exit), Strong (Boss/HP), or Close."
             };
 
             for (int i = 0; i < 4; i++)
@@ -3347,8 +3347,8 @@ namespace MergeDefence.Gameplay.UI
             if (_helpFooterTipText != null)
             {
                 _helpFooterTipText.text = ko
-                    ? "팁: 하단 각 주사위 카드의 (?) 버튼이나 길게 누르기로 상세 수치와 쿨다운을 볼 수 있습니다."
-                    : "Tip: Tap (?) or long-press any dice card in the dock for exact LV stats & skill cooldowns.";
+                    ? "팁: 하단 각 타워 카드의 (?) 버튼이나 길게 누르기로 상세 수치와 쿨다운을 볼 수 있습니다."
+                    : "Tip: Tap (?) or long-press any tower card in the dock for exact LV stats & skill cooldowns.";
             }
         }
 
